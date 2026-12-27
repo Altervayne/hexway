@@ -8,15 +8,16 @@
 //! cannot be reached. Each says first when an install was left half done,
 //! and a Setup run as administrator says so and installs nothing. The quiet
 //! line a choice leaves sits under the last option, so no checkbox moves.
-//! With a module carried, a fresh install's Install becomes Next, and an
-//! update and a repair offer Change screen tools, so running Setup again
-//! adds or removes one.
+//! When the flow meets the modules page, Next takes the place of the button that
+//! begins; an update and a repair that do not meet it offer Change modules, so
+//! running Setup again adds or removes one.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::{InstallerFacts, InstallerFlow};
 use super::page::{Choices, FooterButton, FooterStart, LineLook, PageSpec, Part, busy_line, line};
 use super::target::{ButtonId, CheckId};
+use super::tools_page::meets_modules;
 use super::where_line::where_line;
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
@@ -84,13 +85,8 @@ pub(in crate::ui) fn first_page(
     // shown was refused.
     let blocked = flow == InstallerFlow::Install
         && (facts.space_short || facts.refused.as_ref().is_some_and(|refused| refused.shown));
-    // With a module carried, a fresh install goes on to the screen tools
-    // page, and an update can open it.
-    let modules = !facts.modules.is_empty();
-    let (id, begin) = match flow {
-        InstallerFlow::Install if modules => (ButtonId::Next, copy::NEXT),
-        _ => (ButtonId::Begin, begin),
-    };
+    let met = meets_modules(flow, facts);
+    let (id, begin) = if met { (ButtonId::Next, copy::NEXT) } else { (ButtonId::Begin, begin) };
     let begin = FooterButton {
         id,
         label: catalog.text(begin).to_owned(),
@@ -104,7 +100,7 @@ pub(in crate::ui) fn first_page(
     let leave = if facts.elevated || flow == InstallerFlow::Repair { ButtonId::Close } else { ButtonId::Cancel };
     let leave_words = catalog.text(if leave == ButtonId::Close { copy::CLOSE } else { copy::CANCEL });
     let mut buttons = vec![plain(leave, leave_words, true), begin];
-    if modules && matches!(flow, InstallerFlow::Update | InstallerFlow::Repair) {
+    if !met && !facts.modules.is_empty() && matches!(flow, InstallerFlow::Update | InstallerFlow::Repair) {
         let change = plain(ButtonId::ChangeTools, catalog.text(copy::TOOLS_CHANGE), false);
         buttons.insert(0, FooterButton { disabled: facts.elevated, ..change });
     }
@@ -143,6 +139,7 @@ fn shortcut_checks(choices: Choices, disabled: bool, with_sign_in: bool, catalog
         check,
         on,
         disabled,
+        under_logo: false,
     };
     let mut checks = vec![
         check(copy::START_MENU, CheckId::StartMenu, choices.start_menu, None),

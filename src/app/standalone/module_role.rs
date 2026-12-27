@@ -9,8 +9,18 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use crate::config::{Module, ModuleSet};
 use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, ProgramIdentity, SystemEvent};
 use crate::ui::ModuleLogo;
+
+/// The modules with a program of their own, by its identity.
+const PROGRAM_MODULES: [(ProgramIdentity, Module); 3] =
+    [(HEXPICK, Module::Hexpick), (HEXSNAP, Module::Hexsnap), (HEXSPAN, Module::Hexspan)];
+
+/// The module whose own program `identity` is.
+pub(crate) fn module_of(identity: ProgramIdentity) -> Option<Module> {
+    PROGRAM_MODULES.iter().find(|(own, _)| *own == identity).map(|(_, module)| *module)
+}
 
 /// Which program `AppState` runs as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +45,20 @@ impl AppRole {
             AppRole::Module(own) if own == HEXSPAN => Some(ModuleLogo::Hexspan),
             AppRole::Module(_) => None,
         }
+    }
+
+    /// The modules that run in this process, of those `installed`: a module's
+    /// own program is there to run its own, whatever the install lists.
+    pub(crate) fn modules(self, installed: ModuleSet) -> ModuleSet {
+        match self {
+            AppRole::Hexway => installed,
+            AppRole::Module(own) => module_of(own).map_or(ModuleSet::NONE, |module| ModuleSet::NONE.with(module)),
+        }
+    }
+
+    /// The programs whose verbs this process takes while `modules` run in it.
+    pub(crate) fn hosted_programs(self, modules: ModuleSet) -> Vec<ProgramIdentity> {
+        PROGRAM_MODULES.iter().filter(|(_, module)| modules.has(*module)).map(|(program, _)| *program).collect()
     }
 
     /// Whether it opens a tool of `module`: Hexway every module's; a
@@ -227,8 +251,23 @@ mod tests {
         launch_return, module_event,
     };
     use std::time::{Duration, Instant};
-    use crate::platform::{HEXPICK, HEXSNAP, HEXSPAN, SystemEvent};
+    use crate::config::{Module, ModuleSet};
+    use crate::platform::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, ProgramIdentity, SystemEvent};
     use crate::ui::ModuleLogo;
+
+    #[test]
+    fn hexway_hosts_the_programs_of_the_modules_added_and_a_module_itself() {
+        let hosted = |role: AppRole, installed| role.hosted_programs(role.modules(installed));
+        let none: [ProgramIdentity; 0] = [];
+        assert_eq!(hosted(AppRole::Hexway, ModuleSet::ALL), [HEXPICK, HEXSNAP, HEXSPAN]);
+        assert_eq!(hosted(AppRole::Hexway, ModuleSet::NONE.with(Module::Hexsnap).with(Module::Hexboard)), [HEXSNAP]);
+        assert_eq!(hosted(AppRole::Hexway, ModuleSet::NONE), none, "each program then runs alone");
+        for own in [HEXPICK, HEXSNAP, HEXSPAN] {
+            assert_eq!(hosted(AppRole::Module(own), ModuleSet::NONE), [own], "whatever the record lists");
+            assert!(!AppRole::Module(own).modules(ModuleSet::ALL).has(Module::Hexboard));
+        }
+        assert_eq!(AppRole::Module(GUARDIAN).modules(ModuleSet::ALL), ModuleSet::NONE);
+    }
 
     #[test]
     fn a_module_s_program_wears_its_logo_and_hexway_none() {

@@ -41,6 +41,7 @@ use std::time::Instant;
 use super::AppState;
 use super::settings_instance::fallback_size;
 use crate::app::own_window_icon::OwnWindowIcon;
+use crate::config::ModuleSet;
 use crate::error::Error;
 use crate::platform::{
     ImagePixels, OwnIconKind, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window,
@@ -63,8 +64,9 @@ pub(super) struct SnapEditors {
     tip: EditorTipSide,
     /// Copy, Save as and Done under way, and the worker writing them.
     outputs: output::EditorOutputs,
-    /// The modules the install carries, and the editor picking its ink.
-    presence: crate::app::module_presence::ModulePresence,
+    /// The modules the install has, in a module's own program too, and the
+    /// editor picking its ink.
+    installed: ModuleSet,
     picking: Option<WindowHandle>,
     /// A quit waiting on the editors: an output to end, or an answer.
     walk: Option<closing::QuitWalk>,

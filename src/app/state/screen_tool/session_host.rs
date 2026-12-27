@@ -120,8 +120,22 @@ impl AppState {
         self.toggle_tool(ToolKind::Pick);
     }
 
-    /// Open the tool `kind`, or close it while it is open or on its way.
+    /// Hexpick's pick for an editor's ink, where the editor found Hexpick
+    /// among the modules installed: Hexsnap's own program runs it too.
+    pub(in crate::app::state) fn toggle_editor_pick(&mut self) {
+        self.open_or_close_tool(ToolKind::Pick);
+    }
+
+    /// Open the tool `kind`, or close it while it is open or on its way; one
+    /// whose module is not added is refused.
     pub(super) fn toggle_tool(&mut self, kind: ToolKind) {
+        if self.refuses(kind.needs()) {
+            return;
+        }
+        self.open_or_close_tool(kind);
+    }
+
+    fn open_or_close_tool(&mut self, kind: ToolKind) {
         if let Some(open) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
             let input = if open == kind { SessionInput::OwnHotkey } else { SessionInput::OtherToolHotkey };
             return self.feed_session(input);

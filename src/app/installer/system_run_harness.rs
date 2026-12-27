@@ -26,6 +26,7 @@ use super::steps::{
     Answer, LinksWritten, QuitAnswer, RunEnd, Running, SetupHands, StageFailure, SwapFailure, run_install,
 };
 use super::system_hands::SystemHands;
+use super::test_program::test_program;
 use super::work::{SetupWork, WorkLink};
 use crate::app::install_folder::resolved_folder;
 use crate::app::start_with_windows::sign_in_harness::FakeSignIn;
@@ -151,11 +152,11 @@ impl SetupHands for ScratchHands {
     }
 }
 
-/// A real program of many pieces, as the build carries one, at `version`,
-/// with `extra` bytes after it for another build: the shell reads the
-/// program a shortcut names, and refuses a broken one.
+/// A whole program of many pieces at `version`, with `extra` bytes after it
+/// for another build: the shell reads the program a shortcut names, and refuses
+/// a broken one.
 pub(super) fn payload(version: &'static str, extra: &[u8]) -> &'static PayloadProgram {
-    let mut bytes = std::fs::read(std::env::current_exe().expect("the test program")).expect("readable");
+    let mut bytes = test_program();
     bytes.extend_from_slice(extra);
     let sha256 = Box::leak(sha256_hex(&bytes).into_boxed_str());
     let bytes = Box::leak(bytes.into_boxed_slice());
@@ -275,10 +276,6 @@ pub(super) fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
-/// The program the test runs as, which every payload here starts with.
-pub(super) fn test_program() -> Vec<u8> {
-    std::fs::read(std::env::current_exe().expect("the test program")).expect("readable")
-}
 
 /// A scratch folder `name` under `scratch`, made.
 pub(super) fn made(scratch: &ScratchFolder, name: &str) -> PathBuf {

@@ -51,7 +51,7 @@ pub use crate::config::{
 };
 pub use crate::platform::{APPS_ENTRY_KEY, write_apps_entry};
 
-use crate::app::{AppRole, AppState, StartupSettings, run_module};
+use crate::app::{AppRole, AppState, StartupSettings, installed_modules, run_module};
 use crate::config::ConfigFile;
 use crate::platform::{
     ComApartment, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ModuleVerb, OleSession, ProgramIdentity, ShellWaitEnd,
@@ -163,11 +163,11 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
 
     ui::copy::install_legend(platform::digit_key_legend);
     let host_handle = host.handle();
-    let mut app_state = AppState::new(host, monitors, startup, AppRole::Hexway)?;
+    let mut app_state = AppState::new(host, monitors, startup, AppRole::Hexway, installed_modules())?;
     app_state.start()?;
     // A Hexway that started alongside this one unseen, with the lower process
     // id, stays; this one ends itself, and dropping the state undocks it.
-    if finish_starting(host_handle) {
+    if finish_starting(host_handle, &app_state.hosted_programs()) {
         return Ok(());
     }
     trace_start("started", String::new);

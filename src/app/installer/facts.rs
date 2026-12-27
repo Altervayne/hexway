@@ -16,14 +16,14 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 use super::folder_rules::FolderPlaces;
 use super::module_evidence::used_here;
-use super::module_run::on_page;
+use super::module_run::{is_installed, left_halfway};
 use super::payload::{CarriedModule, PayloadProgram, carried_modules, download_page};
 use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::install_folder::{resolved_plan, same_path_text};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, Module, VersionChange,
-    default_settings_paths, load_install_record,
+    default_settings_paths, hexboard_store_path, history_left, load_install_record,
 };
 use crate::app::start_with_windows::SignInReadings;
 use crate::platform::{free_space, program_version, running_hexways, runs_elevated};
@@ -114,6 +114,7 @@ pub(super) fn gather(
         unfinished,
         run_other,
         download_page: download_page().is_some(),
+        history_there: hexboard_store_path().is_some_and(|store| history_left(&store)),
         modules: offers(carried_modules(), record.as_ref(), used_here),
         ..InstallerFacts::default()
     };
@@ -135,20 +136,20 @@ pub(super) fn gather(
     facts
 }
 
-/// The modules of `carried` the modules page has a row for, in its order: each
-/// installed when `record` lists it, offered when it says so, and used here
-/// when `used` finds a file of its own.
+/// The modules of `carried` as the modules page shows them, in its order: each
+/// installed or asked again as `record` lists it, offered when it says so, and
+/// used here when `used` finds a file of its own.
 fn offers(carried: Vec<CarriedModule>, record: Option<&InstallRecord>, used: fn(Module) -> bool) -> Vec<ModuleOffer> {
-    let rows = carried.into_iter().filter(|(module, _)| on_page(module));
     let offer = |(module, program): CarriedModule| ModuleOffer {
         token: module.token,
         name: module.name,
         size: program.map(|program| program.bytes.len() as u64),
-        installed: record.is_some_and(|record| record.lists(module)),
+        installed: is_installed(record, module),
         offered: record.is_some_and(|record| record.modules_offered.iter().any(|token| token == module.token)),
+        asks_again: left_halfway(record, module),
         used_here: used(module.module),
     };
-    rows.map(offer).collect()
+    carried.into_iter().map(offer).collect()
 }
 
 /// Read the running Hexways into `facts`: where they run from, whether one
@@ -281,13 +282,23 @@ mod tests {
             let rows = offers(modules_in(payload), record, |module| module == Module::Hexsnap);
             rows.iter().map(|row| (row.token, row.size, row.installed, row.offered, row.used_here)).collect()
         };
-        let none = [("hexpick", Some(3), false, false, false), ("hexsnap", Some(3), false, false, true), ("hexspan", Some(3), false, false, false)];
-        assert_eq!(shown(None), none, "Hexboard is carried, and has no row");
+        let none = [("hexpick", Some(3), false, false, false), ("hexsnap", Some(3), false, false, true), ("hexspan", Some(3), false, false, false), ("hexboard", None, false, false, false)];
+        assert_eq!(shown(None), none, "Hexboard has a row, and no size of its own");
         let hexpick = ProgramRecord { token: "hexpick".to_owned(), ..ProgramRecord::default() };
         let mut record = InstallRecord { programs: vec![hexpick], ..InstallRecord::default() };
         assert_eq!(shown(Some(&record))[0], ("hexpick", Some(3), true, false, false), "an older Setup offered nothing");
         record.modules_offered = vec!["hexspan".to_owned()];
         assert_eq!(shown(Some(&record))[2], ("hexspan", Some(3), false, true, false), "offered, and left out");
+        // Of an install that stopped halfway, Hexboard alone is asked again.
+        record.programs.push(ProgramRecord { token: "hexboard".to_owned(), ..ProgramRecord::default() });
+        let asked = |record: &InstallRecord| -> Vec<_> {
+            let rows = offers(modules_in(payload), Some(record), |_| false);
+            rows.iter().map(|row| (row.installed, row.asks_again)).collect()
+        };
+        let none = (false, false);
+        assert_eq!(asked(&record), [(true, false), none, none, (true, false)]);
+        record.installing = Some("1.4.0".to_owned());
+        assert_eq!(asked(&record), [(true, false), none, none, (false, true)]);
     }
 
     #[test]

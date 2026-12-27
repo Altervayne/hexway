@@ -44,6 +44,8 @@ mod steps_harness;
 mod steps_tests;
 mod system_hands;
 #[cfg(test)]
+mod system_halfway_tests;
+#[cfg(test)]
 mod system_hexboard_tests;
 #[cfg(test)]
 mod system_module_tests;
@@ -53,6 +55,8 @@ mod system_run_harness;
 mod system_run_tests;
 #[cfg(test)]
 mod system_update_tests;
+#[cfg(test)]
+mod test_program;
 mod versions;
 mod work;
 

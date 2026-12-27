@@ -40,7 +40,7 @@ fn enter_runs_the_primary_and_esc_takes_the_way_out() {
     let now = Instant::now();
     let mut first = view(InstallerFlow::Install, InstallerPage::First);
     let begun = first.on_key(key(StartKey::Enter), now);
-    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 0 });
+    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 0, delete_history: false });
     let repeated = first.on_key(StartKeyEvent::Pressed { key: StartKey::Enter, modifiers: StartModifiers::default(), repeat: true }, now);
     assert_eq!(repeated.action, InstallerAction::None, "a held Enter acts once");
     assert_eq!(first.on_key(key(StartKey::Escape), now).action, InstallerAction::Leave);
@@ -162,7 +162,7 @@ fn a_confirm_a_click_opens_arms_after_the_double_click_time() {
     assert_eq!(early.action, InstallerAction::None, "a keyboard's 300 ms is not enough after a click");
     older.on_key(StartKeyEvent::Released(StartKey::Enter), now + Duration::from_millis(450));
     let accepted = older.on_key(key(StartKey::Enter), now + Duration::from_millis(600));
-    assert_eq!(accepted.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false, modules: 0 });
+    assert_eq!(accepted.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false, modules: 0, delete_history: false });
 }
 
 #[test]
@@ -188,5 +188,5 @@ fn a_shortcut_box_toggles_into_what_begin_carries() {
         first.activate(Target::Check(check), via);
     }
     let begun = first.on_key(key(StartKey::Enter), now);
-    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: true, modules: 0 });
+    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: true, modules: 0, delete_history: false });
 }

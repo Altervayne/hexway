@@ -122,6 +122,9 @@ impl AppState {
     /// Where a trigger goes, opening in `reopen`'s kind and mode when it
     /// opens.
     fn trigger_snap(&mut self, reopen: Option<Reopen>) {
+        if self.refuses(ToolKind::Snap.needs()) {
+            return;
+        }
         let recording = self.screen_tool.recording.as_ref().map(|recording| (recording.ending(), recording.screen()));
         match snap_trigger(recording.map(|(ending, _)| ending), self.screen_tool.snap_delay.is_some()) {
             SnapTrigger::Recording => self.on_record_flow(FlowEvent::Hotkey),

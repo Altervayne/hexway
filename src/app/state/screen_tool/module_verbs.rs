@@ -67,10 +67,11 @@ impl AppState {
     }
 
     /// Open the tool of each verb handed over, unless one is open already;
-    /// a module's own program refuses another module's verb, opening nothing.
+    /// a module's own program refuses another module's verb, opening nothing,
+    /// and Hexway one of a module that is not added.
     pub(in crate::app::state) fn on_module_verbs(&mut self) {
         for verb in take_module_verbs() {
-            if self.role.hosts(verb.module()) {
+            if self.role.hosts(verb.module()) && !self.refuses(tool_of(verb).needs()) {
                 self.run_module_verb(verb);
             }
         }

@@ -103,9 +103,11 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
             page.failure = failure(catalog.text(copy::DISK_FILLED).to_owned(), nothing_or_works);
             page.buttons = vec![button(ButtonId::Close, catalog.text(copy::CLOSE), ButtonKind::Accent).primary().escape()];
         }
-        Some(RunFailure::Other) => {
+        Some(stop @ (RunFailure::Other | RunFailure::OtherStillRecording)) => {
             page.failure = if uninstalling {
-                vec![line(catalog.text(copy::UNINSTALL_OTHER).to_owned(), LineLook::Critical)]
+                let recording = (stop == RunFailure::OtherStillRecording).then_some((copy::STILL_RECORDING, LineLook::Quiet));
+                let lines = std::iter::once((copy::UNINSTALL_OTHER, LineLook::Critical)).chain(recording);
+                lines.map(|(key, look)| line(catalog.text(key).to_owned(), look)).collect()
             } else {
                 failure(catalog.text(copy::OTHER).to_owned(), nothing_or_works)
             };

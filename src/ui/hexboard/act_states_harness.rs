@@ -105,6 +105,7 @@ pub(in crate::ui) fn act_states(style: BarStyle, catalog: &'static Catalog) -> V
         ("line-large", noted(BoardNotes { too_large: Some(48 << 20), ..none() })),
         ("line-in-use", noted(BoardNotes { in_use: true, ..none() })),
         ("line-list-left", noted(BoardNotes { list_left: true, ..none() })),
+        ("line-setup-unfinished", noted(BoardNotes { off: true, setup_unfinished: true, ..none() })),
         ("line-unsaved", noted(BoardNotes { unsaved: true, ..none() })),
         ("line-key-lost", noted(BoardNotes { key_lost: true, ..none() })),
         ("line-rebuilt", noted(BoardNotes { rebuilt: true, ..none() })),

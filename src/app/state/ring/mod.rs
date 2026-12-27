@@ -202,7 +202,7 @@ mod tests {
             (capture, "stop_shortcut_capture", "self.follow_side_gate();"),
             (capture, "on_shortcut_capture_timeout", "self.follow_side_gate();"),
             (include_str!("../tick_work.rs"), "run_timer_tick", "self.tick_side_button();"),
-            (include_str!("../screen_tool/session_host.rs"), "toggle_tool", "self.follow_side_gate();"),
+            (include_str!("../screen_tool/session_host.rs"), "open_or_close_tool", "self.follow_side_gate();"),
             (include_str!("../screen_tool/holds.rs"), "release_screen_tool_holds", "self.follow_fullscreen("),
         ] {
             assert!(body(source, name).contains(call), "{name} calls {call}");
@@ -215,7 +215,7 @@ mod tests {
         };
         after(include_str!("../topology.rs"), "begin_topology_settle", "self.topology_settling = true;", "self.follow_side_gate();");
         after(include_str!("../render_recovery.rs"), "note_render_failure", "self.render_device_lost = true;", "self.follow_side_gate();");
-        after(include_str!("../screen_tool/session_host.rs"), "toggle_tool", "self.screen_tool.waiting = Some(", "self.follow_side_gate();");
+        after(include_str!("../screen_tool/session_host.rs"), "open_or_close_tool", "self.screen_tool.waiting = Some(", "self.follow_side_gate();");
         after(include_str!("../screen_tool/session_host.rs"), "end_screen_tool", "session.take()", "self.release_screen_tool_holds(");
         after(include_str!("../screen_tool/cancel.rs"), "drop_waiting_grab", "waiting.take()", "self.release_screen_tool_holds(");
         after(quit, "stop_recordings_for_exit", "exit_asked = Some(asked);", "self.sync_side_button();");

@@ -70,6 +70,10 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.remove_sign_in_start()
     }
 
+    fn forget_recording(&mut self) -> Result<(), String> {
+        self.hands.forget_recording()
+    }
+
     fn own_program(&self) -> String {
         self.hands.own_program()
     }
@@ -97,6 +101,10 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
 
     fn remove_apps_entry(&mut self) -> Result<(), String> {
         self.hands.remove_apps_entry()
+    }
+
+    fn restore_apps_entry(&mut self) -> Result<(), String> {
+        self.hands.restore_apps_entry()
     }
 
     fn move_own_program_aside(&mut self) {

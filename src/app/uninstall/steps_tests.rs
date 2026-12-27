@@ -3,7 +3,7 @@
 //! before any file goes, the running uninstaller is never removed but moved
 //! aside last, the data folders go to the Recycle Bin only when asked,
 //! `%LOCALAPPDATA%` first, a refused folder stays and is named, and a failure
-//! stops before the record and the Installed apps entry.
+//! stops with the record and the Installed apps entry both there.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -84,6 +84,10 @@ impl UninstallHands for Recorder {
         self.did("sign-in".to_owned()).map(|()| self.sign_in.clone())
     }
 
+    fn forget_recording(&mut self) -> Result<(), String> {
+        self.did("forget recording".to_owned())
+    }
+
     fn own_program(&self) -> String {
         "HEXWAY.EXE".to_owned()
     }
@@ -114,6 +118,10 @@ impl UninstallHands for Recorder {
         self.did("apps entry".to_owned())
     }
 
+    fn restore_apps_entry(&mut self) -> Result<(), String> {
+        self.did("entry back".to_owned())
+    }
+
     fn move_own_program_aside(&mut self) {
         self.steps.push("move aside".to_owned());
     }
@@ -124,18 +132,19 @@ impl UninstallHands for Recorder {
     }
 }
 
-pub(super) const KEPT_ORDER: [&str; 13] = [
+pub(super) const KEPT_ORDER: [&str; 14] = [
     "read the record",
     "quit",
     "settle",
     "clear the takeover",
     "sign-in",
+    "forget recording",
     "file hexway-setup.exe",
     "staged hexway.exe hexway-setup.exe",
     "shortcut StartMenu Hexway.lnk",
     "shortcut Desktop Hexway.lnk",
-    "record",
     "apps entry",
+    "record",
     "move aside",
     "folder",
 ];
@@ -155,7 +164,7 @@ fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_befo
     let mut hands = Recorder::default();
     let report = run_steps(&mut hands, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
     let mut expected: Vec<&str> = KEPT_ORDER.to_vec();
-    expected.splice(9..9, TEN_FOLDERS);
+    expected.splice(10..10, TEN_FOLDERS);
     assert_eq!(hands.steps, expected);
     assert_eq!(report.settings, SettingsLeft::Recycled);
 }
@@ -239,19 +248,22 @@ fn a_sign_in_task_that_cannot_be_checked_is_said_and_the_uninstall_goes_on() {
 }
 
 #[test]
-fn a_failure_stops_before_the_record_and_the_apps_entry_so_it_can_run_again() {
+fn a_failure_leaves_the_record_and_the_apps_entry_so_it_can_run_again() {
     for (failing, step) in [
         ("clear the takeover", UninstallStep::ClearTakeover),
         ("sign-in", UninstallStep::SignInStart),
         ("file", UninstallStep::ProgramFiles),
         ("staged", UninstallStep::ProgramFiles),
         ("shortcut", UninstallStep::Shortcut),
+        ("apps entry", UninstallStep::AppsEntry),
         ("record", UninstallStep::Record),
     ] {
         let mut hands = Recorder { fails_on: Some(failing), ..Recorder::default() };
         let report = run_steps(&mut hands, UninstallChoice::KeepSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, Some(UninstallStop::Failed { step, reason: "refused".to_owned() }), "{failing}");
-        assert!(!hands.steps.iter().any(|done| done == "apps entry"), "{failing}: the entry stays to run it again");
+        let did = |step: &str| hands.steps.iter().any(|done| done == step);
+        assert_eq!((did("record"), did("entry back")), (failing == "record", failing == "record"), "{failing}: both left");
+        assert!(!did("apps entry") || matches!(failing, "apps entry" | "record"), "{failing}");
         assert!(!hands.steps.iter().any(|done| done == "move aside"), "{failing}");
     }
 }

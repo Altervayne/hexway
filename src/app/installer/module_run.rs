@@ -1,4 +1,4 @@
-//! What one run does with each module, from its box on the tools page and
+//! What one run does with each module, from its box on the modules page and
 //! whether it is installed: a ticked module is placed, the new version over
 //! the old; an installed one unticked goes, with its Start menu entries, its
 //! settings kept; one neither ticked nor installed is left alone. A module
@@ -15,7 +15,7 @@ use std::path::Path;
 // -- Crate Imports --
 use super::link_plan::LinkWish;
 use super::payload::PayloadProgram;
-use crate::config::{Module, ModuleProgram};
+use crate::config::{InstallRecord, Module, ModuleProgram};
 use crate::ui::InstallerFlow;
 
 /// What a run does with one module's program.
@@ -52,8 +52,8 @@ impl ModuleRun {
 pub(super) struct RunPrograms {
     pub(super) hexway: &'static PayloadProgram,
     pub(super) modules: Vec<ModuleRun>,
-    /// The person asked for the clipboard history to go with Hexboard; off
-    /// unless they did, and nothing when Hexboard stays.
+    /// The person asked for the clipboard history to go; off unless they did,
+    /// and nothing when Hexboard is in the install after the run.
     pub(super) delete_history: bool,
 }
 
@@ -80,9 +80,11 @@ impl RunPrograms {
         self.modules.iter().filter(|run| run.awaits())
     }
 
-    /// Whether the clipboard history goes: only with Hexboard taken away.
+    /// Whether the clipboard history goes: only when asked, and only while
+    /// Hexboard is taken away or not installed.
     pub(super) fn deletes_history(&self) -> bool {
-        self.delete_history && self.removed().any(|module| module.module == Module::Hexboard)
+        let stays = |run: &ModuleRun| run.module.module == Module::Hexboard && run.wish == ModuleWish::Place;
+        self.delete_history && !self.modules.iter().any(stays)
     }
 
     /// What the programs the run places take, in bytes: the room staging
@@ -105,10 +107,17 @@ impl RunPrograms {
     }
 }
 
-/// Whether the modules page has a row for `module`. One without is left by a
-/// run as the install has it.
-pub(super) fn on_page(module: &ModuleProgram) -> bool {
-    module.file.is_some()
+/// Whether `record` says `module` is installed. Hexboard, which records, is not
+/// when an install stopped halfway: that one may have been removing it, so the
+/// person is asked again and nothing of the old record brings it back.
+pub(super) fn is_installed(record: Option<&InstallRecord>, module: &ModuleProgram) -> bool {
+    record.is_some_and(|record| record.lists(module)) && !left_halfway(record, module)
+}
+
+/// Whether `module` is Hexboard, listed in the record of an install that
+/// stopped halfway.
+pub(super) fn left_halfway(record: Option<&InstallRecord>, module: &ModuleProgram) -> bool {
+    module.module == Module::Hexboard && record.is_some_and(|record| record.interrupted() && record.lists(module))
 }
 
 /// What a run does with a module `installed` or not, its box `ticked`.
@@ -180,7 +189,7 @@ mod tests {
             assert_eq!(programs.swap_names(), (vec!["hexway.exe", "hexpick.exe"], Vec::new()), "{wish:?}");
             assert_eq!(programs.size(), 2, "Hexway and Hexpick, a byte each");
             assert_eq!(programs.awaiting().count(), usize::from(!installed && wish == ModuleWish::Place));
-            assert_eq!(programs.deletes_history(), wish == ModuleWish::Remove, "{wish:?}: only as it goes");
+            assert_eq!(programs.deletes_history(), wish != ModuleWish::Place, "{wish:?}: never while it stays");
             let unasked = RunPrograms { delete_history: false, ..programs };
             assert!(!unasked.deletes_history(), "off unless asked");
         }

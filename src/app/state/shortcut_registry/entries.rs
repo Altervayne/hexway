@@ -3,14 +3,16 @@
 //! table's order. Each carries the chord its setting holds and the chord
 //! registration asks for, which differ where a gate holds a bound chord back:
 //! the tray's while Hexway does not hold the tray, the dock's step while no
-//! screen has a dock, a routine's while it cannot run. Print Screen's switch binds no chord and has no entry here
+//! screen has a dock, a routine's while it cannot run. A shortcut whose
+//! module is not added has no entry: its setting keeps the chord, which is free
+//! meanwhile. Print Screen's switch binds no chord and has no entry here
 //! (`switch`).
 
 // -- Crate Imports --
 use super::status::Inactive;
 use crate::app::state::hive_hotkeys::gated_chord;
 use crate::app::state::hive_state::HotkeyUse;
-use crate::config::{EffectiveSettings, HexpickSettings, HotkeyChord, HotkeySetting, SettingsStore};
+use crate::config::{EffectiveSettings, HexpickSettings, HotkeyChord, HotkeySetting, Module, ModuleSet, SettingsStore};
 use crate::platform::PrintScreenOwner;
 use crate::shortcuts::{GLOBALS, GlobalShortcut};
 use crate::ui::HotkeyTarget;
@@ -18,6 +20,8 @@ use crate::ui::HotkeyTarget;
 /// What the registry reads, gathered from the state in one place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct ShortcutSources<'state> {
+    /// The modules added: the others' shortcuts are not there.
+    pub(in crate::app::state) modules: ModuleSet,
     pub(in crate::app::state) start: HotkeySetting,
     pub(in crate::app::state) put_back: HotkeySetting,
     pub(in crate::app::state) quiet: HotkeySetting,
@@ -47,12 +51,14 @@ pub(in crate::app::state) struct ShortcutSources<'state> {
     pub(in crate::app::state) routines: Vec<RoutineSource<'state>>,
 }
 
-/// What registration reads beyond the settings files: whether Hexway holds
+/// What registration reads beyond the settings files: the modules added,
+/// whether Hexway holds
 /// the tray, whether some screen has a dock, Hexspan's and Hexpick's chords as
 /// the screen tools last read them, and Print Screen's switch and Windows'
 /// option as last read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app::state) struct LiveFacts {
+    pub(in crate::app::state) modules: ModuleSet,
     pub(in crate::app::state) tray_held: bool,
     pub(in crate::app::state) docked: bool,
     pub(in crate::app::state) measure: Option<HotkeyChord>,
@@ -72,6 +78,7 @@ impl<'state> ShortcutSources<'state> {
         hexpick: &HexpickSettings,
     ) -> ShortcutSources<'state> {
         ShortcutSources {
+            modules: live.modules,
             start: effective.start_hotkey,
             put_back: effective.hives.put_back_hotkey,
             quiet: effective.quiet.hotkey,
@@ -119,10 +126,29 @@ pub(in crate::app::state) struct ShortcutEntry {
     pub(in crate::app::state) inactive: Option<Inactive>,
 }
 
-/// Every global shortcut, in the global table's order.
+/// Whether what `shortcut` opens is there with `modules` added. Every row is
+/// named, so a new one does not build without its answer.
+pub(super) fn is_added(shortcut: GlobalShortcut, modules: ModuleSet) -> bool {
+    match shortcut {
+        GlobalShortcut::Measure => modules.has(Module::Hexspan),
+        GlobalShortcut::Pick => modules.has(Module::Hexpick),
+        GlobalShortcut::Capture | GlobalShortcut::Snap => modules.has(Module::Hexsnap),
+        GlobalShortcut::History => modules.shares(ModuleSet::WITH_HISTORY),
+        GlobalShortcut::Start
+        | GlobalShortcut::PutBack
+        | GlobalShortcut::Quiet
+        | GlobalShortcut::Tray
+        | GlobalShortcut::QuickRing
+        | GlobalShortcut::Hive
+        | GlobalShortcut::Routine
+        | GlobalShortcut::DockStep => true,
+    }
+}
+
+/// Every global shortcut whose module is added, in the global table's order.
 pub(in crate::app::state) fn entries(sources: &ShortcutSources) -> Vec<ShortcutEntry> {
     let mut entries = Vec::new();
-    for row in &GLOBALS {
+    for row in GLOBALS.iter().filter(|row| is_added(row.shortcut, sources.modules)) {
         match row.shortcut {
             GlobalShortcut::Start => entries.push(plain(HotkeyTarget::Start, sources.start)),
             GlobalShortcut::PutBack => entries.push(plain(HotkeyTarget::PutBack, sources.put_back)),

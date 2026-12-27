@@ -5,9 +5,10 @@
 //! as recorded. A module that is part of Hexway's own program names that
 //! program and its hash: an older Setup writes back what it read, and no blank
 //! value can be written. One the run adds is left out here and listed once the install
-//! stands (`module_settle`). The record of a finished fresh install names the
-//! modules its page offered. It names the folder it is written for and the
-//! shortcuts the run leaves.
+//! stands (`module_settle`). The record of a finished run names the modules put
+//! before the person, so the modules page is met once for each; an older
+//! version that goes in shows no page, and names none. It names the folder it
+//! is written for and the shortcuts the run leaves.
 
 // -- Crate Imports --
 use super::facts::SetupFacts;
@@ -79,7 +80,8 @@ pub(super) fn run_record(
     let handled = |token: &str| token == "hexway" || programs.modules.iter().any(|run| run.module.token == token);
     records.extend(old.programs.iter().filter(|program| !handled(&program.token)).cloned());
     let mut offered = old.modules_offered.clone();
-    if fresh && !under_way {
+    // A flow whose record lacks one of them goes through the page.
+    if facts.flow != InstallerFlow::Older && !under_way {
         let rows = facts.shown.modules.iter().map(|module| module.token.to_owned());
         offered.extend(rows.filter(|token| !old.modules_offered.contains(token)));
     }
@@ -160,20 +162,28 @@ mod tests {
     }
 
     #[test]
-    fn only_a_finished_fresh_install_names_the_modules_its_page_offered() {
+    fn a_finished_run_names_the_modules_put_before_the_person_and_an_older_version_none() {
         let setting = SetupPlaces { default_folder: r"C:\Scratch\Hexway".into(), places: FolderPlaces::default() };
         let mut facts = damaged(&setting);
-        let row = |token| ModuleOffer { token, name: token, size: None, installed: false, offered: false, used_here: false };
+        let row = |token| ModuleOffer { token, name: token, size: None, installed: false, offered: false, asks_again: false, used_here: false };
         facts.shown.modules = vec![row("hexpick"), row("hexsnap")];
         let run = RunPrograms::hexway_alone(&HEXWAY);
         let offered = |facts: &_, under_way| run_record(facts, &run, None, &RecordLinks::default(), under_way).modules_offered;
         assert!(offered(&facts, true).is_empty(), "a run that dies offered nothing");
         assert_eq!(offered(&facts, false), ["hexpick", "hexsnap"]);
-        // An update shows the page only when asked: a 1.3.2 record gains no mark.
-        facts.flow = InstallerFlow::Update;
+        // An update over a record that names none goes through the page.
         facts.record = Some(InstallRecord { version: "1.3.2".to_owned(), ..InstallRecord::default() });
-        assert!(offered(&facts, false).is_empty());
-        facts.record = Some(InstallRecord { modules_offered: vec!["hexpick".to_owned()], ..InstallRecord::default() });
-        assert_eq!((offered(&facts, true), offered(&facts, false)), (vec!["hexpick".to_owned()], vec!["hexpick".to_owned()]), "kept");
+        for flow in [InstallerFlow::Update, InstallerFlow::Repair] {
+            facts.flow = flow;
+            assert!(offered(&facts, true).is_empty(), "{flow:?} that dies");
+            assert_eq!(offered(&facts, false), ["hexpick", "hexsnap"], "{flow:?}");
+        }
+        // A later module joins the ones named, one no longer carried included.
+        let named = vec!["hexsnap".to_owned(), "gone".to_owned()];
+        facts.record = Some(InstallRecord { modules_offered: named.clone(), ..InstallRecord::default() });
+        assert_eq!(offered(&facts, true), named);
+        assert_eq!(offered(&facts, false), ["hexsnap", "gone", "hexpick"]);
+        facts.flow = InstallerFlow::Older;
+        assert_eq!(offered(&facts, false), named, "an older version shows no page");
     }
 }

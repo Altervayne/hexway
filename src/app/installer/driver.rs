@@ -148,8 +148,8 @@ impl InstallerDriver for SetupDriver {
         let running = self.worker.is_some();
         let unreachable = self.model.page == InstallerPage::First && self.facts.shown.unreachable.is_some();
         match action {
-            InstallerAction::Begin { start_with_windows, start_menu, desktop, modules } => {
-                self.begin(Boxes { start_with_windows, start_menu, desktop, modules, delete_history: false })
+            InstallerAction::Begin { start_with_windows, start_menu, desktop, modules, delete_history } => {
+                self.begin(Boxes { start_with_windows, start_menu, desktop, modules, delete_history })
             }
             InstallerAction::ChangeFolder { title } if !running => self.change_folder(title),
             InstallerAction::DefaultFolder if !running => self.default_folder(),

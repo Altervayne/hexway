@@ -2,7 +2,8 @@
 //! Windows' own option leaves the key free. Both are read again at every
 //! sync: each time the settings are applied, a settings window gains or
 //! loses the foreground, or the registry key that holds Windows' option
-//! changes, which a watch follows while the switch is on. The key has
+//! changes, which a watch follows while the switch is on. Without Hexsnap the
+//! key is neither asked for nor watched, and Windows' own tool has it. The key has
 //! tries of its own, apart from the startup retries: a refusal (a closing
 //! Hexway may still hold the key) is tried again 1 s and 2 s later without a
 //! word, and said once if the last try fails too. A press opens Hexsnap, as
@@ -29,7 +30,7 @@ pub(super) struct PrintScreenKey {
     registration: Option<PrintScreenHotkey>,
     /// Why the key could not be registered at the last try.
     refusal: Option<Refusal>,
-    /// The watch on Windows' option, while the switch is on.
+    /// The watch on Windows' option, while Hexsnap is added and the switch on.
     watch: Option<PrintScreenWatch>,
     /// How many quiet tries have run since the key was last asked for, and
     /// whether a refusal waits to be said until the last one.
@@ -110,14 +111,15 @@ impl AppState {
         let switch = self.live_hexsnap_settings().capture.print_screen;
         self.hives.print_screen.read = Some((switch, read_print_screen_owner()));
         self.refresh_snap_start();
-        self.follow_print_screen_watch(switch);
         let entry = print_screen_entry(&self.shortcut_sources());
+        self.follow_print_screen_watch(entry.is_watched());
         sync_switch(&mut LiveHotkeys(self), entry);
     }
 
-    /// Watch Windows' option while the switch is on, and stop otherwise.
-    fn follow_print_screen_watch(&mut self, switch: bool) {
-        if !switch {
+    /// Watch Windows' option while it decides who has the key, and stop
+    /// otherwise.
+    fn follow_print_screen_watch(&mut self, watched: bool) {
+        if !watched {
             self.hives.print_screen.watch = None;
             return;
         }

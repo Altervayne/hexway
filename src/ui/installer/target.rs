@@ -22,11 +22,11 @@ pub(in crate::ui) enum ButtonId {
     /// A fresh install in the default folder, when the installed one cannot
     /// be reached.
     InstallAgain,
-    /// From the first page of a fresh install to the screen tools page.
+    /// From the first page to the modules page, when the flow meets it.
     Next,
-    /// From the screen tools page back to the first page.
+    /// From the modules page back to the first page.
     Back,
-    /// From an update's first page to the screen tools page.
+    /// From an update's or a repair's first page to the modules page.
     ChangeTools,
 }
 
@@ -38,6 +38,8 @@ pub(in crate::ui) enum CheckId {
     StartWithWindows,
     OpenNow,
     RemoveSettings,
+    /// Delete the clipboard history Hexboard left on this PC.
+    DeleteHistory,
     /// The box of the carried module at this index.
     Module(usize),
 }
@@ -94,9 +96,9 @@ pub enum InstallerAction {
     Minimize,
     /// Run the page's flow with the first page's boxes: Start with Windows
     /// on a fresh install, the two shortcuts on a fresh install and a
-    /// repair; and each carried module's box, bit by bit in the facts'
-    /// order.
-    Begin { start_with_windows: bool, start_menu: bool, desktop: bool, modules: u32 },
+    /// repair; each carried module's box, bit by bit in the facts' order; and
+    /// whether the clipboard history left on this PC goes.
+    Begin { start_with_windows: bool, start_menu: bool, desktop: bool, modules: u32, delete_history: bool },
     /// Show Windows' folder picker, titled so.
     ChangeFolder { title: String },
     /// Put Setup's own folder back.

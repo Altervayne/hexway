@@ -1,7 +1,7 @@
 //! The uninstall run through its own hands on scratch places, for the
 //! installer's tests: a scratch Installed apps key, a scratch state file and
 //! scratch shortcut folders. What reaches the running Hexways, the taskbar,
-//! Start with Windows, the Recycle Bin and the temp folder is held back by
+//! Start with Windows, Hexboard's settings, the Recycle Bin and the temp folder is held back by
 //! hands wrapped around the real ones, and the settings are always kept.
 
 // -- Std Imports --
@@ -40,6 +40,9 @@ impl UninstallHands for ScratchHands {
     fn remove_sign_in_start(&mut self) -> Result<SignInStart, String> {
         Ok(SignInStart::Absent)
     }
+    fn forget_recording(&mut self) -> Result<(), String> {
+        Ok(())
+    }
     fn own_program(&self) -> String {
         self.0.own_program()
     }
@@ -60,6 +63,9 @@ impl UninstallHands for ScratchHands {
     }
     fn remove_apps_entry(&mut self) -> Result<(), String> {
         self.0.remove_apps_entry()
+    }
+    fn restore_apps_entry(&mut self) -> Result<(), String> {
+        self.0.restore_apps_entry()
     }
     fn move_own_program_aside(&mut self) {}
     fn remove_install_folder(&mut self) -> FolderEnd {

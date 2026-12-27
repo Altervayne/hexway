@@ -3,8 +3,9 @@
 //! Windows refused says so with the one way out it leaves: Try again, the
 //! download page for a file an antivirus set aside, or the Windows Start menu
 //! when Setup's job kept it from starting Hexway outside it, or the folder
-//! when there is no Start menu entry. A shortcut Windows refused is named;
-//! the install stands without it.
+//! when there is no Start menu entry. A shortcut Windows refused, Hexboard when
+//! it could not be added or was left out and a clipboard history that could not be
+//! deleted are named, with what the person can do; the install stands all the same.
 
 // -- Crate Imports --
 use super::copy;
@@ -42,6 +43,7 @@ pub(super) fn finish_page(
                 NotOpened::Removed => copy::REASON_REMOVED,
             });
             page.card.push(line(catalog.fill(copy::NOT_OPENED, [words]), LineLook::Critical));
+            modules_lines(case, &mut page.card, catalog);
             page.buttons = match reason {
                 // The file is gone: starting it again cannot work, a fresh
                 // download can.
@@ -72,6 +74,7 @@ pub(super) fn finish_page(
                 (false, true) => copy::BREAKAWAY_UPDATE_FOLDER,
             };
             page.card.push(line(catalog.text(key).to_owned(), LineLook::Reason));
+            modules_lines(case, &mut page.card, catalog);
             page.buttons = vec![close_primary()];
             if case.no_start_entry {
                 page.buttons.insert(0, button(ButtonId::OpenFolder, catalog.text(copy::OPEN_FOLDER), ButtonKind::Plain));
@@ -83,6 +86,7 @@ pub(super) fn finish_page(
                 page.card.push(line(catalog.text(copy::FINISH_AFTER_END).to_owned(), LineLook::Reason));
             }
             missing_lines(case, &mut page.card, catalog);
+            modules_lines(case, &mut page.card, catalog);
             page.buttons = vec![finish()];
         }
         None => {
@@ -92,7 +96,9 @@ pub(super) fn finish_page(
                 page.start = FooterStart::Language;
             }
             missing_lines(case, &mut page.card, catalog);
+            modules_lines(case, &mut page.card, catalog);
             page.card.push(Part::Row {
+                logo: None,
                 label: catalog.text(copy::FINISH_OPEN_NOW).to_owned(),
                 help: Vec::new(),
                 check: CheckId::OpenNow,
@@ -122,6 +128,19 @@ fn missing_lines(case: FinishCase, card: &mut Vec<Part>, catalog: &Catalog) {
             Some(LinkMissing::Failed) => failed,
             None => continue,
         };
+        card.push(line(catalog.text(key).to_owned(), LineLook::Reason));
+    }
+}
+
+/// A line for what of the modules was not done, with what the person can do.
+fn modules_lines(case: FinishCase, card: &mut Vec<Part>, catalog: &Catalog) {
+    let undone = [
+        (case.modules.not_added, copy::HEXBOARD_NOT_ADDED),
+        (case.modules.left_out, copy::HEXBOARD_LEFT_OUT),
+        (case.modules.history_left, copy::HISTORY_LEFT),
+        (case.modules.history_linked, copy::HISTORY_LINKED),
+    ];
+    for (_, key) in undone.into_iter().filter(|(left, _)| *left) {
         card.push(line(catalog.text(key).to_owned(), LineLook::Reason));
     }
 }

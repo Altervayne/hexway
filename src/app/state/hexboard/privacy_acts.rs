@@ -109,7 +109,7 @@ impl AppState {
     /// How the history stands, for the lines under the panel's head.
     pub(super) fn board_notes(&self) -> BoardNotes {
         let side = &self.hexboard;
-        let captures = self.settings_app.hexboard.board_settings().capture;
+        let captures = side.records(&self.settings_app.hexboard.board_settings());
         let paused = side.paused_words(moment()).filter(|_| captures);
         let sequence = clipboard_sequence();
         let (standing, condition) = match &side.model {
@@ -118,6 +118,7 @@ impl AppState {
         };
         BoardNotes {
             off: !captures,
+            setup_unfinished: side.waits_for_setup(),
             paused,
             withheld: side.withheld == Some(sequence),
             too_large: side.too_large.filter(|left| left.sequence == sequence).map(|left| left.bytes),

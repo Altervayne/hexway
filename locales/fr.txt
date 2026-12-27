@@ -4344,11 +4344,22 @@ anyway = Installer la {version} quand même
 
 [installer.tools]
 title = Modules
-lead = Ajoutez-les maintenant ou plus tard ; chacun fonctionne dans Hexway, ou seul.
+lead = Des outils en plus pour Hexway. Cochez seulement ceux que vous voulez.
+lead_first = À partir de cette version, Hexway n'exécute que les modules cochés.
+lead_new = Nouveau : {modules}. Hexway n'exécute que les modules cochés.
+lead_change = Hexway n'exécute que les modules cochés.
 hexpick = Une pipette à couleurs : copiez n'importe quelle couleur de l'écran.
 hexsnap = Captures d'écran, enregistrements d'écran et texte pris à l'écran.
 hexspan = Une règle d'écran : mesurez distances et zones à l'écran.
+hexboard = Un historique du presse-papiers. Il demande avant d'enregistrer.
+used_here = Vous avez déjà des réglages pour lui ici, il est donc coché.
 removes = Retire {module} ; ses réglages et fichiers enregistrés restent.
+stops_keeping = Hexway ne garde plus ce que vous copiez.
+history_stays = Hexway ne garde plus ce que vous copiez. Ce qui a été gardé reste sur ce PC, chiffré, jusqu'à ce que vous rajoutiez Hexboard, ou supprimiez vos réglages en désinstallant Hexway.
+history_goes = Hexway ne garde plus ce que vous copiez, et ce qui a été gardé est supprimé.
+asks_again = La dernière installation s'est arrêtée en cours de route : cochez de nouveau {module} si vous le voulez.
+delete_history = Supprimer l'historique du presse-papiers gardé sur ce PC
+delete_history_help = Il est chiffré. Une fois supprimé, il ne peut pas être récupéré.
 change = Modifier les modules
 later = Relancez le programme d'installation plus tard pour les ajouter ou les retirer.
 
@@ -4402,6 +4413,10 @@ start_menu_blocked = L'entrée du menu Démarrer n'a pas pu être ajoutée : Win
 desktop_blocked = Le raccourci sur le Bureau n'a pas pu être ajouté : Windows l'a bloqué.
 start_menu_missing = L'entrée du menu Démarrer n'a pas pu être ajoutée.
 desktop_missing = Le raccourci sur le Bureau n'a pas pu être ajouté.
+hexboard_not_added = Hexboard n'a pas pu être ajouté. Pour réessayer, relancez le programme d'installation et cochez-le dans Modifier les modules.
+hexboard_left_out = La dernière installation s'est arrêtée en cours de route : Hexboard a été laissé de côté. Pour l'ajouter, relancez le programme d'installation et cochez-le dans Modifier les modules.
+history_left = L'historique du presse-papiers n'a pas été supprimé, ou pas entièrement. Pour réessayer, relancez le programme d'installation et cochez sa case dans Modifier les modules.
+history_linked = L'historique du presse-papiers n'a pas été supprimé : le programme d'installation ne suit pas les liens, et %LOCALAPPDATA%\Hexboard en est un ou en contient un. Pour le supprimer, ouvrez ce dossier et supprimez vous-même les fichiers de son dossier store.
 
 [installer.failure]
 stopped_title = Installation interrompue
@@ -4459,6 +4474,7 @@ done_not_recycled = Vos réglages n'ont pas pu aller dans la Corbeille : ils res
 done_auto_hide = La barre des tâches Windows est revenue, mais son masquage automatique n'a pas été remis.
 done_folder_stays = Le dossier d'installation reste : il contient des fichiers que Hexway n'y a pas mis.
 done_other_sign_in = Démarrer avec Windows ouvre un autre programme : il est resté tel quel.
+still_recording = L'enregistrement de Hexboard n'a pas pu être désactivé dans vos réglages. Rien n'est enregistré tant que Hexway ne tourne pas.
 
 [settings.group]
 installation = Installation
@@ -5429,6 +5445,7 @@ resume = Reprendre
 withheld = Non gardée : copiée depuis un gestionnaire de mots de passe.
 too_large = Dernière copie non gardée : trop volumineuse ({size}).
 in_use = Pas encore effacé : un autre programme utilise le fichier d'un élément retiré.
+setup_unfinished = L'installation n'est pas terminée : les copies ne sont pas gardées. Relancez l'installation.
 unsaved = Hexboard ne peut pas enregistrer pour l'instant.
 key_lost = L'ancien historique ne peut pas être ouvert sur ce compte. Il a été mis de côté et un nouveau commence.
 rebuilt = L'historique était endommagé et a été reconstitué. Des épingles ont pu être perdues.
@@ -5594,3 +5611,7 @@ now = à l'instant
 minutes = il y a {value} min
 hours = il y a {value} h
 yesterday = hier
+
+[modules]
+not_added = {module} n'est pas ajouté.
+history_needs = L'historique a besoin de Hexpick, Hexsnap ou Hexspan.

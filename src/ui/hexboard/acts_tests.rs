@@ -242,6 +242,15 @@ fn the_head_pauses_hides_and_resumes_and_pauses_nothing_while_off() {
 }
 
 #[test]
+fn an_unfinished_setup_is_said_first_and_gives_way_to_nothing() {
+    let mut panel = panel();
+    let notes = BoardNotes { off: true, setup_unfinished: true, withheld: true, ..BoardNotes::default() };
+    panel.set_notes(BoardNotes { unsaved: true, key_lost: true, held: 34, ..notes });
+    assert_eq!(panel.head_lines()[0], HeadLine::SetupUnfinished);
+    assert_eq!(panel.line_words(HeadLine::SetupUnfinished), "Setup did not finish, so copies are not kept. Run Setup again.");
+}
+
+#[test]
 fn at_most_three_lines_show_and_a_word_about_the_last_copy_gives_way() {
     let mut panel = panel();
     let paused = Some(BoardPaused::UntilResumed);

@@ -101,7 +101,7 @@ pub(super) trait SetupHands {
     /// Open again the Hexway that quit for the run.
     fn reopen_old(&mut self);
     /// Write the record as an install under way, the old and new files
-    /// listed together.
+    /// listed together, once a Hexboard the run takes away records no more.
     fn mark_installing(&mut self) -> Result<(), String>;
     fn restore_record(&mut self);
     fn swap(&mut self) -> Result<(), SwapFailure>;

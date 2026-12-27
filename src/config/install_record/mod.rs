@@ -31,10 +31,10 @@ pub use apps_entry_values::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
 };
 pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
-pub use module_programs::{HEXPICK_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, product_folder_names};
+pub use module_programs::{HEXBOARD_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, product_folder_names};
 #[cfg(test)]
-pub use module_programs::{HEXBOARD_PROGRAM, HEXSPAN_PROGRAM};
-pub use module_set::Module;
+pub use module_programs::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};
+pub use module_set::{Module, ModuleSet};
 pub use record_write::save_install_record;
 
 // -- Std Imports --

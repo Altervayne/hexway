@@ -47,8 +47,8 @@ fn the_module_path_never_starts_the_taskbar_s_parts() {
         }
     }
     let run = include_str!("mod.rs");
-    assert!(run.contains("app_state.start_module()?;") && run.contains("finish_starting(host_handle)"));
-    let finished = run.find("finish_starting(host_handle)").expect("finished first");
+    assert!(run.contains("app_state.start_module()?;") && run.contains("finish_starting(host_handle, "));
+    let finished = run.find("finish_starting(host_handle, ").expect("finished first");
     assert!(finished < run.find("open_module_verb(").expect("then the verb"), "a losing launch freezes nothing");
 }
 

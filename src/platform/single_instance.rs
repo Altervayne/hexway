@@ -215,19 +215,20 @@ fn hand_over_among(identity: &ProgramIdentity, others: Vec<(HWND, u32)>, sign_in
     true
 }
 
-/// Mark this Hexway as started, then look once more for one that started
+/// Mark this Hexway as started, taking the verbs of the programs in
+/// `hosted`, then look once more for one that started
 /// alongside it unseen. Returns whether this one should end itself now.
-pub fn finish_starting(own_host: WindowHandle) -> bool {
-    mark_started(&program_identity(), own_host.hwnd());
+pub fn finish_starting(own_host: WindowHandle, hosted: &[ProgramIdentity]) -> bool {
+    mark_started(&program_identity(), own_host.hwnd(), hosted);
     let own_id = std::process::id();
     other_hosts(own_host.hwnd())
         .into_iter()
         .any(|(_, id)| meet_once_started(own_id, id) == Meeting::EndSelf)
 }
 
-fn mark_started(identity: &ProgramIdentity, host: HWND) {
+fn mark_started(identity: &ProgramIdentity, host: HWND, hosted: &[ProgramIdentity]) {
     // What it hosts is there before the mark that says it can be handed it.
-    advertise_modules(identity, host);
+    advertise_modules(host, hosted);
     let started = HSTRING::from(identity.started_mark);
     // SAFETY: a property on this thread's own window, removed as it goes.
     unsafe {
@@ -293,7 +294,7 @@ mod tests {
         let host = create_host_window().expect("a host window");
         let window = host.handle().hwnd();
         assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Starting);
-        let _ = finish_starting(host.handle());
+        let _ = finish_starting(host.handle(), &[]);
         assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Started);
         remove_started_mark(window);
         assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Starting);
@@ -328,10 +329,10 @@ mod tests {
         assert!(found_hexway.contains(&hexway) && !found_hexway.contains(&hexpick));
         assert!(found_hexpick.contains(&hexpick) && !found_hexpick.contains(&hexway));
 
-        mark_started(&HEXPICK, hexpick);
+        mark_started(&HEXPICK, hexpick, &[HEXPICK]);
         assert_eq!(phase_of(&HEXPICK, hexpick), OtherPhase::Started);
         assert_eq!(phase_of(&HEXWAY, hexpick), OtherPhase::Starting, "another program's mark");
-        mark_started(&HEXWAY, hexway);
+        mark_started(&HEXWAY, hexway, &[]);
         assert_eq!(phase_of(&HEXPICK, hexway), OtherPhase::Starting, "another program's mark");
         remove_marks(&HEXPICK, hexpick);
         remove_marks(&HEXWAY, hexway);
@@ -346,7 +347,7 @@ mod tests {
         let found: Vec<_> = hosts_of(&HEXPICK).into_iter().map(|(host, _)| host).collect();
         assert!(found.contains(&first) && found.contains(&second), "each finds the other");
         // The first has started, as its own mark says: a later Hexpick ends.
-        mark_started(&HEXPICK, first);
+        mark_started(&HEXPICK, first, &[HEXPICK]);
         let phase = phase_of(&HEXPICK, first);
         assert_eq!(phase, OtherPhase::Started);
         assert_eq!(meet_at_launch(9, 5, phase), Meeting::EndSelf, "the later launch hands over");
@@ -365,7 +366,7 @@ mod tests {
     fn a_launch_from_sign_in_posts_nothing_to_the_started_winner_and_one_by_hand_asks_it_for_the_settings() {
         let winner = create_host_window().expect("a host window");
         let window = winner.handle().hwnd();
-        mark_started(&HEXWAY, window);
+        mark_started(&HEXWAY, window, &[]);
         let others = vec![(window, std::process::id())];
         let message = show_settings_message();
         let posted = || {

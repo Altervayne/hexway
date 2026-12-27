@@ -3,7 +3,9 @@
 //! for all three.
 
 // -- Crate Imports --
+use crate::config::Module;
 use crate::screen_tools::{PickTool, SnapTool, SpanTool};
+use crate::ui::Needs;
 
 /// A screen tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,6 +13,17 @@ pub(super) enum ToolKind {
     Span,
     Pick,
     Snap,
+}
+
+impl ToolKind {
+    /// The module this tool is.
+    pub(super) fn needs(self) -> Needs {
+        Needs::One(match self {
+            ToolKind::Span => Module::Hexspan,
+            ToolKind::Pick => Module::Hexpick,
+            ToolKind::Snap => Module::Hexsnap,
+        })
+    }
 }
 
 /// The tool of an open session, with its state.

@@ -16,11 +16,11 @@ use super::super::start_input::PasteTarget;
 use super::SnapEditors;
 use super::keys::ClipboardAsks;
 use crate::app::input_words::start_key_event;
-use crate::app::module_presence::ModulePresence;
+use crate::config::{Module, ModuleSet};
 use crate::platform::{KeyEvent, WindowHandle};
 use crate::screen_tools::{CloseReason, Pixel};
 use crate::ui::EditorOutcome;
-use crate::ui::copy::EDITOR_PICK_REFUSED;
+use crate::ui::copy::{EDITOR_PICK_REFUSED, Phrase, not_added};
 
 /// Where a picked colour goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,27 +48,32 @@ fn comes_forward(ended: Option<CloseReason>) -> bool {
 }
 
 impl SnapEditors {
-    /// No editor open yet, with the modules the install carries read once.
-    pub(in crate::app::state) fn starting() -> SnapEditors {
-        SnapEditors { presence: ModulePresence::read(), ..SnapEditors::default() }
+    /// No editor open yet, with the modules the install has.
+    pub(in crate::app::state) fn starting(installed: ModuleSet) -> SnapEditors {
+        SnapEditors { installed, ..SnapEditors::default() }
+    }
+
+    pub(in crate::app::state) fn installed(&self) -> ModuleSet {
+        self.installed
     }
 }
 
 impl AppState {
     /// Pick from screen was asked on the editor `window`: Hexpick's pick
     /// opens for its custom ink, unless a screen tool is open or on its way,
-    /// or the pick is refused, which the status bar says.
+    /// the pick is refused or Hexpick is not added, which the status bar says.
     pub(super) fn pick_for_ink(&mut self, window: WindowHandle) {
-        let free = !self.screen_tool.holds_bars();
+        let added = self.snap_editors.installed.has(Module::Hexpick);
+        let free = added && !self.screen_tool.holds_bars();
         if free {
             self.snap_editors.picking = Some(window);
-            self.toggle_pick();
+            self.toggle_editor_pick();
         }
         if free && self.screen_tool.holds_bars() {
             return;
         }
         self.snap_editors.picking = None;
-        let line = self.catalog().text(EDITOR_PICK_REFUSED).to_owned();
+        let line = if added { Phrase::new(EDITOR_PICK_REFUSED) } else { not_added(Module::Hexpick) }.render(self.catalog());
         if let Some(editor) = self.snap_editors.find_mut(window) {
             editor.view.set_outcome(Some((line, true)));
             window.invalidate_all();

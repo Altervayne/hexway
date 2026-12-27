@@ -88,16 +88,27 @@ pub(in crate::ui) const OLDER_VERSIONS: TemplateKey<2> =
 pub(in crate::ui) const OLDER_SCHEMA: TextKey = TextKey::new("installer.older.schema");
 pub(in crate::ui) const OLDER_ANYWAY: TemplateKey<1> = TemplateKey::new("installer.older.anyway", ["version"]);
 
-// The screen tools page.
+// The modules page.
 pub(in crate::ui) const NEXT: TextKey = TextKey::new("installer.button.next");
 pub(in crate::ui) const BACK: TextKey = TextKey::new("installer.button.back");
 pub(in crate::ui) const TOOLS_CHANGE: TextKey = TextKey::new("installer.tools.change");
 pub(in crate::ui) const TOOLS_TITLE: TextKey = TextKey::new("installer.tools.title");
 pub(in crate::ui) const TOOLS_LEAD: TextKey = TextKey::new("installer.tools.lead");
+pub(in crate::ui) const TOOLS_LEAD_FIRST: TextKey = TextKey::new("installer.tools.lead_first");
+pub(in crate::ui) const TOOLS_LEAD_NEW: TemplateKey<1> = TemplateKey::new("installer.tools.lead_new", ["modules"]);
+pub(in crate::ui) const TOOLS_LEAD_CHANGE: TextKey = TextKey::new("installer.tools.lead_change");
 pub(in crate::ui) const TOOLS_HEXPICK: TextKey = TextKey::new("installer.tools.hexpick");
 pub(in crate::ui) const TOOLS_HEXSNAP: TextKey = TextKey::new("installer.tools.hexsnap");
 pub(in crate::ui) const TOOLS_HEXSPAN: TextKey = TextKey::new("installer.tools.hexspan");
+pub(in crate::ui) const TOOLS_HEXBOARD: TextKey = TextKey::new("installer.tools.hexboard");
+pub(in crate::ui) const TOOLS_USED_HERE: TextKey = TextKey::new("installer.tools.used_here");
 pub(in crate::ui) const TOOLS_REMOVES: TemplateKey<1> = TemplateKey::new("installer.tools.removes", ["module"]);
+pub(in crate::ui) const TOOLS_STOPS_KEEPING: TextKey = TextKey::new("installer.tools.stops_keeping");
+pub(in crate::ui) const TOOLS_HISTORY_STAYS: TextKey = TextKey::new("installer.tools.history_stays");
+pub(in crate::ui) const TOOLS_HISTORY_GOES: TextKey = TextKey::new("installer.tools.history_goes");
+pub(in crate::ui) const TOOLS_ASKS_AGAIN: TemplateKey<1> = TemplateKey::new("installer.tools.asks_again", ["module"]);
+pub(in crate::ui) const TOOLS_DELETE_HISTORY: TextKey = TextKey::new("installer.tools.delete_history");
+pub(in crate::ui) const TOOLS_DELETE_HISTORY_HELP: TextKey = TextKey::new("installer.tools.delete_history_help");
 pub(in crate::ui) const TOOLS_LATER: TextKey = TextKey::new("installer.tools.later");
 
 // The confirms.
@@ -150,6 +161,10 @@ pub(in crate::ui) const START_MENU_BLOCKED: TextKey = TextKey::new("installer.fi
 pub(in crate::ui) const DESKTOP_BLOCKED: TextKey = TextKey::new("installer.finish.desktop_blocked");
 pub(in crate::ui) const START_MENU_MISSING: TextKey = TextKey::new("installer.finish.start_menu_missing");
 pub(in crate::ui) const DESKTOP_MISSING: TextKey = TextKey::new("installer.finish.desktop_missing");
+pub(in crate::ui) const HEXBOARD_NOT_ADDED: TextKey = TextKey::new("installer.finish.hexboard_not_added");
+pub(in crate::ui) const HEXBOARD_LEFT_OUT: TextKey = TextKey::new("installer.finish.hexboard_left_out");
+pub(in crate::ui) const HISTORY_LEFT: TextKey = TextKey::new("installer.finish.history_left");
+pub(in crate::ui) const HISTORY_LINKED: TextKey = TextKey::new("installer.finish.history_linked");
 
 // Failures.
 pub(in crate::ui) const STOPPED_TITLE: TextKey = TextKey::new("installer.failure.stopped_title");
@@ -211,3 +226,4 @@ pub(in crate::ui) const DONE_NOT_RECYCLED: TextKey = TextKey::new("installer.uni
 pub(in crate::ui) const DONE_AUTO_HIDE: TextKey = TextKey::new("installer.uninstall.done_auto_hide");
 pub(in crate::ui) const DONE_FOLDER_STAYS: TextKey = TextKey::new("installer.uninstall.done_folder_stays");
 pub(in crate::ui) const DONE_OTHER_SIGN_IN: TextKey = TextKey::new("installer.uninstall.done_other_sign_in");
+pub(in crate::ui) const STILL_RECORDING: TextKey = TextKey::new("installer.uninstall.still_recording");

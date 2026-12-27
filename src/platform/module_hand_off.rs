@@ -1,7 +1,7 @@
 //! The hand-off from a module's own program to a running Hexway, or to the
 //! same module's program already running alone. A started host carries
-//! `Hexway.Modules`, a bit per module it hosts: Hexway's, those this build
-//! hosts; a module's own, itself. A launch that finds a started host of its
+//! `Hexway.Modules`, a bit per module it hosts: Hexway's, those that are
+//! added; a module's own, itself. A launch that finds a started host of its
 //! module, Hexway's first, lets it take the foreground, posts it
 //! `Hexway.Module.Open` with the verb, and ends; with none, it runs alone.
 //! Hexway takes the verb as it takes a numbered hotkey: queued, then
@@ -79,18 +79,18 @@ fn module_bit(module: &ProgramIdentity) -> u32 {
     MODULES.iter().position(|known| known == module).map_or(0, |index| 1 << index)
 }
 
-/// The modules this build of Hexway hosts: those its verbs open.
-fn hosted_modules() -> u32 {
-    ModuleVerb::ALL.iter().fold(0, |bits, verb| bits | module_bit(&verb.module()))
+/// The bits of the modules whose programs are `hosted`.
+fn bits_of(hosted: &[ProgramIdentity]) -> u32 {
+    hosted.iter().fold(0, |bits, module| bits | module_bit(module))
 }
 
 /// The property a started Hexway's host carries.
 const MODULES_MARK: windows::core::PCWSTR = w!("Hexway.Modules");
 
-/// Say on a started program's `host` which modules it hosts: Hexway's
-/// alone carries the mark.
-pub(super) fn advertise_modules(identity: &ProgramIdentity, host: HWND) {
-    let hosted = hosted_by(identity);
+/// Say on a started program's `host` that it hosts the modules whose
+/// programs are `hosted`; a host without the mark hosts none.
+pub(super) fn advertise_modules(host: HWND, hosted: &[ProgramIdentity]) {
+    let hosted = bits_of(hosted);
     if hosted == 0 {
         return;
     }
@@ -98,12 +98,6 @@ pub(super) fn advertise_modules(identity: &ProgramIdentity, host: HWND) {
     unsafe {
         let _ = SetPropW(host, MODULES_MARK, Some(HANDLE(hosted as usize as _)));
     }
-}
-
-/// The modules a started program of `identity` hosts: Hexway, those its
-/// verbs open; a module's own program, itself.
-fn hosted_by(identity: &ProgramIdentity) -> u32 {
-    if *identity == HEXWAY { hosted_modules() } else { module_bit(identity) }
 }
 
 /// Take the mark off a host as it is destroyed.
@@ -220,8 +214,8 @@ pub fn hand_off_verb(verb: ModuleVerb) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        ModuleVerb, OtherPhase, advertise_modules, hand_off_hosts, hand_off_target, hosted_by, hosted_modules,
-        is_module_open, module_bit, module_open_message, modules_of, note_module_verb, take_module_verbs,
+        MODULES, ModuleVerb, OtherPhase, advertise_modules, bits_of, hand_off_hosts, hand_off_target, is_module_open,
+        module_bit, module_open_message, modules_of, note_module_verb, take_module_verbs,
         withdraw_modules,
     };
     use crate::platform::program_identity::{HEXPICK, HEXSNAP, HEXSPAN, HEXWAY};
@@ -243,15 +237,15 @@ mod tests {
     }
 
     #[test]
-    fn every_module_has_its_own_bit_and_this_build_hosts_all_three() {
+    fn every_module_has_its_own_bit_and_a_verb_of_its_own() {
         let (hexpick, hexsnap, hexspan) = (module_bit(&HEXPICK), module_bit(&HEXSNAP), module_bit(&HEXSPAN));
         assert_eq!((hexpick, hexsnap, hexspan), (1, 2, 4), "a bit keeps its meaning across builds");
         assert_eq!(module_bit(&HEXWAY), 0);
-        assert_eq!(hosted_modules(), hexpick | hexsnap | hexspan);
+        assert_eq!(bits_of(&MODULES), hexpick | hexsnap | hexspan);
+        assert_eq!(bits_of(&ModuleVerb::ALL.map(ModuleVerb::module)), bits_of(&MODULES));
         assert_eq!((ModuleVerb::Pick.module(), ModuleVerb::Measure.module()), (HEXPICK, HEXSPAN));
         assert_eq!(ModuleVerb::Snap.module(), HEXSNAP);
-        assert_eq!(hosted_by(&HEXSPAN), hexspan, "Hexspan's own program hosts the ruler alone");
-        assert_eq!(hosted_by(&HEXSNAP), hexsnap, "Hexsnap's own program hosts its captures alone");
+        assert_eq!((bits_of(&[]), bits_of(&[HEXWAY]), bits_of(&[HEXSPAN])), (0, 0, hexspan));
     }
 
     #[test]
@@ -289,9 +283,13 @@ mod tests {
         let hexpick = host_window_of(&HEXPICK).expect("a Hexpick host");
         let (hexway, hexpick) = (hexway.handle().hwnd(), hexpick.handle().hwnd());
         assert_eq!(modules_of(hexway), 0, "nothing before it has started");
-        advertise_modules(&HEXWAY, hexway);
-        advertise_modules(&HEXPICK, hexpick);
-        assert_eq!(modules_of(hexway), hosted_modules());
+        advertise_modules(hexway, &[]);
+        assert_eq!(modules_of(hexway), 0, "a Hexway with no module added takes no verb");
+        advertise_modules(hexway, &[HEXSNAP, HEXSPAN]);
+        advertise_modules(hexpick, &[HEXPICK]);
+        assert_eq!(modules_of(hexway), module_bit(&HEXSNAP) | module_bit(&HEXSPAN));
+        let started = (OtherPhase::Started, modules_of(hexway));
+        assert_eq!(hand_off_target(&[started], module_bit(&HEXPICK)), None, "Hexpick is not added: its program runs alone");
         assert_eq!(modules_of(hexpick), module_bit(&HEXPICK), "a module's own program hosts itself");
         withdraw_modules(hexway);
         withdraw_modules(hexpick);
@@ -304,15 +302,15 @@ mod tests {
         assert_eq!(hand_off_hosts(ModuleVerb::Measure), [HEXWAY, HEXSPAN], "Hexspan's own program next");
         assert_eq!(hand_off_hosts(ModuleVerb::Snap), [HEXWAY, HEXSNAP], "Hexsnap's own program next");
         let hexpick = module_bit(&HEXPICK);
-        let alone = (OtherPhase::Started, hosted_by(&HEXPICK));
+        let alone = (OtherPhase::Started, bits_of(&[HEXPICK]));
         assert_eq!(hand_off_target(&[alone], hexpick), Some(0), "no Hexway: the running Hexpick opens it");
-        let hexway = (OtherPhase::Started, hosted_by(&HEXWAY));
+        let hexway = (OtherPhase::Started, bits_of(&MODULES));
         assert_eq!(hand_off_target(&[hexway, alone], hexpick), Some(0), "a Hexway wins over it");
         assert_eq!(hand_off_target(&[(OtherPhase::Starting, hexpick)], hexpick), None, "one still starting meets it");
         // A Hexpick host started in this test: the verb posted to it reaches
         // its queue as a running Hexpick's would.
         let host = host_window_of(&HEXPICK).expect("a Hexpick host");
-        advertise_modules(&HEXPICK, host.handle().hwnd());
+        advertise_modules(host.handle().hwnd(), &[HEXPICK]);
         let found = (OtherPhase::Started, modules_of(host.handle().hwnd()));
         assert_eq!(hand_off_target(&[found], hexpick), Some(0));
         take_module_verbs();
@@ -327,8 +325,8 @@ mod tests {
         let older = (OtherPhase::Started, module_bit(&HEXPICK) | module_bit(&HEXSPAN));
         assert_eq!(hand_off_target(&[older], snap), None, "no bit, so it runs alone");
         assert_eq!(hand_off_target(&[found], snap), None);
-        let hexway = (OtherPhase::Started, hosted_by(&HEXWAY));
-        let alone = (OtherPhase::Started, hosted_by(&HEXSNAP));
+        let hexway = (OtherPhase::Started, bits_of(&MODULES));
+        let alone = (OtherPhase::Started, bits_of(&[HEXSNAP]));
         assert_eq!(hand_off_target(&[hexway], snap), Some(0));
         assert_eq!(hand_off_target(&[older, alone], snap), Some(1), "no Hexway hosts it: the Hexsnap alone does");
         withdraw_modules(host.handle().hwnd());

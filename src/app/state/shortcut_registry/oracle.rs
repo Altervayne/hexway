@@ -1,6 +1,7 @@
 //! The registry's reference, spelled out by hand over the same sources: the
 //! hotkeys registration asks for, in order and behind the two gates, and
-//! whether it asks for Print Screen, which follows Hexsnap's chord; the hotkey a chord
+//! whether it asks for Print Screen, which follows Hexsnap's chord, a
+//! module's only while it is added; the hotkey a chord
 //! being recorded clashes with, gates ignored; and the row a hotkey heard
 //! while recording is for. The tests hold the table-driven lookups to these,
 //! case by case.
@@ -9,9 +10,14 @@
 use super::entries::ShortcutSources;
 use crate::app::state::hive_hotkeys::gated_chord;
 use crate::app::state::hive_state::HotkeyUse;
-use crate::config::{HotkeyChord, HotkeySetting};
+use crate::config::{HotkeyChord, HotkeySetting, Module};
 use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
+
+/// Whether a module that keeps a history is added.
+fn has_history(sources: &ShortcutSources) -> bool {
+    [Module::Hexpick, Module::Hexsnap, Module::Hexspan].into_iter().any(|module| sources.modules.has(module))
+}
 
 /// The put-back and hive hotkeys the settings ask for.
 pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, HotkeyChord)> {
@@ -25,19 +31,19 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     if let Some(chord) = gated_chord(sources.tray, sources.tray_held) {
         wanted.push((HotkeyUse::Tray, chord));
     }
-    if let HotkeySetting::Chord(chord) = sources.history {
+    if let (HotkeySetting::Chord(chord), true) = (sources.history, has_history(sources)) {
         wanted.push((HotkeyUse::History, chord));
     }
     if let HotkeySetting::Chord(chord) = sources.ring {
         wanted.push((HotkeyUse::QuickRing, chord));
     }
-    if let Some(chord) = sources.measure_registered {
+    if let (Some(chord), true) = (sources.measure_registered, sources.modules.has(Module::Hexspan)) {
         wanted.push((HotkeyUse::Measure, chord));
     }
-    if let Some(chord) = sources.pick_registered {
+    if let (Some(chord), true) = (sources.pick_registered, sources.modules.has(Module::Hexpick)) {
         wanted.push((HotkeyUse::Pick, chord));
     }
-    if let Some(chord) = sources.snap {
+    if let (Some(chord), true) = (sources.snap, sources.modules.has(Module::Hexsnap)) {
         wanted.push((HotkeyUse::Snap, chord));
     }
     // Print Screen comes here, as `wants_print_screen` says: no chord.
@@ -57,13 +63,14 @@ pub(super) fn wanted_hive_hotkeys(sources: &ShortcutSources) -> Vec<(HotkeyUse, 
     wanted
 }
 
-/// Whether registration asks for Print Screen: Hexsnap's switch is on and
+/// Whether registration asks for Print Screen: Hexsnap is added, its switch is on and
 /// Windows' option does not give the key to its screen capture.
 pub(super) fn wants_print_screen(sources: &ShortcutSources) -> bool {
-    sources.print_screen && sources.print_screen_owner == PrintScreenOwner::Free
+    sources.modules.has(Module::Hexsnap) && sources.print_screen && sources.print_screen_owner == PrintScreenOwner::Free
 }
 
-/// The chord one of Hexway's own hotkeys holds now.
+/// The chord one of Hexway's own hotkeys holds now: none for a module not
+/// added.
 fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting {
     match target {
         HotkeyTarget::Start => sources.start,
@@ -71,6 +78,10 @@ fn hotkey_of(sources: &ShortcutSources, target: &HotkeyTarget) -> HotkeySetting 
         HotkeyTarget::Quiet => sources.quiet,
         HotkeyTarget::Tray => sources.tray,
         HotkeyTarget::DockStep => sources.dock_step,
+        HotkeyTarget::History if !has_history(sources) => HotkeySetting::Off,
+        HotkeyTarget::Measure if !sources.modules.has(Module::Hexspan) => HotkeySetting::Off,
+        HotkeyTarget::Pick if !sources.modules.has(Module::Hexpick) => HotkeySetting::Off,
+        HotkeyTarget::Snap if !sources.modules.has(Module::Hexsnap) => HotkeySetting::Off,
         HotkeyTarget::History => sources.history,
         HotkeyTarget::QuickRing => sources.ring,
         HotkeyTarget::Measure => sources.measure_stored,

@@ -2,8 +2,11 @@
 //! files stay while it can be undone, and are gone from the disk after,
 //! however the wait ended.
 
+use super::consent::SettledRecord;
 use super::store_tests::Host;
-use super::test_captures::{LIMITS, NOW, at, blobs, folder};
+use super::test_captures::{LIMITS, NOW, at, blobs, folder, keeper};
+use crate::app::module_presence::{InstalledModules, RecordHealth};
+use crate::config::ModuleSet;
 use crate::config::scratch::ScratchDirectory;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -62,6 +65,29 @@ fn the_next_delete_and_a_quit_each_erase_the_one_held() {
     assert_eq!((heads(&host), blobs(&scratch)), (vec!["two".to_owned()], 1));
     host.quit();
     assert_eq!(blobs(&scratch), 0);
+}
+
+#[test]
+fn hexboard_removed_while_hexway_runs_erases_the_one_held_and_closes_the_store() {
+    let scratch = ScratchDirectory::new("hold_removed");
+    let mut host = kept(&folder(&scratch));
+    let one = id_of(&host, "one");
+    host.side.hold_delete((one, 1), Instant::now(), at(NOW));
+    let removed = InstalledModules { set: ModuleSet::WITH_HISTORY, health: RecordHealth::Read };
+    assert!(host.side.follow_record(&SettledRecord::after(removed, || unreachable!("not added"))));
+    host.side.close_removed(at(NOW));
+    assert!(host.side.watch.is_none() && host.side.writer.is_none());
+    let patience = Instant::now() + Duration::from_secs(30);
+    while host.side.store.is_some() {
+        assert!(Instant::now() < patience, "the worker ends");
+        assert!(!host.side.store_retry_due(Instant::now()), "and none follows it");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(host.side.model.is_none() && !host.side.quitting);
+    assert_eq!(blobs(&scratch), 1, "the delete was done");
+    let kept = keeper(&folder(&scratch));
+    let heads: Vec<_> = kept.model().listed.items().iter().map(|item| item.head.clone()).collect();
+    assert_eq!(heads, ["two"], "the list was written");
 }
 
 #[test]

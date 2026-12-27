@@ -117,7 +117,7 @@ fn only_a_run_that_stands_settles_the_modules_and_it_says_when_hexway_runs_again
     assert!(matches!(run_install(&mut late, &update()), RunEnd::Finished(_)));
     assert!(late.had("settle modules, Hexway runs"), "{:?}", late.calls);
     // What it could not do ends in the finish, the install standing.
-    let undone = ModulesUndone { not_added: true, history_left: true };
+    let undone = ModulesUndone { not_added: true, history_left: true, history_linked: true, left_out: true };
     let mut short = Recorder { modules_undone: undone, ..Recorder::default() };
     let RunEnd::Finished(case) = run_install(&mut short, &update()) else { panic!("it stands") };
     assert_eq!((case.modules, case.reopened), (undone, true));

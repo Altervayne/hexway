@@ -8,6 +8,7 @@ use std::time::Instant;
 use super::super::AppState;
 use super::EditorInstance;
 use super::caption::caption_map;
+use crate::config::Module;
 use crate::error::Error;
 use crate::platform::{CaptionHitMap, WindowHandle, double_click_time};
 use crate::render::{DpiScale, LogicalSize, RenderDevice};
@@ -67,7 +68,7 @@ impl AppState {
             style: self.settings.effective.look.start_style,
             catalog: self.catalog(),
         };
-        let offers_pick = self.snap_editors.presence.hexpick;
+        let offers_pick = self.snap_editors.installed.has(Module::Hexpick);
         let Some(editor) = self.snap_editors.find_mut(window) else {
             return;
         };

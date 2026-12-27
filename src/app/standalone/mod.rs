@@ -17,6 +17,7 @@ pub use module_role::AppRole;
 pub(crate) use module_role::{Awaited, ModuleEvent, ModuleFacts, ModuleOpen, WORK_CAP, ends_now, module_event};
 
 // -- Crate Imports --
+use super::module_presence::installed_modules;
 use super::state::{AppState, StartupSettings};
 use crate::config::{self, ConfigFile, SettingsSession};
 use crate::error::Error;
@@ -59,11 +60,11 @@ pub fn run_module(host: Window, identity: ProgramIdentity, verb: ModuleVerb) -> 
     trace_start("module settings read", String::new);
     crate::ui::copy::install_legend(digit_key_legend);
     let host_handle = host.handle();
-    let mut app_state = AppState::new(host, monitors, read.into(), AppRole::Module(identity))?;
+    let mut app_state = AppState::new(host, monitors, read.into(), AppRole::Module(identity), installed_modules())?;
     app_state.start_module()?;
     trace_start("module built", String::new);
     // The second of two launches ends here, having frozen nothing.
-    if finish_starting(host_handle) {
+    if finish_starting(host_handle, &app_state.hosted_programs()) {
         return Ok(());
     }
     app_state.open_module_verb(verb, return_to);

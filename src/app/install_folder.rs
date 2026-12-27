@@ -58,18 +58,40 @@ pub(in crate::app) fn trusted_record(folder: &Path) -> Option<InstallRecord> {
 
 /// `trusted_record`, the default folder given.
 pub(in crate::app) fn trusted_record_against(folder: &Path, default: Option<&Path>) -> Option<InstallRecord> {
-    if std::fs::symlink_metadata(folder).map_or(true, |metadata| is_link(&metadata) || !metadata.is_dir()) {
-        return None;
+    match read_install(folder, default) {
+        InstallRead::Trusted(record) => Some(record),
+        InstallRead::NoInstall | InstallRead::Unreadable => None,
     }
-    let resolved = resolved_folder(folder)?;
-    let InstallRecordRead::Here { record, .. } = load_install_record(&resolved.join(INSTALL_RECORD_FILE_NAME)) else {
-        return None;
+}
+
+/// What a folder says of the install it may be.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::app) enum InstallRead {
+    /// No plain folder, no record, or a record naming another folder.
+    NoInstall,
+    /// A record is there, and cannot be read or decoded.
+    Unreadable,
+    Trusted(InstallRecord),
+}
+
+/// Read what `folder` says of its install, the default folder given.
+pub(in crate::app) fn read_install(folder: &Path, default: Option<&Path>) -> InstallRead {
+    if std::fs::symlink_metadata(folder).map_or(true, |metadata| is_link(&metadata) || !metadata.is_dir()) {
+        return InstallRead::NoInstall;
+    }
+    let Some(resolved) = resolved_folder(folder) else {
+        return InstallRead::NoInstall;
+    };
+    let record = match load_install_record(&resolved.join(INSTALL_RECORD_FILE_NAME)) {
+        InstallRecordRead::Here { record, .. } => record,
+        InstallRecordRead::Absent => return InstallRead::NoInstall,
+        InstallRecordRead::Unreadable(_) => return InstallRead::Unreadable,
     };
     let names_it = match &record.folder {
         Some(named) => same_path_text(Path::new(named), &resolved),
         None => default.and_then(resolved_folder).is_some_and(|default| same_path_text(&default, &resolved)),
     };
-    names_it.then_some(record)
+    if names_it { InstallRead::Trusted(record) } else { InstallRead::NoInstall }
 }
 
 // #########

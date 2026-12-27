@@ -87,8 +87,8 @@ pub(crate) use hexboard::test_store as hexboard_test_store;
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
 pub use hexboard::{
     Exclusion, ExclusionRefused, HexboardKey, HexboardSettings, HexboardState, HexboardStateChange, HidePreviews,
-    HistoryOpens, PanelFilter, Pause, delete_history, exclusion_operations, exclusion_record, forget_consent, hexboard_state_path,
-    hexboard_store_path,
+    HeldConsent, HistoryOpens, PanelFilter, Pause, delete_history, exclusion_operations, exclusion_record, forget_consent,
+    give_consent_back, hexboard_state_path, hexboard_store_path, history_left, hold_consent,
     load_hexboard_state, save_hexboard_state,
 };
 #[expect(unused_imports, reason = "nothing lists, clears or pauses the history yet")]
@@ -122,12 +122,12 @@ pub use icon_cache::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, MODULE_PROGRAMS, Module, ModuleEntry, ModuleProgram, ProgramRecord, QUIET_ARGUMENT,
+    InstallRecordRead, MODULE_PROGRAMS, Module, ModuleEntry, ModuleProgram, ModuleSet, ProgramRecord, QUIET_ARGUMENT,
     SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, product_folder_names, save_install_record,
 };
-pub use install_record::HEXPICK_PROGRAM;
+pub use install_record::HEXBOARD_PROGRAM;
 #[cfg(test)]
-pub use install_record::{HEXBOARD_PROGRAM, HEXSPAN_PROGRAM};
+pub use install_record::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,

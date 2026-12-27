@@ -2,7 +2,7 @@
 //! and makes removing them a choice that asks first, with a sheet saying
 //! what goes; and the end, which says the Windows taskbar is back only when
 //! it had been hidden, where settings the Recycle Bin refused stay, and when
-//! auto-hide could not be put back, and quietly what else stays: the install
+//! auto-hide could not be put back or Hexboard's recording turned off, and quietly what else stays: the install
 //! folder holding files of the person's own, a Start with Windows naming
 //! another program.
 
@@ -37,6 +37,7 @@ pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, ca
     }
     let help = if facts.history_there { copy::REMOVE_SETTINGS_HELP_HISTORY } else { copy::REMOVE_SETTINGS_HELP };
     card.push(Part::Row {
+        logo: None,
         label: text(copy::REMOVE_SETTINGS),
         help: if choices.remove_settings { vec![text(help)] } else { Vec::new() },
         check: CheckId::RemoveSettings,
@@ -125,6 +126,9 @@ pub(in crate::ui) fn done_page(
             });
             buttons.push(plain(ButtonId::OpenFolder, copy::OPEN_FOLDER));
         }
+    }
+    if left.recording {
+        card.push(line(text(copy::STILL_RECORDING), LineLook::Reason));
     }
     // What stays apart from the settings, said quietly: nothing went wrong.
     if let Some(folder) = &left.folder {

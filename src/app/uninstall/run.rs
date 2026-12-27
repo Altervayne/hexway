@@ -141,6 +141,9 @@ pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
     if let Some(reason) = &report.sign_in_unchecked {
         lines.push(format!("hexway: the sign-in task could not be checked and may remain: {reason}"));
     }
+    if let Some(reason) = report.recording_on.as_ref().filter(|_| report.still_recording()) {
+        lines.push(format!("hexway: Hexboard's recording could not be turned off in its settings: {reason}"));
+    }
     if let SettingsLeft::NotRecycled(folders) = &report.settings {
         lines.extend(folders.iter().map(|folder| {
             format!("hexway: the settings could not go to the Recycle Bin, so they stay: {}", folder.display())
@@ -185,7 +188,11 @@ pub(super) fn leave_report(lines: &[String]) {
 mod tests {
     use super::{installed_copy, report_lines};
     use crate::app::takeover::Settled;
-    use crate::app::uninstall::steps::{SettingsLeft, UninstallReport, UninstallStep, UninstallStop};
+    use crate::app::uninstall::steps::{
+        DataFolder, SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, run_steps,
+    };
+    use crate::app::uninstall::steps_tests::Recorder;
+    use crate::app::uninstall::taskbar_stops::TaskbarNotBack;
     use std::path::PathBuf;
 
     #[test]
@@ -200,6 +207,7 @@ mod tests {
             taskbar: Some(Settled::Restored { checked: false }),
             other_sign_in: Some(r#""F:\Dev\hexway.exe""#.to_owned()),
             sign_in_unchecked: None,
+            recording_on: Some("read only".to_owned()),
             settings: SettingsLeft::NotRecycled(vec![PathBuf::from(r"\server\profile\Hexway")]),
             refused_names: vec![r"..\evil.exe".to_owned()],
             links_left: vec![PathBuf::from(r"C:\Programs\Hexway\.incoming")],
@@ -207,7 +215,10 @@ mod tests {
             folder_scheduled: false,
         };
         let lines = report_lines(&report);
-        assert_eq!(lines.len(), 7);
+        assert_eq!(lines.len(), 8);
+        assert!(lines.iter().any(|line| line.contains("Hexboard's recording") && line.contains("read only")));
+        let recycled = report_lines(&UninstallReport { settings: SettingsLeft::Recycled, ..report });
+        assert!(!recycled.iter().any(|line| line.contains("recording")), "the yes went with them");
         assert!(lines[0].contains("AppsEntry") && lines[0].contains("again"), "{lines:?}");
         assert!(lines.iter().any(|line| line.contains(r"\server\profile\Hexway")));
         assert!(lines.iter().any(|line| line.contains(".incoming") && line.contains("never followed")));
@@ -235,6 +246,18 @@ mod tests {
             let lines = report_lines(&UninstallReport { taskbar: Some(settled), ..UninstallReport::default() });
             assert_eq!(lines, ["hexway: Hexway is uninstalled", said]);
         }
+    }
+
+    #[test]
+    fn a_recording_that_cannot_be_turned_off_stops_nothing_and_is_said_while_its_settings_stay() {
+        let run = |choice, refuses| {
+            let mut hands = Recorder { fails_on: Some("forget recording"), refuses, ..Recorder::default() };
+            run_steps(&mut hands, choice, TaskbarNotBack::Stops)
+        };
+        let kept = run(UninstallChoice::KeepSettings, Vec::new());
+        assert_eq!((kept.stopped.as_ref(), kept.recording_on.as_deref(), kept.still_recording()), (None, Some("refused"), true));
+        assert!(!run(UninstallChoice::RemoveSettings, Vec::new()).still_recording(), "the yes went with them");
+        assert!(run(UninstallChoice::RemoveSettings, vec![DataFolder::Roaming]).still_recording());
     }
 
     #[test]

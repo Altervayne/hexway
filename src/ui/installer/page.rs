@@ -10,6 +10,7 @@ use super::model::{Busy, InstallerFacts, InstallerFlow, InstallerModel, Installe
 use super::target::{ButtonId, CheckId};
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
+use crate::ui::glyphs::ModuleLogo;
 
 /// What a one-line fact leads with, and its ink.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub(in crate::ui) enum Part {
         paths: Vec<String>,
     },
     Row {
+        /// The module it adds, before the label.
+        logo: Option<ModuleLogo>,
         label: String,
         help: Vec<String>,
         check: CheckId,
@@ -66,6 +69,8 @@ pub(in crate::ui) enum Part {
         check: CheckId,
         on: bool,
         disabled: bool,
+        /// In line with the words of the row above, past its logo.
+        under_logo: bool,
     },
 }
 
@@ -134,15 +139,10 @@ pub(in crate::ui) struct Choices {
     pub(in crate::ui) fresh_links: Option<(bool, bool)>,
     /// Each carried module's box, bit by bit in the facts' order.
     pub(in crate::ui) modules: u32,
-    /// The screen tools page shows in place of the first page.
+    /// Delete the clipboard history left on this PC.
+    pub(in crate::ui) delete_history: bool,
+    /// The modules page shows in place of the first page.
     pub(in crate::ui) tools: bool,
-}
-
-/// The boxes of the modules `facts` says are installed: what a run keeps
-/// when the person does not open the screen tools page.
-pub(in crate::ui) fn installed_modules(facts: &InstallerFacts) -> u32 {
-    let installed = facts.modules.iter().enumerate().filter(|(_, module)| module.installed);
-    installed.fold(0, |bits, (index, _)| bits | 1 << index)
 }
 
 impl Choices {

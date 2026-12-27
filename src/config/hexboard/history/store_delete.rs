@@ -2,7 +2,8 @@
 //! for it: the store and every store moved aside, and nothing else of
 //! Hexboard's folder. It asks nothing of the list or the key, starts no new
 //! store, and holds both the store's and the watcher's lock, so it never runs
-//! beside a program that records.
+//! beside a program that records. Whether any of it is left is asked by name
+//! alone, with no lock and no file opened.
 
 // -- Std Imports --
 use std::io;
@@ -38,13 +39,20 @@ pub fn delete_history(store: &Path) -> Result<usize, StoreError> {
     Ok(files.delete_whole() + files.delete_stores_aside())
 }
 
+/// Whether the store at `store`, or one moved aside beside it, is still there:
+/// a file of its own, or a folder that cannot be looked into.
+pub fn history_left(store: &Path) -> bool {
+    // Nothing here moves a file.
+    StoreFiles { folder: store.to_path_buf(), rename: |_, _| Err(io::ErrorKind::Unsupported.into()) }.is_left()
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::delete_history;
+    use super::{delete_history, history_left};
     use crate::config::hexboard::history::test_store::{KEYS, TestKeys, files_under, folder, ingest, store, store_with};
     use crate::config::hexboard::history::{StoreError, WatcherLock};
     use crate::config::scratch::ScratchDirectory;
@@ -76,7 +84,9 @@ mod tests {
         }
         std::fs::create_dir_all(hexboard.join("backups")).unwrap();
         std::fs::write(hexboard.join("backups").join("key.hbk"), b"mine").unwrap();
+        assert!(history_left(&folder(&scratch)));
         assert_eq!(delete_history(&folder(&scratch)).unwrap(), 0);
+        assert!(!history_left(&folder(&scratch)), "the rest of the folder is no history");
         let left = names(&hexboard);
         assert_eq!(left, ["backups/key.hbk", "notes.txt", "state.ini", "store.lock", "store.txt", "watcher.lock"]);
         assert!(!folder(&scratch).exists());
@@ -84,8 +94,32 @@ mod tests {
     }
 
     #[test]
+    fn a_store_moved_aside_alone_a_held_item_and_a_link_count_as_left_and_an_empty_folder_does_not() {
+        let scratch = ScratchDirectory::new("hexboard_left");
+        let store = folder(&scratch);
+        std::fs::create_dir_all(store.join("items")).unwrap();
+        std::fs::write(store.join("notes.txt"), b"mine").unwrap();
+        assert!(!history_left(&store), "none of its own names");
+        let item = store.join("items").join("00000000000000aa.hbi");
+        std::fs::write(&item, b"sealed").unwrap();
+        assert!(history_left(&store));
+        std::fs::remove_file(&item).unwrap();
+        let aside = scratch.path.join("Hexboard").join("store.unreadable-20261220");
+        std::fs::create_dir_all(&aside).unwrap();
+        std::fs::write(aside.join("key.hbk"), b"sealed").unwrap();
+        assert!(history_left(&store));
+        std::fs::remove_dir_all(&aside).unwrap();
+        assert!(!history_left(&store));
+        std::fs::remove_dir_all(&store).unwrap();
+        junction(&store, &scratch.path);
+        assert!(history_left(&store), "a link may lead to one");
+        std::fs::remove_dir(&store).unwrap();
+    }
+
+    #[test]
     fn with_no_folder_nothing_is_made() {
         let scratch = ScratchDirectory::new("hexboard_delete_none");
+        assert!(!history_left(&folder(&scratch)));
         assert_eq!(delete_history(&folder(&scratch)).unwrap(), 0);
         assert!(!scratch.path.join("Hexboard").exists());
     }

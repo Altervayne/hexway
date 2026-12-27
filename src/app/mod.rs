@@ -48,6 +48,7 @@ mod worker_stops;
 mod workers;
 
 // Re-exported for the programs built on the library.
+pub use module_presence::installed_modules;
 pub use standalone::{AppRole, run_module};
 pub use state::{AppState, StartupSettings};
 #[cfg(test)]

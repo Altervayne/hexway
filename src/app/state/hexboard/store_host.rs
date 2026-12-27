@@ -49,7 +49,8 @@ impl HexboardSide {
         now: Instant,
         start: impl FnOnce() -> Result<StoreWorker, WorkerSpawnError>,
     ) -> bool {
-        if self.quitting || self.store.is_some() || self.retry_at.is_some_and(|at| now < at) {
+        // A copy asks before it so much as reads what is kept.
+        if self.quitting || !self.is_added() || self.asks_first() || self.store.is_some() || self.retry_at.is_some_and(|at| now < at) {
             return false;
         }
         match start() {
@@ -126,10 +127,27 @@ impl HexboardSide {
         }
     }
 
+    /// Hexboard was removed while Hexway runs: the store ends as a quit ends
+    /// it, a held delete done and the index written, without waiting. Its
+    /// worker is let go once it ended (`store_retry_due`).
+    pub(super) fn close_removed(&mut self, at: Moment) {
+        self.end_hold(at);
+        self.paste = None;
+        self.release();
+        if let Some(writer) = self.writer.take() {
+            writer.let_go();
+        }
+        self.signal_store_stop(at);
+    }
+
     /// Whether the store, or the right to record, is due another try. A
     /// worker that ended is let go here, and its watch with it.
     pub(super) fn store_retry_due(&mut self, now: Instant) -> bool {
         if !self.quitting && self.store.as_ref().is_some_and(StoreWorker::has_ended) {
+            if !self.is_added() {
+                (self.store, self.model, self.retry_at) = (None, None, None);
+                return false;
+            }
             eprintln!("hexway: the clipboard history's worker ended; it starts again in a while");
             self.release();
             self.store = None;

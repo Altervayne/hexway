@@ -5497,13 +5497,34 @@ anyway = Install {version} anyway
 # The Modules page, shown only when Setup carries a module: one row
 # per module, ticked to install it.
 title = Modules
-lead = Add them now or later; each runs inside Hexway, or on its own.
-# Each row's help. Hexpick, Hexsnap and Hexspan are names, never translated.
+# The line under the title on a fresh install.
+lead = Extra tools for Hexway. Tick only the ones you want.
+# The same line on an update when no Setup asked about modules before.
+lead_first = From this version on, Hexway runs only the modules you tick.
+# The same when some modules are new. {modules}: their names, "Hexpick, Hexsnap".
+lead_new = New in this version: {modules}. Hexway runs only the modules you tick.
+# The same when the page is opened to change them.
+lead_change = Hexway runs only the modules you tick.
+# Each row's help. Hexpick, Hexsnap, Hexspan and Hexboard are names, never translated.
 hexpick = A colour picker: copy any colour on the screen.
 hexsnap = Screenshots, screen recordings and text from the screen.
 hexspan = A screen ruler: measure distances and boxes on the screen.
+hexboard = A clipboard history, kept on this PC. It asks before it keeps anything.
+# Under a module's row that starts ticked for the settings it left on this PC.
+used_here = You have settings for it here, so it is ticked.
 # Under an installed module's row once it is unticked. {module}: its name.
 removes = Removes {module}; its settings and saved files stay.
+# The same for Hexboard, which keeps what you copy: with none of it on this
+# PC, with some that stays, and with some that the box below it deletes.
+stops_keeping = Hexway stops keeping what you copy.
+history_stays = Hexway stops keeping what you copy. What it kept stays on this PC, encrypted, until you add Hexboard again, or remove your settings when you uninstall.
+history_goes = Hexway stops keeping what you copy, and what it kept is deleted.
+# Under an unticked module that an install stopped halfway may have been
+# removing. {module}: its name.
+asks_again = The last install stopped halfway, so tick {module} again if you want it.
+# The box under Hexboard while it is unticked and what it kept is still here.
+delete_history = Delete the clipboard history kept on this PC
+delete_history_help = It is encrypted. Once deleted, it cannot be brought back.
 # The update and repair pages' button that opens the Modules page.
 change = Change modules
 # Under the rows, quiet.
@@ -5573,6 +5594,15 @@ desktop_blocked = The desktop shortcut could not be added; Windows blocked it.
 # A shortcut that could not be written for another reason.
 start_menu_missing = The Start menu entry could not be added.
 desktop_missing = The desktop shortcut could not be added.
+# What of the modules was not done. Change modules is Setup's own button.
+hexboard_not_added = Hexboard could not be added. To try again, run Setup again and tick it under Change modules.
+# Setup of an older version, which shows no modules page, over an install that
+# stopped halfway with Hexboard in it.
+hexboard_left_out = The last install stopped halfway, so Hexboard was left out. To add it, run Setup again and tick it under Change modules.
+history_left = The clipboard history was not deleted, or not all of it. To try again, run Setup again and tick its box under Change modules.
+# The history's folder, or a folder in it, is a link: Setup never follows one, so
+# another try would not delete it. The path and "store" are names on the disk.
+history_linked = The clipboard history was not deleted: Setup does not follow links, and %LOCALAPPDATA%\Hexboard is or holds one. To delete it, open that folder and delete the files in its store folder yourself.
 
 [installer.failure]
 # The title of a page that stops before anything is installed.
@@ -5653,6 +5683,9 @@ done_not_recycled = Your settings could not go to the Recycle Bin, so they stay.
 done_auto_hide = The Windows taskbar is back, but its auto-hide was not put back.
 done_folder_stays = The install folder stays: it holds files Hexway did not put there.
 done_other_sign_in = Start with Windows opens another program, so it was left as it is.
+# Also under "Hexway was not fully removed". Hexboard's settings stay and could
+# not be changed.
+still_recording = Hexboard's recording could not be turned off in your settings. Nothing is recorded while Hexway is not running.
 
 [settings.group]
 installation = Installation
@@ -7079,6 +7112,8 @@ withheld = Not kept: copied from a password manager.
 too_large = Last copy not kept: too large ({size}).
 # Tried again until it goes.
 in_use = Not erased yet: another program is using a removed item's file.
+# Setup stopped before it was done, or is still at work.
+setup_unfinished = Setup did not finish, so copies are not kept. Run Setup again.
 unsaved = Hexboard can't save right now.
 key_lost = The old history can't be opened on this account. It was set aside and a new one started.
 rebuilt = The history was damaged and put back together. Some pins may be gone.
@@ -7300,3 +7335,9 @@ minutes = {value} min ago
 # {value}: how many hours.
 hours = {value} h ago
 yesterday = yesterday
+
+[modules]
+# What says that something needs a module of Hexway that was not added. Not to
+# be translated: Hexpick, Hexsnap, Hexspan. {module}: one such name.
+not_added = {module} is not added.
+history_needs = The history needs Hexpick, Hexsnap or Hexspan.

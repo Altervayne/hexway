@@ -15,8 +15,9 @@ use super::payload::PayloadProgram;
 use super::steps::{RunEnd, run_install};
 use super::steps_harness::fresh;
 use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, hands_for, names_in, outside, payload, places, report, run, test_program,
+    SCRATCH_ROOT, ScratchKey, hands_for, names_in, outside, payload, places, report, run,
 };
+use super::test_program::test_program;
 use crate::app::install_folder::{resolved_folder, same_path_text, trusted_record_against};
 use crate::app::start_with_windows::SignInReadings;
 use crate::app::start_with_windows::run_command;

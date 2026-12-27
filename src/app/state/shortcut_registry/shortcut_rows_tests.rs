@@ -12,7 +12,7 @@ use super::status::{Refusal, RefusalBook};
 use crate::app::input_words::start_key_event;
 use crate::app::state::hive_state::HotkeyUse;
 use crate::app::state::hotkey_sync::HotkeyHolder;
-use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting};
+use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting, ModuleSet};
 use crate::platform::{Key, KeyEvent, KeyModifiers, PrintScreenOwner};
 use crate::shortcuts::{POINTER_KEYS, SURFACE_KEYS, Scope, Surface, TOOL_KEYS, ToolScope};
 use crate::ui::{
@@ -29,6 +29,7 @@ const fn set(chord: HotkeyChord) -> HotkeySetting {
 
 fn sources() -> ShortcutSources<'static> {
     ShortcutSources {
+        modules: ModuleSet::ALL,
         start: HotkeySetting::Off,
         put_back: HotkeySetting::Off,
         quiet: HotkeySetting::Off,

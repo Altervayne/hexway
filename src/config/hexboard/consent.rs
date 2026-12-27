@@ -1,7 +1,8 @@
 //! Forgetting that the person said yes to recording: `capture` turned off in
 //! Hexboard's `settings.ini`, however often its section says it, every other
 //! line kept, so the next open of the panel asks again. Setup does it before
-//! it lists Hexboard as added, while no Hexway runs. It answers yes only once
+//! it lists Hexboard as added and before it takes Hexboard away, while no Hexway
+//! runs, and gives the yes back when that removal is undone. It answers yes only once
 //! nothing in the file, read again, says to record; a file it cannot make
 //! sure of is an error and is left as it was.
 
@@ -12,10 +13,35 @@ use std::path::Path;
 use super::keys::{HexboardKey, read_settings};
 use crate::config::decode::{DecodedText, decode};
 use crate::config::ini::parse;
-use crate::config::settings::{SaveOutcome, SettingsPaths, read_settings_bytes, save_without_save_points};
+use crate::config::settings::{SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_without_save_points};
 use crate::config::state_file::snapshot_with;
 use crate::config::values::parse_bool;
 use crate::config::write_lock::WriteLock;
+
+/// The yes a file held before it was turned off: its bytes then, and since.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeldConsent {
+    before: Vec<u8>,
+    since: Vec<u8>,
+}
+
+/// Turn recording off in the `settings.ini` at `path` as `forget_consent`
+/// does; what `give_consent_back` needs when that changed it.
+pub fn hold_consent(path: &Path) -> Result<Option<HeldConsent>, String> {
+    let bytes = || read_settings_bytes(path).map_err(|error| error.to_string());
+    let before = bytes()?;
+    forget_consent(path)?;
+    let held = before.zip(bytes()?).map(|(before, since)| HeldConsent { before, since });
+    Ok(held.filter(|held| held.before != held.since))
+}
+
+/// Put the file at `path` back byte for byte as it was before `held`. One that
+/// changed since is left, with recording off.
+pub fn give_consent_back(path: &Path, held: HeldConsent) -> Result<(), String> {
+    let _lock = WriteLock::take(path).map_err(|refused| refused.to_string())?;
+    let lines = readable(&held.before)?.lines.into_iter().map(|line| line.text).collect();
+    save(path, &SaveSnapshot { revision: 0, bytes: held.before, lines, baseline: Some(held.since), pins: Vec::new() })
+}
 
 /// Turn recording off in the `settings.ini` at `path`. No file, or one that
 /// does not record, needs nothing and is not touched.
@@ -39,16 +65,21 @@ pub fn forget_consent(path: &Path) -> Result<(), String> {
     if !says_off(&readable(&snapshot.bytes)?) {
         return Err("it says to record in a part that is not read".to_owned());
     }
-    let paths = SettingsPaths { settings_file: path.to_path_buf(), backup_directory: None };
-    match save_without_save_points(&paths, &snapshot) {
-        SaveOutcome::Saved { .. } => {}
-        SaveOutcome::ChangedOnDisk { .. } => return Err("the file changed while it was saved".to_owned()),
-        SaveOutcome::Refused(refused) => return Err(format!("{refused:?}")),
-        SaveOutcome::Failed(failed) => return Err(format!("{failed:?}")),
-    }
+    save(path, &snapshot)?;
     match is_off(path)? {
         true => Ok(()),
         false => Err("the file still says to record".to_owned()),
+    }
+}
+
+/// Save `snapshot` as the file at `path`, with no save point.
+fn save(path: &Path, snapshot: &SaveSnapshot) -> Result<(), String> {
+    let paths = SettingsPaths { settings_file: path.to_path_buf(), backup_directory: None };
+    match save_without_save_points(&paths, snapshot) {
+        SaveOutcome::Saved { .. } => Ok(()),
+        SaveOutcome::ChangedOnDisk { .. } => Err("the file changed while it was saved".to_owned()),
+        SaveOutcome::Refused(refused) => Err(format!("{refused:?}")),
+        SaveOutcome::Failed(failed) => Err(format!("{failed:?}")),
     }
 }
 
@@ -90,7 +121,7 @@ fn says_yes(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::forget_consent;
+    use super::{forget_consent, give_consent_back, hold_consent};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::write_lock::WriteLock;
 
@@ -101,6 +132,22 @@ mod tests {
         forget_consent(&path).expect("off");
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text, "; mine\r\n[hexboard]\r\nschema = 1\r\n\r\n[history]\r\ncapture = false\r\nmax_items = 40\r\n");
+    }
+
+    #[test]
+    fn a_yes_held_comes_back_byte_for_byte_and_never_over_a_later_change() {
+        let scratch = ScratchDirectory::new("hexboard_consent_held");
+        let said_yes = "\u{feff}; mine\r\n[history]\ncapture = yes\nmax_items = 40".as_bytes();
+        let path = scratch.write("settings.ini", said_yes);
+        let held = hold_consent(&path).expect("off").expect("it recorded");
+        assert_ne!(std::fs::read(&path).unwrap(), said_yes);
+        give_consent_back(&path, held.clone()).expect("back");
+        assert_eq!(std::fs::read(&path).unwrap(), said_yes);
+        scratch.write("settings.ini", b"[history]\ncapture = false\n");
+        assert_eq!(hold_consent(&path), Ok(None), "nothing to give back");
+        assert!(give_consent_back(&path, held).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"[history]\ncapture = false\n");
+        assert_eq!(hold_consent(&scratch.path.join("none.ini")), Ok(None));
     }
 
     #[test]

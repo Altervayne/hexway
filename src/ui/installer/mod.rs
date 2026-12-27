@@ -23,6 +23,10 @@ mod input;
 #[cfg(test)]
 mod input_tests;
 mod model;
+#[cfg(test)]
+mod modules_page_drawn_tests;
+#[cfg(test)]
+mod modules_page_tests;
 mod option_draw;
 #[cfg(test)]
 mod option_tests;
@@ -31,6 +35,7 @@ mod page;
 mod page_tests;
 mod part_draw;
 mod progress_page;
+mod row_draw;
 mod sheet_draw;
 mod target;
 mod tools_page;
@@ -59,8 +64,9 @@ use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext};
 use crate::ui::start::Arming;
 use confirm::ConfirmId;
-use page::{Choices, PageSpec, installed_modules, page_spec};
-use target::Target;
+use page::{Choices, PageSpec, page_spec};
+use target::{CheckId, Target};
+use tools_page::starting_modules;
 
 /// The window's client, in DIPs, before a short screen clamps its height.
 pub const INSTALLER_SIZE: LogicalSize = LogicalSize { width: 600.0, height: 440.0 };
@@ -106,8 +112,8 @@ pub struct InstallerView {
     /// a double click lands on the next page and is ignored.
     guard: Option<(Instant, LogicalPoint)>,
     double_click: Duration,
-    /// The sheet just opened: scroll it into view at the next draw.
-    reveal_sheet: bool,
+    /// What just opened under this row: scroll it into view at the next draw.
+    reveal: Option<CheckId>,
 }
 
 impl InstallerView {
@@ -122,7 +128,8 @@ impl InstallerView {
             remove_settings: false,
             sheet: false,
             fresh_links: None,
-            modules: installed_modules(&model.facts),
+            modules: starting_modules(model.flow, &model.facts),
+            delete_history: false,
             tools: false,
         };
         choices.follow_flow(None, &model);
@@ -144,7 +151,7 @@ impl InstallerView {
             confirm: None,
             guard: None,
             double_click,
-            reveal_sheet: false,
+            reveal: None,
         }
     }
 
@@ -158,7 +165,8 @@ impl InstallerView {
         // repair, its boxes ticked as recorded.
         if model.flow != self.model.flow {
             self.choices.follow_flow(Some(self.model.flow), &model);
-            self.choices.modules = installed_modules(&model.facts);
+            self.choices.modules = starting_modules(model.flow, &model.facts);
+            self.choices.delete_history = false;
         }
         if new_page {
             self.scroll = 0.0;

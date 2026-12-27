@@ -5,11 +5,13 @@
 //! Windows does not confirm, stops it twice at most, so nobody is kept from
 //! uninstalling. Then the kept takeover is cleared, so a stop
 //! further on still leaves it off; the sign-in start goes when it names this
-//! copy; the program files, modules' included, the shortcuts that still name
+//! copy; Hexboard's recording is turned off, so an install this uninstall fails to
+//! take away, or a later one, asks before it records; the program files, modules' included, the shortcuts that still name
 //! this install, the data folders when the person asked for that (Hexway's,
-//! then each module's, whose settings Hexway writes too), the record, and
-//! the Installed apps entry last, when it names this install, so an
-//! uninstall that stops can always be run again from Installed apps. Every
+//! then each module's, whose settings Hexway writes too), the Installed apps
+//! entry, when it names this install, and the record last, the entry put back
+//! when the record will not go: the uninstaller acts only on a folder its record
+//! names, so a stop always leaves both, to run it again from Installed apps. Every
 //! step succeeds on what is already gone. A data folder the Recycle Bin
 //! refuses stays, named, and the rest goes on.
 
@@ -84,6 +86,8 @@ pub struct UninstallReport {
     pub other_sign_in: Option<String>,
     /// Why the sign-in task could not be checked: it may remain.
     pub sign_in_unchecked: Option<String>,
+    /// Why Hexboard's recording could not be turned off in its settings.
+    pub recording_on: Option<String>,
     pub settings: SettingsLeft,
     /// Names in the install record that are not bare, never acted on.
     pub refused_names: Vec<String>,
@@ -111,6 +115,11 @@ impl UninstallReport {
     /// A report of an uninstall that stopped before it changed anything.
     pub(super) fn stopped_before(stop: UninstallStop) -> UninstallReport {
         UninstallReport { stopped: Some(stop), ..UninstallReport::default() }
+    }
+
+    /// Whether settings that say to record stay on this PC.
+    pub(super) fn still_recording(&self) -> bool {
+        self.recording_on.is_some() && self.settings != SettingsLeft::Recycled
     }
 
     fn failed(mut self, step: UninstallStep, reason: String) -> UninstallReport {
@@ -177,6 +186,9 @@ pub(super) trait UninstallHands {
     fn clear_kept_takeover(&mut self) -> Result<(), String>;
     /// Remove the sign-in start when it names this copy.
     fn remove_sign_in_start(&mut self) -> Result<SignInStart, String>;
+    /// Turn off Hexboard's recording in its settings, kept or not; one that
+    /// cannot be turned off stops nothing, and is said.
+    fn forget_recording(&mut self) -> Result<(), String>;
     /// The running uninstaller's own file name, moved aside last.
     fn own_program(&self) -> String;
     fn remove_program_file(&mut self, name: &str) -> Result<(), String>;
@@ -190,6 +202,8 @@ pub(super) trait UninstallHands {
     fn recycle(&mut self, place: DataFolder, product: &str) -> Result<(), PathBuf>;
     fn remove_record(&mut self) -> Result<(), String>;
     fn remove_apps_entry(&mut self) -> Result<(), String>;
+    /// Put back the entry `remove_apps_entry` took away.
+    fn restore_apps_entry(&mut self) -> Result<(), String>;
     fn move_own_program_aside(&mut self);
     /// Remove the emptied install folder.
     fn remove_install_folder(&mut self) -> FolderEnd;
@@ -245,6 +259,9 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         Ok(SignInStart::Removed | SignInStart::Absent) => {}
         Err(reason) => return report.failed(UninstallStep::SignInStart, reason),
     }
+    // A record that cannot be removed goes on naming Hexboard: the next Setup
+    // over it must find no yes from before.
+    report.recording_on = hands.forget_recording().err();
     let own = hands.own_program();
     let removed = names
         .files
@@ -265,11 +282,13 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
             product_folder_names().flat_map(places).filter_map(|(place, product)| hands.recycle(place, product).err()).collect();
         report.settings = if refused.is_empty() { SettingsLeft::Recycled } else { SettingsLeft::NotRecycled(refused) };
     }
-    if let Err(reason) = hands.remove_record() {
-        return report.failed(UninstallStep::Record, reason);
-    }
     if let Err(reason) = hands.remove_apps_entry() {
         return report.failed(UninstallStep::AppsEntry, reason);
+    }
+    if let Err(reason) = hands.remove_record() {
+        let lost = hands.restore_apps_entry().err().map(|lost| format!("hexway: the Installed apps entry is gone too: {lost}"));
+        let reasons: Vec<String> = std::iter::once(reason).chain(lost).collect();
+        return report.failed(UninstallStep::Record, reasons.join("; "));
     }
     hands.move_own_program_aside();
     match hands.remove_install_folder() {

@@ -11,6 +11,7 @@ use super::InstallerView;
 use super::copy;
 use super::page::Part;
 use super::part_draw::{BODY_LINE, CAPTION_LINE, lines_of};
+use super::row_draw::LOGO_ROOM;
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -120,8 +121,8 @@ impl InstallerView {
     }
 
     /// The room an option line's words take beside its checkbox.
-    fn words_room(width: f32) -> f32 {
-        width - PADDING.0 * 2.0 - BOX_GAP - CHECKBOX_SIDE
+    fn words_room(width: f32, under_logo: bool) -> f32 {
+        width - PADDING.0 * 2.0 - logo_room(under_logo) - BOX_GAP - CHECKBOX_SIDE
     }
 
     /// Whether the aside fits on the label's line, at `room`.
@@ -146,7 +147,8 @@ impl InstallerView {
 
     /// How tall an option line draws at `width`.
     pub(super) fn check_height(&self, context: &RenderContext<'_>, part: &Part, width: f32) -> f32 {
-        let under: f32 = Self::under_label(context, part, Self::words_room(width))
+        let under_logo = matches!(part, Part::Check { under_logo: true, .. });
+        let under: f32 = Self::under_label(context, part, Self::words_room(width, under_logo))
             .iter()
             .map(|lines| BELOW_GAP + lines.len() as f32 * CAPTION_LINE)
             .sum();
@@ -161,11 +163,11 @@ impl InstallerView {
         part: &Part,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let Part::Check { label, aside, check, on, disabled, .. } = part else {
+        let Part::Check { label, aside, check, on, disabled, under_logo, .. } = part else {
             return Ok(());
         };
-        let room = Self::words_room(bounds.width());
-        let (left, right) = (bounds.left + PADDING.0, bounds.right - PADDING.0);
+        let room = Self::words_room(bounds.width(), *under_logo);
+        let (left, right) = (bounds.left + PADDING.0 + logo_room(*under_logo), bounds.right - PADDING.0);
         let top = bounds.top + PADDING.1;
         let (label_ink, quiet_ink) = if *disabled {
             (palette.text_tertiary, palette.text_tertiary)
@@ -205,4 +207,10 @@ impl InstallerView {
         }
         Ok(())
     }
+}
+
+/// How far in an option's words start when they line up with a row that has a
+/// logo.
+fn logo_room(under_logo: bool) -> f32 {
+    if under_logo { LOGO_ROOM } else { 0.0 }
 }

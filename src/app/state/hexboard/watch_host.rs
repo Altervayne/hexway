@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::consent::Consent;
 use super::delete_hold::Removals;
 use super::history_model::HistoryModel;
 use super::leave_out::Leaving;
@@ -15,6 +16,7 @@ use super::panel_feed::BoardSide;
 use super::paste::{Paste, PasteTarget};
 use super::pause_run::TimedPause;
 use super::person_acts::{ActOutcome, LeftCopy};
+use super::record_retry::RecordRetry;
 use super::store_worker::StoreWorker;
 use crate::app::standalone::AppRole;
 use crate::config::{Exclusion, HexboardSettings, Pause};
@@ -77,14 +79,15 @@ impl Watching for ClipboardWatch {
     }
 }
 
-/// The rules the watch runs under, `None` when it must not run.
+/// The rules the watch of `side` runs under, `None` when it must not run.
 pub(super) fn wanted_rules(
     role: AppRole,
+    side: &HexboardSide,
     settings: &HexboardSettings,
     exclusions: &[Exclusion],
     paused: bool,
 ) -> Option<WatchRules> {
-    if role.is_module() || !settings.capture || paused {
+    if role.is_module() || !side.records(settings) || paused {
         return None;
     }
     Some(WatchRules {
@@ -100,6 +103,9 @@ pub(super) fn wanted_rules(
 /// What Hexway keeps of the clipboard history.
 #[derive(Default)]
 pub(in crate::app::state) struct HexboardSide {
+    pub(super) consent: Consent,
+    /// The tries left to read an install's record that has not settled.
+    pub(super) record: Option<RecordRetry>,
     pub(super) watch: Option<Box<dyn Watching>>,
     /// Puts an item on the clipboard while no watch runs, and records nothing.
     pub(super) writer: Option<Box<dyn Watching>>,
@@ -298,14 +304,14 @@ mod tests {
 
     #[test]
     fn a_module_s_process_capture_off_and_a_pause_each_start_no_watch() {
-        assert!(wanted_rules(AppRole::Hexway, &recording(), &[], false).is_some());
+        assert!(wanted_rules(AppRole::Hexway, &HexboardSide::default(), &recording(), &[], false).is_some());
         for identity in [HEXPICK, HEXSNAP, HEXSPAN, GUARDIAN] {
-            assert!(wanted_rules(AppRole::Module(identity), &recording(), &[], false).is_none(), "{identity:?}");
+            assert!(wanted_rules(AppRole::Module(identity), &HexboardSide::default(), &recording(), &[], false).is_none(), "{identity:?}");
         }
         let off = HexboardSettings::default();
         assert!(!off.capture, "off until turned on");
         for (settings, paused) in [(off, false), (recording(), true)] {
-            let rules = wanted_rules(AppRole::Hexway, &settings, &[], paused);
+            let rules = wanted_rules(AppRole::Hexway, &HexboardSide::default(), &settings, &[], paused);
             let calls = Calls::default();
             follow(&mut HexboardSide::default(), &calls, rules);
             assert!(taken(&calls).is_empty(), "paused: {paused}");
@@ -317,12 +323,12 @@ mod tests {
         for kinds in [(true, false, false), (false, true, false), (false, false, true)] {
             let (keep_rich, keep_images, keep_files) = kinds;
             let settings = HexboardSettings { keep_rich, keep_images, keep_files, ..recording() };
-            let rules = wanted_rules(AppRole::Hexway, &settings, &[], false).expect("runs");
+            let rules = wanted_rules(AppRole::Hexway, &HexboardSide::default(), &settings, &[], false).expect("runs");
             assert_eq!((rules.keep_rich, rules.keep_images, rules.keep_files), kinds);
         }
         let settings = HexboardSettings { max_total_mb: 16, max_item_mb: 256, ..recording() };
         let vault = Exclusion { id: "a".to_owned(), process: "Vault.exe".to_owned(), name: None };
-        let rules = wanted_rules(AppRole::Hexway, &settings, &[vault], false).expect("runs");
+        let rules = wanted_rules(AppRole::Hexway, &HexboardSide::default(), &settings, &[vault], false).expect("runs");
         assert!(!rules.paused);
         assert_eq!(rules.most_item_bytes, 8 << 20, "half the total");
         assert_eq!(rules.excluded, ["Vault.exe"]);
@@ -332,7 +338,7 @@ mod tests {
     fn one_watch_follows_the_rules_and_is_let_go_when_there_are_none() {
         let calls = Calls::default();
         let mut side = HexboardSide::default();
-        let rules = |settings: HexboardSettings| wanted_rules(AppRole::Hexway, &settings, &[], false);
+        let rules = |settings: HexboardSettings| wanted_rules(AppRole::Hexway, &HexboardSide::default(), &settings, &[], false);
         follow(&mut side, &calls, rules(recording()));
         follow(&mut side, &calls, rules(HexboardSettings { keep_images: false, ..recording() }));
         assert_eq!(taken(&calls), ["start", "rules without images"]);

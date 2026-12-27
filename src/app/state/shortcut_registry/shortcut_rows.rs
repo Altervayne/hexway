@@ -1,7 +1,7 @@
 //! The registry as the Keyboard page reads it: one line for each global
 //! shortcut as the settings stand and for each fixed key of the tool and
 //! surface tables, each in the group of who owns it and in the state the
-//! registry found it in. Of two shortcuts asking for one chord, the earlier
+//! registry found it in; a module not added has no line. Of two shortcuts asking for one chord, the earlier
 //! in the registration order keeps it and the later does not work; a fixed
 //! key behind a chord some shortcut holds never arrives. A pure read of the
 //! sources and the refusals; nothing is registered.
@@ -11,7 +11,7 @@ use super::AppState;
 use super::entries::{ShortcutEntry, ShortcutSources, entries, target_of};
 use super::status::{Inactive, Refusal, RefusalBook, ShortcutStatus, status_of};
 use crate::app::state::hotkey_sync::HotkeyHolder;
-use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting, WinKeyOwner};
+use crate::config::{HotkeyChord, HotkeyKey, HotkeySetting, Module, ModuleSet, WinKeyOwner};
 use crate::platform::{WinChord, WinChordMods};
 use crate::shortcuts::{Combo, KeyRef, POINTER_KEYS, SURFACE_KEYS, Scope, ShortcutDef, Surface, TOOL_KEYS, ToolScope};
 use crate::ui::{Holder, HotkeyTarget, LineSource, LineState, ListGroup, ShortcutLine, WinKey};
@@ -87,19 +87,13 @@ pub(in crate::app::state) fn shortcut_lines(
         all.iter().filter_map(|entry| entry.live.map(|chord| (chord, entry))).collect();
     for def in TOOL_KEYS.iter().chain(SURFACE_KEYS.iter()) {
         let state = shadow_of(def, &taken, &holder);
-        for group in groups_of(def) {
+        for group in groups_of(def, sources.modules) {
             lines.push(ShortcutLine { group, source: LineSource::Table(def.id), state: state.clone() });
         }
     }
     // The mouse gestures follow their tools' keys; no global chord shadows one.
     for key in &POINTER_KEYS {
-        let groups = match key.scope {
-            ToolScope::Span => vec![ListGroup::Hexspan],
-            ToolScope::Pick => vec![ListGroup::Hexpick],
-            ToolScope::Both => vec![ListGroup::Hexspan, ListGroup::Hexpick],
-            ToolScope::Snap => vec![ListGroup::Hexsnap],
-        };
-        for group in groups {
+        for group in tool_groups(key.scope, sources.modules) {
             lines.push(ShortcutLine { group, source: LineSource::Table(key.id), state: LineState::Working });
         }
     }
@@ -124,14 +118,26 @@ fn group_of(target: &HotkeyTarget) -> ListGroup {
     }
 }
 
-/// The groups a fixed key is listed in: a key both tools hear is listed in
-/// each.
-fn groups_of(def: &ShortcutDef) -> Vec<ListGroup> {
+/// The groups a screen tool's key or gesture is listed in, of the `modules`
+/// added: one both tools hear is listed in each.
+fn tool_groups(scope: ToolScope, modules: ModuleSet) -> Vec<ListGroup> {
+    const SPAN: (Module, ListGroup) = (Module::Hexspan, ListGroup::Hexspan);
+    const PICK: (Module, ListGroup) = (Module::Hexpick, ListGroup::Hexpick);
+    const SNAP: (Module, ListGroup) = (Module::Hexsnap, ListGroup::Hexsnap);
+    let tools: &[(Module, ListGroup)] = match scope {
+        ToolScope::Span => &[SPAN],
+        ToolScope::Pick => &[PICK],
+        ToolScope::Both => &[SPAN, PICK],
+        ToolScope::Snap => &[SNAP],
+    };
+    tools.iter().filter(|(module, _)| modules.has(*module)).map(|(_, group)| *group).collect()
+}
+
+/// The groups a fixed key is listed in, of the `modules` added.
+fn groups_of(def: &ShortcutDef, modules: ModuleSet) -> Vec<ListGroup> {
     match def.scope {
-        Scope::Tool(ToolScope::Span) => vec![ListGroup::Hexspan],
-        Scope::Tool(ToolScope::Pick) => vec![ListGroup::Hexpick],
-        Scope::Tool(ToolScope::Both) => vec![ListGroup::Hexspan, ListGroup::Hexpick],
-        Scope::Tool(ToolScope::Snap) => vec![ListGroup::Hexsnap],
+        Scope::Tool(scope) => tool_groups(scope, modules),
+        Scope::Surface(Surface::Video) if !modules.has(Module::Hexsnap) => Vec::new(),
         Scope::Surface(Surface::Start) => vec![ListGroup::Start],
         Scope::Surface(Surface::Settings | Surface::Editor | Surface::Video) => vec![ListGroup::Windows],
         Scope::Surface(Surface::Converter) => vec![ListGroup::Converter],

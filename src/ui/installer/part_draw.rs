@@ -1,15 +1,12 @@
 //! One part of a page's card, measured and drawn: a one-line fact (36 DIP
 //! at least, its lines wrapped, led by the critical cross or the reason
-//! hexagon, with a refusal and its Try again, or paths, under it) and a
-//! checkbox row (56 DIP at least, its help under the label, a state line
-//! led by the reason hexagon under that, a size before the checkbox, the
-//! info button after the label and its sheet under the row when open).
+//! hexagon, with a refusal and its Try again, or paths, under it), and what the
+//! rows and options drawn beside this share: the lead glyphs and a refusal.
 //! Wrapping goes through the shared word breaker; nothing here is cut off.
 
 // -- Crate Imports --
 use super::InstallerView;
 use super::page::{LineLook, Part};
-use super::sheet_draw::{SHEET_INSET, SHEET_PADDING};
 use super::target::Target;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -17,24 +14,16 @@ use crate::render::{
     Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::controls::{CHECKBOX_SIDE, draw_checkbox, wrap};
+use crate::ui::controls::wrap;
 use crate::ui::glyphs::glyph_edit;
 
-/// A line's padding and shortest height; a row's.
+/// A line's padding and shortest height.
 const LINE_PADDING: (f32, f32) = (16.0, 8.0);
 const LINE_LEAST: f32 = 36.0;
-const ROW_PADDING: (f32, f32) = (16.0, 10.0);
-const ROW_LEAST: f32 = 56.0;
 /// The room a line's leading glyph takes.
 const LEAD_GLYPH: f32 = 20.0;
 pub(super) const BODY_LINE: f32 = 20.0;
 pub(super) const CAPTION_LINE: f32 = 16.0;
-/// A row's help stays this narrow, as the settings rows' does.
-const HELP_WIDEST: f32 = 400.0;
-/// A row's state line sits this far in, after its hexagon; its size this
-/// far before the checkbox.
-const STATE_INDENT: f32 = 18.0;
-const SIZE_GAP: f32 = 12.0;
 /// Try again after a refusal: its padding and the gap before it.
 const ACTION_PADDING: f32 = 6.0;
 const ACTION_GAP: f32 = 8.0;
@@ -46,7 +35,7 @@ pub(super) fn lines_of(context: &RenderContext<'_>, text: &str, style: TextStyle
 }
 
 /// Draw `lines` from `top`, one every `pitch`.
-fn draw_lines(
+pub(super) fn draw_lines(
     context: &mut RenderContext<'_>,
     lines: &[String],
     (style, pitch, ink): (TextStyle, f32, crate::render::Color),
@@ -80,11 +69,7 @@ impl InstallerView {
                 }
                 (height + LINE_PADDING.1 * 2.0).max(LINE_LEAST)
             }
-            Part::Row { help, state, sheet, .. } => {
-                let help_height = under_label_height(context, help, state.as_deref(), row_text_room(width));
-                let row = (ROW_PADDING.1 * 2.0 + BODY_LINE + help_height).max(ROW_LEAST);
-                row + if *sheet { self.sheet_height(context, width) + SHEET_PADDING } else { 0.0 }
-            }
+            Part::Row { .. } => self.row_height(context, part, width),
             Part::Where { .. } => self.where_height(context, part, width),
             Part::Check { .. } => self.check_height(context, part, width),
         }
@@ -129,67 +114,14 @@ impl InstallerView {
                 }
                 Ok(())
             }
-            Part::Row { label, help, check, on, disabled, info, sheet, size, state } => {
-                let left = bounds.left + ROW_PADDING.0;
-                let right = bounds.right - ROW_PADDING.0;
-                let room = row_text_room(bounds.width());
-                let label_ink = if *disabled { palette.text_tertiary } else { palette.text_primary };
-                let help_ink = if *disabled { palette.text_tertiary } else { palette.text_secondary };
-                let help_height = under_label_height(context, help, state.as_deref(), room);
-                let row_height = (ROW_PADDING.1 * 2.0 + BODY_LINE + help_height).max(ROW_LEAST);
-                let text_top = bounds.top + (row_height - BODY_LINE - help_height) / 2.0;
-                let label_box = LogicalRect { left, top: text_top, right: left + room, bottom: text_top + BODY_LINE };
-                context.draw_text(label, TextStyle::Body, label_box, label_ink, TextAlignment::Leading)?;
-                if *info {
-                    let label_width = context.measure_text(label, TextStyle::Body).width.ceil();
-                    self.draw_info(context, palette, left + label_width + 4.0, text_top + BODY_LINE / 2.0, *sheet)?;
-                }
-                let mut below = text_top + BODY_LINE;
-                for line in help {
-                    let lines = lines_of(context, line, TextStyle::Caption, room);
-                    below = draw_lines(context, &lines, (TextStyle::Caption, CAPTION_LINE, help_ink), (left, below + 4.0, left + room))?;
-                }
-                if let Some(state) = state {
-                    // What the box as it stands does, after the reason hexagon.
-                    self.draw_lead_glyph(context, palette, LineLook::Reason, left, below + 4.0 + CAPTION_LINE / 2.0)?;
-                    let lines = lines_of(context, state, TextStyle::Caption, room - STATE_INDENT);
-                    let style = (TextStyle::Caption, CAPTION_LINE, help_ink);
-                    draw_lines(context, &lines, style, (left + STATE_INDENT, below + 4.0, left + room))?;
-                }
-                let center = bounds.top + row_height / 2.0;
-                let box_ = LogicalRect {
-                    left: right - CHECKBOX_SIDE,
-                    top: center - CHECKBOX_SIDE / 2.0,
-                    right,
-                    bottom: center + CHECKBOX_SIDE / 2.0,
-                };
-                if let Some(size) = size {
-                    let size_box = LogicalRect { left: left + room, right: box_.left - SIZE_GAP, ..box_ };
-                    let size_box = LogicalRect { top: center - CAPTION_LINE / 2.0, bottom: center + CAPTION_LINE / 2.0, ..size_box };
-                    context.draw_text(size, TextStyle::Caption, size_box, help_ink, TextAlignment::Trailing)?;
-                }
-                draw_checkbox(context, palette, self.style, box_, *on, *disabled)?;
-                if !*disabled {
-                    self.hits.push((box_, Target::Check(*check)));
-                }
-                if *sheet {
-                    let sheet_bounds = LogicalRect {
-                        left: bounds.left + SHEET_INSET,
-                        top: bounds.top + row_height,
-                        right: bounds.right - SHEET_INSET,
-                        bottom: bounds.top + row_height + self.sheet_height(context, bounds.width()),
-                    };
-                    self.draw_sheet(context, palette, sheet_bounds)?;
-                }
-                Ok(())
-            }
+            Part::Row { .. } => self.draw_row(context, palette, part, bounds),
             Part::Where { .. } => self.draw_where(context, palette, part, bounds),
             Part::Check { .. } => self.draw_check(context, palette, part, bounds),
         }
     }
 
     /// The cross before a critical line, the hexagon before a reason.
-    fn draw_lead_glyph(
+    pub(super) fn draw_lead_glyph(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
@@ -273,17 +205,4 @@ fn lead_room(look: LineLook) -> f32 {
         LineLook::Critical | LineLook::Reason => LEAD_GLYPH,
         LineLook::Plain | LineLook::Quiet => 0.0,
     }
-}
-
-/// The room a row's label and help take beside its checkbox.
-fn row_text_room(width: f32) -> f32 {
-    (width - ROW_PADDING.0 * 2.0 - CHECKBOX_SIDE - 16.0).min(HELP_WIDEST)
-}
-
-/// How tall a row's help lines and its state line draw under its label, in
-/// `room`.
-fn under_label_height(context: &RenderContext<'_>, help: &[String], state: Option<&str>, room: f32) -> f32 {
-    let height = |text: &str, room: f32| 4.0 + lines_of(context, text, TextStyle::Caption, room).len() as f32 * CAPTION_LINE;
-    let help_height: f32 = help.iter().map(|line| height(line, room)).sum();
-    help_height + state.map_or(0.0, |state| height(state, room - STATE_INDENT))
 }

@@ -4,6 +4,7 @@
 //! should do. Footprints live in the bar's metrics table, not on the widget.
 
 // -- Crate Imports --
+use crate::config::{Module, ModuleSet};
 use crate::render::{Error as RenderError, RenderContext};
 use crate::ui::bar::WidgetFrame;
 use crate::ui::status::IndicatorKind;
@@ -176,6 +177,71 @@ pub enum QuickAction {
     Music,
     Videos,
     ThisPc,
+}
+
+/// The modules an action opens a part of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Needs {
+    Nothing,
+    One(Module),
+    /// Any one of these.
+    Any(ModuleSet),
+}
+
+impl QuickAction {
+    /// The modules without which this action does not run. Every action is
+    /// named, so a new one does not build without its answer. A snip and the
+    /// clipboard history need none: without theirs, Windows' own opens.
+    pub fn needs(self) -> Needs {
+        match self {
+            QuickAction::PickColour | QuickAction::ColourHistory => Needs::One(Module::Hexpick),
+            QuickAction::Measure => Needs::One(Module::Hexspan),
+            QuickAction::SnipRegion
+            | QuickAction::SnipWindow
+            | QuickAction::SnipScreen
+            | QuickAction::SnipAllScreens
+            | QuickAction::SnipText
+            | QuickAction::SnipVideo => Needs::One(Module::Hexsnap),
+            QuickAction::ModuleHistory => Needs::Any(ModuleSet::WITH_HISTORY),
+            QuickAction::Snip
+            | QuickAction::ClipboardHistory
+            | QuickAction::Lock
+            | QuickAction::OpenSettings
+            | QuickAction::OpenHexwayConfig
+            | QuickAction::OpenHexwaySettings
+            | QuickAction::ShowDesktop
+            | QuickAction::Converter
+            | QuickAction::SignOut
+            | QuickAction::Restart
+            | QuickAction::ShutDown
+            | QuickAction::TaskManager
+            | QuickAction::FileExplorer
+            | QuickAction::Calculator
+            | QuickAction::EmojiPanel
+            | QuickAction::RecycleBin
+            | QuickAction::RunDialog
+            | QuickAction::TrayIcons
+            | QuickAction::TrayIcon(_)
+            | QuickAction::QuietMode
+            | QuickAction::FocusSession
+            | QuickAction::ReplaceTaskbar
+            | QuickAction::BringBackTaskbar
+            | QuickAction::SwitchUser
+            | QuickAction::Sleep
+            | QuickAction::Hibernate
+            | QuickAction::AccountSettings
+            | QuickAction::Terminal
+            | QuickAction::TerminalAdmin
+            | QuickAction::ControlPanel
+            | QuickAction::PersonalFolder
+            | QuickAction::Downloads
+            | QuickAction::Documents
+            | QuickAction::Pictures
+            | QuickAction::Music
+            | QuickAction::Videos
+            | QuickAction::ThisPc => Needs::Nothing,
+        }
+    }
 }
 
 // ##########

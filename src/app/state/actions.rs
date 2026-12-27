@@ -4,7 +4,7 @@
 // -- Crate Imports --
 use super::AppState;
 use crate::app::power_command::{PowerRun, dispatched_power, power_args};
-use crate::config::SnipOpens;
+use crate::config::{Module, ModuleSet, SnipOpens};
 use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on, open_system_panel};
 use crate::screen_tools::{SnapKind, SnapMode};
 use super::settings_lifecycle::SettingsOpening;
@@ -65,6 +65,9 @@ impl AppState {
             }
             WidgetAction::RunQuickAction(quick) => quick,
         };
+        if self.refuses(quick.needs()) {
+            return;
+        }
         match quick {
             QuickAction::Lock
             | QuickAction::SignOut
@@ -83,7 +86,7 @@ impl AppState {
             QuickAction::RunDialog => self.open_panel(SystemPanel::RunDialog),
             QuickAction::Snip => {
                 let opens = self.live_hexsnap_settings().capture.snip_opens;
-                match snip_goes_to_hexsnap(opens, self.screen_tool.shows_dot()) {
+                match snip_goes_to_hexsnap(self.modules, opens, self.screen_tool.shows_dot()) {
                     true => self.toggle_snap(),
                     false => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
                 }
@@ -190,10 +193,10 @@ impl AppState {
     }
 }
 
-/// Whether the Snip item goes to Hexsnap: as `opens` says, and always while
-/// it shows the red dot, whose click stops the recording.
-fn snip_goes_to_hexsnap(opens: SnipOpens, dot: bool) -> bool {
-    dot || opens == SnipOpens::Hexsnap
+/// Whether the Snip item goes to Hexsnap, when it is `added`: as `opens` says,
+/// and always while it shows the red dot, whose click stops the recording.
+fn snip_goes_to_hexsnap(added: ModuleSet, opens: SnipOpens, dot: bool) -> bool {
+    added.has(Module::Hexsnap) && (dot || opens == SnipOpens::Hexsnap)
 }
 
 /// Whether a click on a bar's red dot stops the recording: only while the
@@ -225,7 +228,7 @@ fn shutdown(arguments: &[&str]) -> LaunchRequest {
 #[cfg(test)]
 mod tests {
     use super::{dot_click_stops, snip_goes_to_hexsnap};
-    use crate::config::SnipOpens;
+    use crate::config::{Module, ModuleSet, SnipOpens};
 
     #[test]
     fn a_bar_s_dot_stops_only_a_recording_that_shows_it() {
@@ -235,9 +238,10 @@ mod tests {
 
     #[test]
     fn the_snip_item_stops_a_recording_whatever_it_opens() {
-        assert!(snip_goes_to_hexsnap(SnipOpens::Windows, true), "the red dot's click stops the recording");
-        assert!(snip_goes_to_hexsnap(SnipOpens::Hexsnap, true));
-        assert!(snip_goes_to_hexsnap(SnipOpens::Hexsnap, false));
-        assert!(!snip_goes_to_hexsnap(SnipOpens::Windows, false), "Snipping Tool, as set");
+        let goes = |opens, dot| snip_goes_to_hexsnap(ModuleSet::NONE.with(Module::Hexsnap), opens, dot);
+        assert!(goes(SnipOpens::Windows, true), "the red dot's click stops the recording");
+        assert!(goes(SnipOpens::Hexsnap, true) && goes(SnipOpens::Hexsnap, false));
+        assert!(!goes(SnipOpens::Windows, false), "Snipping Tool, as set");
+        assert!(!snip_goes_to_hexsnap(ModuleSet::NONE, SnipOpens::Hexsnap, false), "Windows' own without Hexsnap");
     }
 }

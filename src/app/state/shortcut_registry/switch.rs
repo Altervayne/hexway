@@ -1,15 +1,17 @@
 //! Print Screen's switch, the one global shortcut a setting turns on rather
 //! than binds: its key is Print Screen alone, which no chord can name, so it
 //! never takes a chord's place in the clash order and keeps its own
-//! registration. Windows' own option is the truth: while it gives the key to
+//! registration. Without Hexsnap it is off, whatever its setting says.
+//! Windows' own option is the truth: while it gives the key to
 //! Windows' screen capture, Windows is never asked for it, and that is said.
 //! A refusal is memory only and goes on a later success or once the key is
 //! no longer asked for.
 
 // -- Crate Imports --
-use super::entries::ShortcutSources;
+use super::entries::{ShortcutSources, is_added};
 use super::status::{Inactive, Refusal, ShortcutStatus, refusal_of};
 use crate::platform::{HotkeyError, PrintScreenOwner};
+use crate::shortcuts::GlobalShortcut;
 
 /// Print Screen's switch as the sources stand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,13 +22,22 @@ pub(in crate::app::state) struct SwitchEntry {
     pub(in crate::app::state) inactive: Option<Inactive>,
 }
 
-/// Print Screen's switch: asked for while it is on and Windows' option
-/// leaves the key free.
+impl SwitchEntry {
+    /// Whether Windows' option is followed: only while it decides who has
+    /// the key.
+    pub(in crate::app::state) fn is_watched(self) -> bool {
+        self.live || self.inactive.is_some()
+    }
+}
+
+/// Print Screen's switch: asked for while Hexsnap is added, it is on and
+/// Windows' option leaves the key free.
 pub(in crate::app::state) fn print_screen_entry(sources: &ShortcutSources) -> SwitchEntry {
+    let on = sources.print_screen && is_added(GlobalShortcut::Snap, sources.modules);
     let held = sources.print_screen_owner == PrintScreenOwner::Windows;
     SwitchEntry {
-        live: sources.print_screen && !held,
-        inactive: (sources.print_screen && held).then_some(Inactive::HeldByWindows),
+        live: on && !held,
+        inactive: (on && held).then_some(Inactive::HeldByWindows),
     }
 }
 

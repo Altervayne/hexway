@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use super::InstallerView;
 use super::footer::language_choices;
 use super::target::{CheckId, InstallerAction, Target};
+use super::tools_page::keeps_history;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::start::{StartButton, StartKey, StartKeyEvent, StartPointerEvent};
 
@@ -198,14 +199,25 @@ impl InstallerView {
                         choices.remove_settings = !choices.remove_settings;
                         choices.sheet &= choices.remove_settings;
                     }
-                    CheckId::Module(index) => choices.modules ^= 1 << index,
+                    CheckId::DeleteHistory => choices.delete_history = !choices.delete_history,
+                    CheckId::Module(index) => {
+                        choices.modules ^= 1 << index;
+                        self.reveal = Some(check);
+                        if keeps_history(&self.model.facts, index) {
+                            // Asked for afresh each time Hexboard is unticked, and
+                            // never by the second click of a double click, which
+                            // may land on it.
+                            choices.delete_history = false;
+                            self.guard_target(target, via, self.double_click);
+                        }
+                    }
                 }
                 InstallerOutcome::redraw(true)
             }
             Target::Info => {
                 self.focus = Some(target);
                 self.choices.sheet = !self.choices.sheet;
-                self.reveal_sheet = self.choices.sheet;
+                self.reveal = self.choices.sheet.then_some(CheckId::RemoveSettings);
                 InstallerOutcome::redraw(true)
             }
             Target::TryAgainSpace => InstallerOutcome::action(InstallerAction::RecheckSpace),

@@ -15,6 +15,8 @@ mod equivalence_tests;
 mod hive_hotkeys_tests;
 mod holder;
 #[cfg(test)]
+mod modules_tests;
+#[cfg(test)]
 mod oracle;
 #[cfg(test)]
 mod rows_tests;
@@ -47,6 +49,9 @@ impl AppState {
     /// What the registry reads, as the state holds it now.
     pub(super) fn shortcut_sources(&self) -> ShortcutSources<'_> {
         let live = LiveFacts {
+            // Hexway registers every added module's chord, so a module's own
+            // program checks a chord against them all.
+            modules: self.modules.and(self.snap_editors.installed()),
             tray_held: self.tray.role.holds(),
             docked: self.settings.effective.bars.iter().any(|bar| bar.part == BarPart::Dock),
             measure: self.screen_tool.hotkey(),

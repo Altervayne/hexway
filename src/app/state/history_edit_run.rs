@@ -37,6 +37,9 @@ impl AppState {
     /// on: its editor comes forward when it is open, else one opens once
     /// its player has a first frame.
     pub(in crate::app::state) fn edit_recording(&mut self, request: VideoRequest) {
+        if self.refuses_editor() {
+            return;
+        }
         match self.edit_monitor(request.near) {
             Some(screen) => self.open_video_editor(request, (screen.work_area, screen.dpi)),
             None => self.say_edit_failed(EditFailure::NotRead, request.near),
@@ -45,6 +48,9 @@ impl AppState {
 
     /// Edit the still `request` names.
     pub(in crate::app::state) fn edit_still(&mut self, request: EditRequest) {
+        if self.refuses_editor() {
+            return;
+        }
         if let Some(id) = &request.id {
             if let Some(window) = self.entry_edits.editor_of(id, &self.snap_editors) {
                 bring_forward(window);

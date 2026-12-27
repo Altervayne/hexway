@@ -16,12 +16,12 @@ use super::driver::finish_problem;
 use super::facts::SetupFacts;
 use super::folder_checks::{clear_probe, prepare_folder};
 use super::link_plan::LinkPlan;
-use super::module_run::RunPrograms;
+use super::module_run::{RunPrograms, left_halfway};
 use super::module_settle::settle_modules;
 use super::outside_places::OutsidePlaces;
 use super::payload::download_page;
 use super::quitting::{any_running, quit_running};
-use super::record_before::{put_back, record_bytes};
+use super::record_before::BeforeRun;
 use super::run_links::RunLinks;
 use super::run_record::run_record;
 use super::setup_report::SetupReport;
@@ -33,11 +33,11 @@ use crate::app::install_folder::same_path_text;
 use crate::app::start_with_windows::{SignInHands, SystemSignIn};
 use crate::app::takeover::{BY_SETUP, settle_record_locked, settle_record_once};
 use crate::config::{
-    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
+    HEXBOARD_PROGRAM, HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
     pin_before_version_change, save_install_record,
 };
 use crate::platform::{AppsEntrySnapshot, restore_apps_entry, snapshot_apps_entry, start_program, write_apps_entry};
-use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, ModulesUndone, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, InstallerFacts, InstallerFlow, ModulesUndone, ProgressStep, RunFailure};
 
 /// Setup's hands, with what each undo needs.
 pub(super) struct SystemHands {
@@ -54,8 +54,8 @@ pub(super) struct SystemHands {
     links: RunLinks,
     /// The run made the install folder.
     made_folder: bool,
-    /// `install.ini` as it was before this run wrote it: its bytes, or none.
-    record_before: Option<Option<Vec<u8>>>,
+    /// `install.ini` and Hexboard's recording before this run wrote them.
+    before: BeforeRun,
     /// The Installed apps entry as it was before this run wrote it.
     apps_entry_before: Option<AppsEntrySnapshot>,
 }
@@ -85,7 +85,7 @@ impl SystemHands {
             staging,
             links,
             made_folder: false,
-            record_before: None,
+            before: BeforeRun::default(),
             apps_entry_before: None,
         }
     }
@@ -208,9 +208,8 @@ impl SetupHands for SystemHands {
 
     fn mark_installing(&mut self) -> Result<(), String> {
         let path = self.record_path();
-        self.record_before = Some(self.report.checked("hexway: reading install.ini", record_bytes(&path))?);
-        let saved = save_install_record(&path, &self.record(true));
-        self.report.checked("hexway: writing install.ini as under way", saved)
+        let record = self.record(true);
+        self.before.mark(&path, record, (&self.programs, &self.outside.hexboard), &self.report)
     }
 
     fn restore_record(&mut self) {
@@ -220,10 +219,8 @@ impl SetupHands for SystemHands {
             self.report.note("hexway: install.ini stays under way: the new program is still in place".to_owned());
             return;
         }
-        let restored = self.record_before.take().map_or(Ok(()), |before| put_back(&self.record_path(), before));
-        if let Err(error) = restored {
-            self.report.note(format!("hexway: install.ini was not put back: {error}"));
-        }
+        let path = self.record_path();
+        self.before.restore(&path, &self.report);
     }
 
     fn swap(&mut self) -> Result<(), SwapFailure> {
@@ -275,7 +272,10 @@ impl SetupHands for SystemHands {
 
     fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone {
         let record = (self.record_path(), self.record(false));
-        settle_modules(&self.programs, &self.outside.hexboard, record, hexway_runs, &self.report)
+        // An older version's run shows no modules page to say it on.
+        let left_out = self.facts.flow == InstallerFlow::Older && left_halfway(self.facts.record.as_ref(), &HEXBOARD_PROGRAM);
+        let undone = settle_modules(&self.programs, &self.outside.hexboard, record, hexway_runs, &self.report);
+        ModulesUndone { left_out, ..undone }
     }
 
     fn set_sign_in(&mut self, sign_in: SignIn) {

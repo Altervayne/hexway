@@ -12,7 +12,7 @@ use std::sync::mpsc::channel;
 use super::driver::{SetupDriver, progress};
 use super::facts::read_running;
 use super::link_plan::{commit_step, link_plan};
-use super::module_run::{ModuleRun, RunPrograms, module_wish, on_page};
+use super::module_run::{ModuleRun, RunPrograms, is_installed, module_wish};
 use super::outside_places::OutsidePlaces;
 use super::payload::{CarriedModule, PayloadProgram, carried_modules};
 use super::sign_in::sign_in_for;
@@ -24,7 +24,7 @@ use crate::config::InstallRecord;
 use crate::platform::ComApartment;
 use crate::ui::InstallerFlow;
 
-/// The first page's boxes, and the screen tools page's.
+/// The first page's boxes, and the modules page's.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Boxes {
     pub(super) start_with_windows: bool,
@@ -32,23 +32,21 @@ pub(super) struct Boxes {
     pub(super) desktop: bool,
     /// Each carried module's box, bit by bit in the facts' order.
     pub(super) modules: u32,
-    /// Delete the clipboard history as Hexboard goes.
+    /// Delete the clipboard history left on this PC.
     pub(super) delete_history: bool,
 }
 
 /// The programs a run of `hexway` places, each module of `carried` as its box
-/// and its install say. A module the page has no row for has no box, and stays
-/// as the install has it.
+/// and its install say.
 fn run_programs(
     hexway: &'static PayloadProgram,
     carried: Vec<CarriedModule>,
     record: Option<&InstallRecord>,
     boxes: Boxes,
 ) -> RunPrograms {
-    let mut ticks = (0..u32::BITS).map(|index| boxes.modules & (1 << index) != 0);
-    let modules = carried.into_iter().map(|(module, program)| {
-        let installed = record.is_some_and(|record| record.lists(module));
-        let ticked = if on_page(module) { ticks.next().unwrap_or(false) } else { installed };
+    let modules = carried.into_iter().enumerate().map(|(index, (module, program))| {
+        let installed = is_installed(record, module);
+        let ticked = boxes.modules & (1 << index) != 0;
         ModuleRun { module, program, installed, wish: module_wish(installed, ticked) }
     });
     RunPrograms { hexway, modules: modules.collect(), delete_history: boxes.delete_history }
@@ -156,7 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn each_box_is_its_own_module_s_and_hexboard_with_no_row_stays_as_installed() {
+    fn each_box_is_its_own_module_s_and_an_install_that_stopped_halfway_never_keeps_hexboard() {
         let program = |name| PayloadProgram { name, bytes: b"x", sha256: "", version: "1.4.0" };
         let names = ["hexway.exe", "hexpick.exe", "hexsnap.exe", "hexspan.exe"];
         let payload: &'static [PayloadProgram] = Box::leak(Box::new(names.map(program)));
@@ -171,12 +169,16 @@ mod tests {
             run.modules.iter().map(|run| run.wish).collect()
         };
         use ModuleWish::{Leave, Place, Remove};
-        for (index, wish) in [[Place, Leave, Leave, Leave], [Leave, Place, Leave, Leave], [Leave, Leave, Place, Leave]].into_iter().enumerate() {
+        for (index, wish) in [[Place, Leave, Leave, Leave], [Leave, Place, Leave, Leave], [Leave, Leave, Place, Leave], [Leave, Leave, Leave, Place]].into_iter().enumerate() {
             assert_eq!(wishes(None, 1 << index), wish, "box {index}");
         }
         let both = listed(&["hexway", "hexsnap", "hexboard"]);
-        assert_eq!(wishes(Some(&both), 0), [Leave, Remove, Leave, Place], "no box takes Hexboard away");
+        assert_eq!(wishes(Some(&both), 0), [Leave, Remove, Leave, Remove]);
         assert_eq!(wishes(Some(&both), 0b1111), [Place; 4]);
-        assert_eq!(wishes(None, 0b1111)[3], Leave, "nor adds it");
+        let halfway = InstallRecord { installing: Some("1.4.0".to_owned()), ..both };
+        assert_eq!(wishes(Some(&halfway), 0), [Leave, Remove, Leave, Leave], "asked again: not there to take away");
+        let boxes = Boxes { start_with_windows: false, start_menu: true, desktop: false, modules: 0b1000, delete_history: false };
+        let again = run_programs(&payload[0], modules_in(payload), Some(&halfway), boxes);
+        assert!(again.modules[3].awaits(), "ticked again: added, so its settings say no first");
     }
 }

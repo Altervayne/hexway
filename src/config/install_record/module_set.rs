@@ -1,7 +1,6 @@
 //! The modules as one small value: each module by name, and the set an
 //! install record lists. A module is added when the record has its section,
 //! whether it is a program of its own or part of Hexway's.
-#![cfg_attr(not(test), expect(dead_code, reason = "nothing asks which modules are added yet"))]
 
 // -- Crate Imports --
 use super::{InstallRecord, MODULE_PROGRAMS};
@@ -19,6 +18,13 @@ pub enum Module {
     Hexboard,
 }
 
+impl Module {
+    /// Its name, the same in every language.
+    pub fn name(self) -> &'static str {
+        MODULE_PROGRAMS.iter().find(|program| program.module == self).map_or("", |program| program.name)
+    }
+}
+
 /// Some of the modules, one bit each.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ModuleSet(u8);
@@ -28,13 +34,31 @@ impl ModuleSet {
     pub const ALL: ModuleSet =
         ModuleSet::NONE.with(Module::Hexpick).with(Module::Hexsnap).with(Module::Hexspan).with(Module::Hexboard);
 
+    /// The modules whose captures the modules' history keeps.
+    pub const WITH_HISTORY: ModuleSet = ModuleSet::NONE.with(Module::Hexpick).with(Module::Hexsnap).with(Module::Hexspan);
+
     /// This set and `module`.
     pub const fn with(self, module: Module) -> ModuleSet {
         ModuleSet(self.0 | 1 << module as u8)
     }
 
+    /// This set and every module of `other`.
+    pub const fn and(self, other: ModuleSet) -> ModuleSet {
+        ModuleSet(self.0 | other.0)
+    }
+
+    /// This set but `module`.
+    pub const fn without(self, module: Module) -> ModuleSet {
+        ModuleSet(self.0 & !(1 << module as u8))
+    }
+
     pub const fn has(self, module: Module) -> bool {
         self.0 & 1 << module as u8 != 0
+    }
+
+    /// Whether it holds any module `other` does.
+    pub const fn shares(self, other: ModuleSet) -> bool {
+        self.0 & other.0 != 0
     }
 
     /// The modules `record` lists.
@@ -73,7 +97,8 @@ mod tests {
         for program in MODULE_PROGRAMS {
             let alone = ModuleSet::of(&record(&[program.token]));
             assert_eq!(alone, ModuleSet::NONE.with(program.module), "{}", program.token);
-            assert_eq!(format!("{:?}", program.module), program.name);
+            assert_eq!((format!("{:?}", program.module).as_str(), program.module.name()), (program.name, program.name));
+            assert_eq!(ModuleSet::WITH_HISTORY.shares(alone), program.module != Module::Hexboard, "{}", program.token);
             assert!(ModuleSet::ALL.has(program.module) && !ModuleSet::NONE.has(program.module));
         }
     }

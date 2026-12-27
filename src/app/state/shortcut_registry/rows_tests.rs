@@ -2,9 +2,13 @@
 //! row, each row but Print Screen's switch has a target, the entries come
 //! out in the table's order with the switch after Hexsnap's chord and before
 //! the hives, and each row names the file its chord or its switch is
-//! committed to; Hexsnap's file is committed to by no row here.
+//! committed to; Hexsnap's file is committed to by no row here. A hotkey
+//! heard while recording is for the row its number registered.
 
 // -- Crate Imports --
+use super::entries::target_of;
+use super::oracle;
+use crate::app::state::hive_state::HotkeyUse;
 use crate::app::state::hexpick_files::{SettingsFile, file_of};
 use crate::shortcuts::{Binding, GLOBALS, GlobalShortcut, KeyFile};
 use crate::ui::HotkeyTarget;
@@ -93,4 +97,26 @@ fn each_global_rows_file_is_the_one_its_chord_is_committed_to() {
         panic!("{} is a switch", snap.def.id);
     };
     assert_eq!(switch.file, KeyFile::Hexsnap, "the switch is kept in Hexsnap's file");
+}
+
+#[test]
+fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
+    let usages = [
+        HotkeyUse::PutBack,
+        HotkeyUse::Quiet,
+        HotkeyUse::Tray,
+        HotkeyUse::DockStep,
+        HotkeyUse::History,
+        HotkeyUse::QuickRing,
+        HotkeyUse::Measure,
+        HotkeyUse::Pick,
+        HotkeyUse::Snap,
+        HotkeyUse::Hive("work".to_owned()),
+        HotkeyUse::Routine("morning".to_owned()),
+    ];
+    for usage in usages {
+        assert_eq!(Some(target_of(&usage)), oracle::recorded_target(Some(usage.clone())), "{usage:?}");
+        assert_eq!(super::entries::usage_of(target_of(&usage)), Some(usage));
+    }
+    assert_eq!(super::entries::usage_of(HotkeyTarget::Start), None, "Start keeps its own registration");
 }

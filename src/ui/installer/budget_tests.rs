@@ -14,7 +14,7 @@ use super::confirm::{ConfirmId, confirm_words};
 use super::footer::language_choices;
 use super::model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, NotOpened, ProgressStep, RunFailure,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NotOpened, ProgressStep, RunFailure,
     RunProgress, SettingsEnd, TaskbarEnd,
 };
 use super::page::{Choices, FooterStart, page_spec};
@@ -26,7 +26,7 @@ use crate::ui::controls::ButtonKind;
 
 /// How much longer than the English a translation may run.
 const TRANSLATION_ROOM: f32 = 1.3;
-/// The same on the screen tools page and the pages that open it.
+/// The same on the modules page and the pages that open it.
 const UPDATE_TOOLS_ROOM: f32 = 1.2;
 /// The footer's room between its insets, and the gap the start keeps.
 const FOOTER_ROOM: f32 = 600.0 - 64.0;
@@ -100,9 +100,10 @@ fn every_model() -> Vec<InstallerModel> {
         Some(FinishProblem::NotOpened(NotOpened::Removed)),
     ];
     let missing = LinksMissing { start_menu: Some(LinkMissing::Blocked), desktop: Some(LinkMissing::Failed) };
+    let undone = ModulesUndone { not_added: true, history_left: true, history_linked: true, left_out: true };
     for problem in problems {
         pages.push(InstallerPage::Finish(FinishCase { problem, ..FinishCase::default() }));
-        pages.push(InstallerPage::Finish(FinishCase { reopened: true, ended: true, problem, missing, ..FinishCase::default() }));
+        pages.push(InstallerPage::Finish(FinishCase { reopened: true, ended: true, problem, missing, modules: undone, ..FinishCase::default() }));
         pages.push(InstallerPage::Finish(FinishCase { problem, missing, no_start_entry: true, ..FinishCase::default() }));
     }
     let mut models = Vec::new();
@@ -142,10 +143,11 @@ fn every_model() -> Vec<InstallerModel> {
         uninstaller(progress(2, Some(RunFailure::TaskbarUnchecked { goes_on_next: false }))),
         uninstaller(progress(2, Some(RunFailure::TaskbarUnchecked { goes_on_next: true }))),
         uninstaller(progress(2, Some(RunFailure::Other))),
+        uninstaller(progress(2, Some(RunFailure::OtherStillRecording))),
         uninstaller(InstallerPage::Done {
             settings: refused,
             taskbar: TaskbarEnd::AutoHideNotBack,
-            left: LeftBehind { folder: Some(facts.folder.clone()), other_sign_in: true },
+            left: LeftBehind { folder: Some(facts.folder.clone()), other_sign_in: true, recording: true },
         }),
     ]);
     models
@@ -162,22 +164,24 @@ fn every_choice() -> Choices {
         sheet: true,
         fresh_links: None,
         modules: 0,
+        delete_history: true,
         tools: false,
     }
 }
 
 /// A first page of `flow` over facts that carry every module, installed.
 fn with_hexpick(flow: InstallerFlow) -> InstallerModel {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, used_here: false };
-    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, used_here: false };
-    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, used_here: false };
-    let modules = vec![hexpick, hexsnap, hexspan];
-    let facts = InstallerFacts { version: "1.1.0".to_owned(), modules, ..InstallerFacts::default() };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, asks_again: false, used_here: false };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, asks_again: false, used_here: false };
+    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, asks_again: false, used_here: false };
+    let hexboard = ModuleOffer { token: "hexboard", name: "Hexboard", size: None, installed: true, offered: true, asks_again: false, used_here: false };
+    let modules = vec![hexpick, hexsnap, hexspan, hexboard];
+    let facts = InstallerFacts { version: "1.1.0".to_owned(), modules, history_there: true, ..InstallerFacts::default() };
     InstallerModel { program: InstallerProgram::Setup, flow, page: InstallerPage::First, facts }
 }
 
 #[test]
-fn the_screen_tools_footers_fit_their_band_and_the_page_draws() {
+fn the_modules_footers_fit_their_band_and_the_page_draws() {
     let device = RenderDevice::new().expect("a render device");
     let measure_context = device.text_core().measure_context();
     let measure = |text: &str, style| measure_context.measure_text(text, style).width;

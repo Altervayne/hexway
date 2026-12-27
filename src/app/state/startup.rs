@@ -22,6 +22,7 @@ use super::hive_state::HiveState;
 use super::imagery::IconState;
 use super::language::Language;
 use super::live_settings::{LiveSettings, StartupSettings};
+use super::module_gate::started_parts;
 use super::module_history::ModuleHistoryApp;
 use super::runs::Runs;
 use super::screens::ScreenState;
@@ -32,6 +33,7 @@ use super::unmatched_monitors::unmatched_monitor_report;
 use super::window_tracking::WindowTracking;
 use crate::app::carried_language::carried_language;
 use crate::app::module_history::{StoreFolders, WriterHands};
+use crate::app::module_presence::InstalledModules;
 use crate::app::standalone::AppRole;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
@@ -49,6 +51,7 @@ impl AppState {
         monitors: Vec<Monitor>,
         startup: StartupSettings,
         role: AppRole,
+        installed: InstalledModules,
     ) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
@@ -93,6 +96,7 @@ impl AppState {
             language,
             settings,
             role,
+            modules: role.modules(installed.set),
             main_screen,
             topology_settling: false,
             settle_keeps_start: false,
@@ -117,7 +121,7 @@ impl AppState {
             render_device,
             start,
             screen_tool: super::screen_tool::ScreenTool::new(),
-            snap_editors: super::snap_editor::SnapEditors::starting(),
+            snap_editors: super::snap_editor::SnapEditors::starting(installed.set),
             entry_edits: Default::default(),
             drag_window,
             runs,
@@ -134,7 +138,7 @@ impl AppState {
             takeover: Default::default(),
             tray: Default::default(),
             module_history: ModuleHistoryApp::new(StoreFolders::local(), WriterHands::SYSTEM),
-            hexboard: Default::default(),
+            hexboard: super::hexboard::HexboardSide::starting(role, installed),
             workers: WorkerSupervisor::new(),
             hotkey: None,
             win_key: None,
@@ -184,7 +188,7 @@ impl AppState {
     }
 
     /// This Hexway is the one that stays: register its hotkeys, trying again
-    /// what fails.
+    /// what fails, and start what the modules added need.
     pub fn after_started(&mut self) {
         self.hotkey_retry.tries = 0;
         self.hotkey_retry.quiet = true;
@@ -196,10 +200,18 @@ impl AppState {
         trace_start("auto-hide holders read", String::new);
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
-        self.start_module_history();
-        self.start_history_pip();
-        self.begin_hexboard();
-        self.recover_recordings();
+        let parts = started_parts(self.modules);
+        if parts.history {
+            self.start_module_history();
+            self.start_history_pip();
+        }
+        if parts.clipboard {
+            self.begin_hexboard();
+        }
+        // A recording cut short without Hexsnap waits until it is added again.
+        if parts.recovery {
+            self.recover_recordings();
+        }
         self.look_at_sound();
         super::setup::open_setup_and_takeover(self);
     }

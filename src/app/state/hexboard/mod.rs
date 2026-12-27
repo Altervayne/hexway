@@ -4,9 +4,12 @@
 //! those files: an edit by hand is taken in when the side files are next read
 //! again. What the watch captures is kept by the store's worker. While the
 //! file says not to record, no worker starts before the panel opens, and the
-//! pause is not read.
+//! pause is not read. Without Hexboard nothing of it starts at all (`consent`).
 
 // Submodules.
+mod consent;
+#[cfg(test)]
+mod consent_tests;
 mod content_reader;
 mod copy_reader;
 mod copy_writer;
@@ -48,6 +51,7 @@ mod privacy_acts;
 mod reader_tests;
 #[cfg(test)]
 mod put_back_tests;
+mod record_retry;
 mod standing_rules;
 mod store_host;
 mod store_requests;
@@ -108,7 +112,7 @@ impl AppState {
     /// Start, stop or re-rule the watch as things are now. It starts once the
     /// store holds the right to record.
     pub(super) fn sync_hexboard(&mut self) {
-        let captures = self.settings_app.hexboard.board_settings().capture && !self.role.is_module();
+        let captures = self.hexboard.records(&self.settings_app.hexboard.board_settings()) && !self.role.is_module();
         if !captures {
             // Read again once the file says to record.
             self.hexboard.pause = None;
@@ -120,7 +124,7 @@ impl AppState {
         }
         let side = &self.settings_app.hexboard;
         let paused = self.hexboard.is_paused(moment());
-        let rules = wanted_rules(self.role, &side.board_settings(), side.exclusions(), paused);
+        let rules = wanted_rules(self.role, &self.hexboard, &side.board_settings(), side.exclusions(), paused);
         let may_record = self.hexboard.may_record(rules.as_ref(), moment());
         let poster = self.host.handle().worker_poster();
         self.hexboard.follow(rules.filter(|_| may_record), |rules| {
@@ -186,8 +190,9 @@ impl AppState {
     }
 
     /// On each clock tick: a timed pause that ran out ends, and a store or a
-    /// right to record that failed is tried again.
+    /// right to record that failed is tried again, as is an install's record.
     pub(super) fn tick_hexboard(&mut self) {
+        self.retry_install_record();
         let resumed = self.hexboard.end_pause(moment());
         if self.hexboard.store_retry_due(Instant::now()) || resumed {
             self.sync_hexboard();
@@ -236,6 +241,8 @@ mod tests {
             (commits, "refresh_hexpick_from_disk", "self.reread_hexboard_pause();"),
             (include_str!("../hexpick_files/outcomes.rs"), "take_disk_change", "self.sync_hexboard();"),
             (routing, "run_timer_tick", "self.tick_hexboard();"),
+            (include_str!("mod.rs"), "tick_hexboard", "self.retry_install_record();"),
+            (include_str!("record_retry.rs"), "retry_install_record", "self.hexboard.close_removed(moment());"),
             (routing, "run_system_event", "self.on_hexboard_resumed();"),
             (routing, "run_system_event", "SystemEvent::ClipboardCaptured => self.on_clipboard_captured(),"),
             (routing, "run_system_event", "SystemEvent::ClipboardWritten => self.on_clipboard_written(),"),
@@ -262,7 +269,7 @@ mod tests {
         assert!(at("self.hexboard.finish_store(") < at("end_process_now("), "written before the process ends");
         let sync = body(include_str!("mod.rs"), "sync_hexboard");
         assert!(
-            sync.contains("board_settings().capture") && sync.contains("if !captures {"),
+            sync.contains("self.hexboard.records(") && sync.contains("if !captures {"),
             "nothing is read with capture off"
         );
         let resumed = &routing[routing.find("SystemEvent::Resumed => {").expect("the wake's arm")..];
@@ -279,7 +286,7 @@ mod tests {
             ("open_board", &["self.hexboard.board.start.take()", "self.remember_paste_target(", "self.show_status_panel("][..]),
             ("paste_from_board", &["self.paste_history_item(id, plain);", "self.close_status_flyout(!given);"]),
             ("on_board_key", &["typed_key_is_held()", "return;", "start_key_event(event)", "if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
-            ("start_keeping", &["vec![HexboardKey::Capture.operation(\"true\")], None);", "self.refresh_board(true);"]),
+            ("start_keeping", &["self.hexboard.agree();", "self.commit_hexpick_change(", "self.sync_hexboard();", "self.refresh_board(true);"]),
         ] {
             let mut rest = body(open, name);
             for step in steps {

@@ -16,20 +16,22 @@ use super::module_run::RunPrograms;
 use super::payload::PayloadProgram;
 use super::steps::{RunEnd, SetupHands};
 use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, hands_for, job_for, made, names_in, outside, payload, places, report, run, test_program,
+    SCRATCH_ROOT, ScratchKey, hands_for, job_for, made, names_in, outside, payload, places, report, run,
 };
+use super::test_program::test_program;
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
 use crate::app::start_with_windows::SignInReadings;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::app::uninstall::scratch_uninstall::uninstall_on_scratch;
 use crate::config::{HEXWAY_SHORTCUT, VersionChange, load_state};
-use crate::platform::{RunValue, apps_entry_location, read_run_value};
+use crate::platform::{RunValue, apps_entry_location, read_run_value, snapshot_apps_entry};
 use crate::ui::InstallerFlow;
 
 /// Keys no one else uses, one per test, each under its own root.
 const UPDATE_KEY: &str = r"Software\HexwayTestScratchSetupRunUpdate\Hexway";
 const BUILD_KEY: &str = r"Software\HexwayTestScratchSetupRunBuild\Hexway";
 const ACCENTS_KEY: &str = r"Software\HexwayTestScratchSetupRunAccents\Hexway";
+const HELD_KEY: &str = r"Software\HexwayTestScratchSetupRunHeldRecord\Hexway";
 const ROUND_TRIP_KEY: &str = r"Software\HexwayTestScratchSetupRunRoundTrip\Hexway";
 const STUCK_KEY: &str = r"Software\HexwayTestScratchSetupRunStuck\Hexway";
 
@@ -191,8 +193,30 @@ fn an_uninstall_on_scratch_then_an_install_again_round_trips() {
 }
 
 #[test]
+fn an_uninstall_stopped_at_the_record_keeps_the_entry_and_the_next_try_finishes_it() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let scratch = ScratchFolder::new("setup_run_held_record");
+    let _key = ScratchKey::new(HELD_KEY);
+    let (setting, folder) = setting_and_folder(&scratch, "Apps");
+    gather_and_run(&scratch, HELD_KEY, payload("1.0.0", b""), (&setting, &folder));
+    let entry = snapshot_apps_entry(HELD_KEY).expect("written");
+    let state = scratch.path.join("state.ini");
+    let links = || ["Start menu", "Desktop"].map(|name| Some(scratch.path.join(name)));
+    let uninstaller = scratch.path.join("Temp").join("hexway-uninstall-test.exe");
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(folder.join("install.ini")).expect("held");
+    let stopped = uninstall_on_scratch(&folder, &uninstaller, HELD_KEY, &state, links());
+    assert!(stopped.stopped.is_some(), "{stopped:?}");
+    assert!(trusted_record_against(&folder, None).is_some(), "the next try acts on it");
+    assert_eq!(snapshot_apps_entry(HELD_KEY).expect("read"), entry, "and is started from it");
+    drop(held);
+    let left = uninstall_on_scratch(&folder, &uninstaller, HELD_KEY, &state, links());
+    assert_eq!(left.stopped, None, "{left:?}");
+    assert!(!folder.exists() && apps_entry_location(HELD_KEY).is_none());
+}
+
+#[test]
 fn every_scratch_key_stays_under_the_test_root() {
-    for key in [UPDATE_KEY, BUILD_KEY, ACCENTS_KEY, ROUND_TRIP_KEY, STUCK_KEY] {
+    for key in [UPDATE_KEY, BUILD_KEY, ACCENTS_KEY, ROUND_TRIP_KEY, STUCK_KEY, HELD_KEY] {
         assert!(key.starts_with(SCRATCH_ROOT) && key.starts_with(r"Software\HexwayTest"), "{key}");
     }
 }

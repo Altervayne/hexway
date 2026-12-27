@@ -28,7 +28,7 @@ use super::system_hands::SystemHands;
 use super::taskbar_stops::TaskbarStops;
 use super::taskbar_words::{taskbar_end, taskbar_failure};
 use crate::app::busy_marks::BusyMarks;
-use crate::config::hexboard_store_path;
+use crate::config::{hexboard_store_path, history_left};
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
 use crate::app::start_with_windows::{SignInReadings, SystemSignIn};
 use crate::platform::{ComApartment, WorkerPoster, running_hexways, windows_taskbar_hidden};
@@ -97,7 +97,7 @@ fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
         running: running.iter().any(|program| program.is_hexway()),
         holding: marks.holds_taskbar || windows_taskbar_hidden(),
         sign_in_this,
-        history_there: hexboard_store_path().is_some_and(|store| store.is_dir()),
+        history_there: hexboard_store_path().is_some_and(|store| history_left(&store)),
         shortcuts_there,
         busy: marks.busy(),
         bluetooth_guard: marks.bluetooth,
@@ -170,7 +170,7 @@ impl UninstallDriver {
 
     /// The page the finished `report` leads to.
     fn ended(&mut self, report: UninstallReport) -> InstallerPage {
-        match report.stopped {
+        match report.stopped.clone() {
             None => {
                 self.finished = true;
                 let taskbar = taskbar_end(&report, &self.model.facts, windows_taskbar_hidden());
@@ -188,6 +188,7 @@ impl UninstallDriver {
                 let folder = report.folder_left.clone().or_else(|| unremoved.then(|| self.folder.clone()));
                 self.left.extend(folder.clone());
                 let left = LeftBehind {
+                    recording: report.still_recording(),
                     folder: folder.map(|folder| folder.display().to_string()),
                     other_sign_in: report.other_sign_in.is_some(),
                 };
@@ -204,7 +205,8 @@ impl UninstallDriver {
             Some(stop) => {
                 eprintln!("hexway: the uninstall stopped: {stop:?}");
                 let index = self.steps.iter().position(|step| *step == ProgressStep::Remove).unwrap_or(0);
-                self.progress(index, Some(RunFailure::Other))
+                let failure = if report.still_recording() { RunFailure::OtherStillRecording } else { RunFailure::Other };
+                self.progress(index, Some(failure))
             }
         }
     }

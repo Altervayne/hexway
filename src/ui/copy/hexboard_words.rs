@@ -114,6 +114,7 @@ pub const BOARD_RESUME: TextKey = TextKey::new("hexboard.resume");
 pub const BOARD_WITHHELD: TextKey = TextKey::new("hexboard.withheld");
 pub const BOARD_TOO_LARGE: TemplateKey<1> = TemplateKey::new("hexboard.too_large", ["size"]);
 pub const BOARD_IN_USE: TextKey = TextKey::new("hexboard.in_use");
+pub const BOARD_SETUP_UNFINISHED: TextKey = TextKey::new("hexboard.setup_unfinished");
 pub const BOARD_UNSAVED: TextKey = TextKey::new("hexboard.unsaved");
 pub const BOARD_KEY_LOST: TextKey = TextKey::new("hexboard.key_lost");
 pub const BOARD_REBUILT: TextKey = TextKey::new("hexboard.rebuilt");

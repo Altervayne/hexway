@@ -1,6 +1,6 @@
-//! The screen tools page as the installer mockup's scene 6 sets it, in
+//! The modules page as the installer mockup's scene 6 sets it, in
 //! English: hidden with no module carried; with one, a fresh install's
-//! Install becomes Next and an update offers Change screen tools; the
+//! Install becomes Next and an update offers Change modules; the
 //! Hexpick row unticked on a fresh install and ticked as installed on an
 //! update, its removal line once unticked, no confirm; Back returns; and
 //! the run begins with the boxes as the page leaves them.
@@ -12,14 +12,15 @@ use std::time::{Duration, Instant};
 use super::InstallerView;
 use super::input::Via;
 use super::model::{InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, ModuleOffer};
-use super::page::{Choices, LineLook, PageSpec, Part, installed_modules, page_spec};
+use super::page::{Choices, LineLook, PageSpec, Part, page_spec};
 use super::target::{ButtonId, CheckId, InstallerAction, Target};
+use super::tools_page::starting_modules;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
 fn facts(installed: bool) -> InstallerFacts {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed, offered: true, used_here: false };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed, offered: true, asks_again: false, used_here: false };
     InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick], ..InstallerFacts::default() }
 }
 
@@ -50,7 +51,7 @@ fn with_no_module_carried_the_first_page_installs_and_the_update_offers_no_tools
 }
 
 #[test]
-fn with_a_module_install_becomes_next_and_an_update_offers_change_screen_tools() {
+fn with_a_module_install_becomes_next_and_an_update_already_asked_offers_change_modules() {
     let fresh = spec(&model(InstallerFlow::Install, facts(false)), Choices::default());
     assert_eq!(button_ids(&fresh), [ButtonId::Cancel, ButtonId::Next]);
     assert_eq!(fresh.buttons[1].label, "Next");
@@ -63,9 +64,9 @@ fn with_a_module_install_becomes_next_and_an_update_offers_change_screen_tools()
 #[test]
 fn the_page_offers_hexpick_unticked_when_fresh_and_says_what_unticking_an_installed_one_removes() {
     let fresh = model(InstallerFlow::Install, facts(false));
-    let page = spec(&fresh, Choices { tools: true, modules: installed_modules(&fresh.facts), ..Choices::default() });
+    let page = spec(&fresh, Choices { tools: true, modules: starting_modules(fresh.flow, &fresh.facts), ..Choices::default() });
     assert_eq!(page.heading, "Modules");
-    assert_eq!(page.leads, [("Add them now or later; each runs inside Hexway, or on its own.".to_owned(), true)]);
+    assert_eq!(page.leads, [("Extra tools for Hexway. Tick only the ones you want.".to_owned(), true)]);
     let Some(Part::Row { label, help, check, on, size, state, .. }) = page.card.first() else {
         panic!("a row: {:?}", page.card);
     };
@@ -75,7 +76,7 @@ fn the_page_offers_hexpick_unticked_when_fresh_and_says_what_unticking_an_instal
     assert_eq!(button_ids(&page), [ButtonId::Back, ButtonId::Cancel, ButtonId::Begin]);
     assert_eq!(page.buttons[2].label, "Install");
     let update = model(InstallerFlow::Update, facts(true));
-    let ticked = spec(&update, Choices { tools: true, modules: installed_modules(&update.facts), ..Choices::default() });
+    let ticked = spec(&update, Choices { tools: true, modules: starting_modules(update.flow, &update.facts), ..Choices::default() });
     assert!(matches!(ticked.card.first(), Some(Part::Row { on: true, state: None, .. })), "installed: ticked");
     assert_eq!(ticked.buttons[2].label, "Update");
     let unticked = spec(&update, Choices { tools: true, modules: 0, ..Choices::default() });
@@ -101,18 +102,18 @@ fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
     view.choices.modules ^= 1;
     let later = now + Duration::from_secs(1);
     let begun = view.on_key(enter(), later);
-    let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1 };
+    let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1, delete_history: false };
     assert_eq!(begun.action, expected);
 }
 
 #[test]
 fn each_module_has_a_row_with_its_own_help_size_and_removal_line() {
-    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, used_here: false };
-    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, used_here: false };
-    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, used_here: false };
+    let hexpick = ModuleOffer { token: "hexpick", name: "Hexpick", size: Some(1_468_006), installed: true, offered: true, asks_again: false, used_here: false };
+    let hexsnap = ModuleOffer { token: "hexsnap", name: "Hexsnap", size: Some(3_145_728), installed: true, offered: true, asks_again: false, used_here: false };
+    let hexspan = ModuleOffer { token: "hexspan", name: "Hexspan", size: Some(943_718), installed: true, offered: true, asks_again: false, used_here: false };
     let all = InstallerFacts { version: "1.1.0".to_owned(), modules: vec![hexpick, hexsnap, hexspan], ..InstallerFacts::default() };
     let update = model(InstallerFlow::Update, all);
-    assert_eq!(installed_modules(&update.facts), 0b111);
+    assert_eq!(starting_modules(update.flow, &update.facts), 0b111);
     // Hexsnap unticked, Hexpick and Hexspan kept.
     let page = spec(&update, Choices { tools: true, modules: 0b101, ..Choices::default() });
     let rows: Vec<_> = page

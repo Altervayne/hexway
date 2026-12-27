@@ -6,7 +6,7 @@
 
 // -- Std Imports --
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 // -- Crate Imports --
@@ -31,8 +31,7 @@ impl StoreFiles {
     /// Delete what a crash left in `tmp\`; how many are still there. Every
     /// writer holds the store's lock, so nothing there is being written.
     pub(super) fn sweep_temporaries(&self) -> usize {
-        let ours = |name: &str| name.strip_suffix(TEMPORARY_EXTENSION).is_some_and(|name| is_store_file(name) || is_item_file(name));
-        delete_named(&self.temporaries(), ours)
+        delete_named(&self.temporaries(), is_temporary)
     }
 
     /// Delete the indexes and key files set aside; how many are still there.
@@ -61,6 +60,21 @@ impl StoreFiles {
         };
         let aside = beside.into_iter().filter(|path| is_store_aside(name_of(path), store));
         aside.map(|folder| StoreFiles { folder, rename: self.rename }.delete_whole()).sum()
+    }
+
+    /// Whether this store, or one moved aside beside it, holds a file of its
+    /// own, or cannot be looked into. Names alone are read, no file is opened.
+    pub(super) fn is_left(&self) -> bool {
+        let beside = self.folder.parent().map(files_in).and_then(Result::ok).unwrap_or_default();
+        let name = self.folder.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+        let aside = beside.into_iter().filter(|path| is_store_aside(name_of(path), name));
+        let stores = aside.map(|folder| StoreFiles { folder, rename: self.rename });
+        self.holds_files() || stores.into_iter().any(|store| store.holds_files())
+    }
+
+    fn holds_files(&self) -> bool {
+        let holds = |folder: &Path, ours: fn(&str) -> bool| named(folder, ours).is_none_or(|paths| !paths.is_empty());
+        holds(&self.folder, is_store_file) || holds(&self.items(), is_item_file) || holds(&self.temporaries(), is_temporary)
     }
 
     /// Delete this store whole, its own folder included once it is empty; how
@@ -105,15 +119,19 @@ pub(super) fn kind_of(folder: &Path) -> io::Result<Option<FolderKind>> {
 /// Delete the files in `folder` whose name `ours` accepts; how many are still
 /// there. A link, or a folder that cannot be listed, counts as one.
 fn delete_named(folder: &Path, ours: impl Fn(&str) -> bool) -> usize {
+    named(folder, ours).map_or(1, |paths| paths.iter().filter(|path| !delete(path)).count())
+}
+
+/// The files in `folder` whose name `ours` accepts; none when there is no
+/// folder, `None` for a link or a folder that cannot be listed.
+fn named(folder: &Path, ours: impl Fn(&str) -> bool) -> Option<Vec<PathBuf>> {
     match kind_of(folder) {
         Ok(Some(FolderKind::Own)) => {}
-        Ok(None | Some(FolderKind::NoFolder)) => return 0,
-        Ok(Some(FolderKind::Linked)) | Err(_) => return 1,
+        Ok(None | Some(FolderKind::NoFolder)) => return Some(Vec::new()),
+        Ok(Some(FolderKind::Linked)) | Err(_) => return None,
     }
-    let Ok(paths) = files_in(folder) else {
-        return 1;
-    };
-    paths.iter().filter(|path| ours(name_of(path)) && !delete(path)).count()
+    let paths = files_in(folder).ok()?;
+    Some(paths.into_iter().filter(|path| ours(name_of(path))).collect())
 }
 
 fn name_of(path: &Path) -> &str {
@@ -129,6 +147,11 @@ fn is_file_aside(name: &str) -> bool {
     [KEY_NAME, INDEX_NAME].iter().any(|file| {
         name.strip_prefix(file).and_then(|rest| rest.strip_prefix(DAMAGED_EXTENSION)).is_some_and(is_number_or_nothing)
     })
+}
+
+/// What a write cut short leaves in `tmp\`.
+fn is_temporary(name: &str) -> bool {
+    name.strip_suffix(TEMPORARY_EXTENSION).is_some_and(|name| is_store_file(name) || is_item_file(name))
 }
 
 fn is_item_file(name: &str) -> bool {

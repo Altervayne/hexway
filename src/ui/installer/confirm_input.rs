@@ -6,6 +6,9 @@
 //! button a click pressed remembers its spot, so the second click of a
 //! double click is ignored on the next page.
 
+// -- Std Imports --
+use std::time::Duration;
+
 // -- Crate Imports --
 use super::InstallerView;
 use super::confirm::ConfirmId;
@@ -69,10 +72,11 @@ impl InstallerView {
             start_menu: choices.start_menu,
             desktop: choices.desktop,
             modules: choices.modules,
+            delete_history: choices.delete_history,
         }
     }
 
-    /// Show the screen tools page, or the first page again, from its top
+    /// Show the modules page, or the first page again, from its top
     /// with nothing focused.
     fn show_tools(&mut self, tools: bool) {
         self.choices.tools = tools;
@@ -85,12 +89,18 @@ impl InstallerView {
 
     /// Remember where a primary button a click pressed sits, for the guard.
     fn guard_primary(&mut self, id: ButtonId, via: Via) {
+        self.guard_target(Target::Button(id), via, GUARD_TIME);
+    }
+
+    /// Remember where `target`, which a click pressed, sits, and ignore a
+    /// press there for `time`.
+    pub(super) fn guard_target(&mut self, target: Target, via: Via, time: Duration) {
         if !via.pointer {
             return;
         }
-        if let Some(bounds) = self.box_of(Target::Button(id)) {
+        if let Some(bounds) = self.box_of(target) {
             let center = LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 };
-            self.guard = Some((via.began + GUARD_TIME, center));
+            self.guard = Some((via.began + time, center));
         }
     }
 
@@ -142,7 +152,13 @@ impl InstallerView {
             ConfirmId::End => InstallerAction::EndHexway,
             ConfirmId::Older => {
                 let modules = self.choices.modules;
-                InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false, modules }
+                InstallerAction::Begin {
+                    start_with_windows: false,
+                    start_menu: false,
+                    desktop: false,
+                    modules,
+                    delete_history: false,
+                }
             }
             ConfirmId::Remove => InstallerAction::Uninstall { remove_settings: true },
         })

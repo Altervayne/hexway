@@ -12,7 +12,7 @@ use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-use super::finisher::{holds_only_own, start_finisher};
+use super::finisher::{holds_only_own, leave_install_folder};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
 use super::program_names::program_names;
 use super::spared_captures::recycle_sparing_captures;
@@ -22,19 +22,15 @@ use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_
 use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked, settle_record_once};
 use crate::config::{
     HEXBOARD_FILE, HEXSPAN_FILE, HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
-    load_install_record, load_state, save_shell_off,
+    forget_consent, load_install_record, load_state, save_shell_off, side_settings_paths,
 };
-use crate::platform::{APPS_ENTRY_KEY, Recycling, data_folders_of, recycle_folder, running_hexways, wait_for_exit};
-
-/// Windows' error when a rename crosses drives.
-const ERROR_NOT_SAME_DEVICE: i32 = 17;
+use crate::platform::{
+    APPS_ENTRY_KEY, AppsEntrySnapshot, Recycling, data_folders_of, recycle_folder, restore_apps_entry, running_hexways,
+    wait_for_exit,
+};
 
 /// The folders a setup stages files in, inside the install folder.
 const STAGING_FOLDERS: [&str; 2] = [".incoming", ".previous"];
-
-/// The name the uninstaller takes in the install folder when it cannot
-/// leave it.
-const LEFT_BEHIND_NAME: &str = "hexway-uninstalled.exe";
 
 /// The products whose folders were once accepted for captures.
 const SPARING_FOLDERS: [&str; 2] = [HEXSPAN_FILE.folder, HEXBOARD_FILE.folder];
@@ -55,8 +51,12 @@ pub(super) struct SystemHands {
     link_folders: [Option<PathBuf>; 2],
     /// The Installed apps entry's key, under the current user's hive.
     apps_entry_key: String,
+    /// That entry as it was, once this uninstall removed it.
+    apps_entry: Option<AppsEntrySnapshot>,
     /// The state file holding the kept takeover, when Windows names one.
     state_path: Option<PathBuf>,
+    /// Hexboard's settings, when Windows names their folder.
+    board_settings: Option<PathBuf>,
     /// Start with Windows' entries.
     sign_in: Box<dyn SignInHands + Send>,
 }
@@ -66,8 +66,11 @@ impl SystemHands {
     pub(super) fn new(folder: PathBuf, own_program: PathBuf) -> SystemHands {
         let link_folders = [link_folder(LinkPlace::StartMenu), link_folder(LinkPlace::Desktop)];
         let (apps_entry_key, state_path) = (APPS_ENTRY_KEY.to_owned(), default_state_path());
-        let (ending, finisher, sign_in) = (false, false, Box::new(SystemSignIn));
-        SystemHands { folder, own_program, ending, finisher, link_folders, apps_entry_key, state_path, sign_in }
+        let board_settings = side_settings_paths(HEXBOARD_FILE).map(|paths| paths.settings_file);
+        let (ending, finisher, apps_entry, sign_in) = (false, false, None, Box::new(SystemSignIn));
+        SystemHands {
+            folder, own_program, ending, finisher, link_folders, apps_entry_key, apps_entry, state_path, board_settings, sign_in,
+        }
     }
 
     /// The same hands over Start with Windows' entries `sign_in`.
@@ -245,33 +248,28 @@ impl UninstallHands for SystemHands {
         }
     }
 
+    fn forget_recording(&mut self) -> Result<(), String> {
+        self.board_settings.as_deref().map_or(Ok(()), forget_consent)
+    }
+
     fn remove_record(&mut self) -> Result<(), String> {
         remove_if_present(&self.folder.join(INSTALL_RECORD_FILE_NAME))
     }
 
     fn remove_apps_entry(&mut self) -> Result<(), String> {
-        remove_entry_if_ours(&self.folder, &self.own_program, &self.apps_entry_key)
+        self.apps_entry = remove_entry_if_ours(&self.folder, &self.own_program, &self.apps_entry_key)?;
+        Ok(())
+    }
+
+    fn restore_apps_entry(&mut self) -> Result<(), String> {
+        let Some(before) = self.apps_entry.take() else {
+            return Ok(());
+        };
+        restore_apps_entry(&self.apps_entry_key, &before).map_err(|error| error.to_string())
     }
 
     fn move_own_program_aside(&mut self) {
-        // A running program can be renamed though not deleted; Windows'
-        // temp cleanup removes the copy later.
-        let aside = std::env::temp_dir().join(format!("hexway-uninstall-{}.exe", std::process::id()));
-        match std::fs::rename(&self.own_program, aside) {
-            Ok(()) => {}
-            // `%TEMP%` on another drive: a copy there finishes once this
-            // program has ended.
-            Err(error) if error.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE) => {
-                self.finisher = start_finisher(&self.own_program, &self.folder);
-                if !self.finisher {
-                    let _ = std::fs::rename(&self.own_program, self.folder.join(LEFT_BEHIND_NAME));
-                }
-            }
-            // The folder stays with it, under a name no later install writes.
-            Err(_) => {
-                let _ = std::fs::rename(&self.own_program, self.folder.join(LEFT_BEHIND_NAME));
-            }
-        }
+        self.finisher = leave_install_folder(&self.own_program, &self.folder);
     }
 
     fn remove_install_folder(&mut self) -> FolderEnd {
@@ -347,6 +345,25 @@ mod tests {
         let said = hands.remove_sign_in_start().expect("goes on");
         assert_eq!(said, SignInStart::Unchecked { reason: "the Task Scheduler refused".to_owned(), other: None });
         assert_eq!(sign_in.entries().run, None);
+    }
+
+    #[test]
+    fn a_record_that_cannot_go_leaves_hexboard_listed_with_no_yes_from_before() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let scratch = ScratchFolder::new("uninstall_consent");
+        let folder = scratch.path.join("Hexway");
+        std::fs::create_dir_all(&folder).expect("scratch");
+        std::fs::write(folder.join("install.ini"), b"[program.hexboard]\r\nfiles = hexway.exe\r\n").expect("written");
+        let settings = scratch.path.join("settings.ini");
+        std::fs::write(&settings, b"[history]\r\ncapture = true\r\nmax_items = 40\r\n").expect("written");
+        let mut hands = SystemHands::new(folder.clone(), folder.join("not-running.exe"));
+        hands.board_settings = Some(settings.clone());
+        hands.forget_recording().expect("off");
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(folder.join("install.ini")).expect("held");
+        assert!(hands.remove_record().is_err());
+        drop(held);
+        assert!(folder.join("install.ini").exists());
+        assert_eq!(std::fs::read(&settings).expect("kept"), b"[history]\r\ncapture = false\r\nmax_items = 40\r\n");
     }
 
     #[test]

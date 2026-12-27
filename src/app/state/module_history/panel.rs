@@ -14,6 +14,7 @@ use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::module_gate::HISTORY;
 use super::super::status::StatusKind;
 use super::panel_rows::{RowFacts, history_row, panel_row, picture_entry, row_thumb};
 use crate::app::module_history::FeedItem;
@@ -44,6 +45,10 @@ impl AppState {
         return_to: Option<ForeignWindow>,
         (in_place, keyboard): (bool, bool),
     ) {
+        // The panel it would have taken the place of goes, as it would have.
+        if self.refuses(HISTORY) {
+            return self.close_status_flyout(true);
+        }
         self.note_history_opened(SystemTime::now());
         self.renew_history_thumbs();
         self.modules_thumbs_stale();

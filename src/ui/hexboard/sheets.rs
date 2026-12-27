@@ -67,11 +67,14 @@ impl BoardPanel {
     }
 
     /// Nothing to list: the list is late, nothing was kept yet, or nothing
-    /// matches.
+    /// matches. While nothing is kept until Setup is done, the line above says
+    /// all there is.
     pub(super) fn draw_nothing(&self, context: &mut RenderContext<'_>, scene: Scene<'_>) -> Result<(), RenderError> {
+        let empty = self.listed.items().iter().all(|item| self.is_out(item));
         let (glyph, words): (&Glyph, TextKey) = match () {
             () if self.phase == BoardPhase::Waiting => (&CLIPBOARD, BOARD_LATE),
-            () if self.listed.items().iter().all(|item| self.is_out(item)) => (&CLIPBOARD, BOARD_NOTHING),
+            () if empty && self.notes.setup_unfinished => return Ok(()),
+            () if empty => (&CLIPBOARD, BOARD_NOTHING),
             () => (&SEARCH, BOARD_NO_MATCH),
         };
         let body = scene.at(self.layout().body());

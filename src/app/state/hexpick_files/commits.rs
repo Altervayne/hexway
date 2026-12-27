@@ -16,7 +16,7 @@ use super::sides::{SIDES, not_saved_words, settings_file_of, unreadable_words};
 use crate::app::session_end::SessionEndWork;
 use crate::app::settings_writer::{FLUSH_TIMEOUT, WriterCommand, flush_writer};
 use crate::app::state::AppState;
-use crate::config::{HexpickRefused, RulerCopy, SaveSnapshot, StoreOperation, operations_by_file, read_settings_bytes};
+use crate::config::{HexpickRefused, RulerCopy, SaveSnapshot, StoreOperation, operations_by_file};
 use crate::platform::{SystemEvent, set_session_end_action};
 use crate::ui::copy::Phrase;
 use crate::ui::{ScreenToolsFacts, StepRow};
@@ -134,27 +134,25 @@ impl AppState {
     /// A hand edit of a side file made while Hexway runs, or one the other
     /// program saved, is read again before a screen tool opens.
     pub(in crate::app::state) fn refresh_hexpick_from_disk(&mut self) {
-        SIDES.iter().for_each(|file| self.refresh_side_from_disk(*file));
+        for file in SIDES {
+            self.refresh_side_from_disk(file);
+        }
         self.reread_hexboard_pause();
     }
 
-    /// `refresh_hexpick_from_disk` for the side `file`.
-    pub(in crate::app::state) fn refresh_side_from_disk(&mut self, file: SettingsFile) {
+    /// `refresh_hexpick_from_disk` for the side `file`. Returns whether its
+    /// store holds what the file says now.
+    pub(in crate::app::state) fn refresh_side_from_disk(&mut self, file: SettingsFile) -> bool {
         let Some(side) = self.settings_app.side_mut(file) else {
-            return;
+            return false;
         };
-        let Some(paths) = side.paths.as_ref() else {
-            return;
+        let Some(disk) = side.read_again() else {
+            return false;
         };
-        let Ok(bytes) = read_settings_bytes(&paths.settings_file) else {
-            return;
-        };
-        let Some(session) = side.session.as_mut() else {
-            return;
-        };
-        let disk = session.changed_on_disk(bytes);
+        let holds = side.makes_sense();
         // A reload only changes the store here; the tools read it next.
         self.take_disk_change(file, Some(disk));
+        holds
     }
 }
 

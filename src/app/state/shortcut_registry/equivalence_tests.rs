@@ -1,5 +1,6 @@
 //! The registry against the lookups it replaces, over a hand-made fixture and
-//! many generated settings states: registration asks for the same hotkeys in
+//! many generated settings states, with every module added and with some:
+//! registration asks for the same hotkeys in
 //! the same order, and for Print Screen exactly when the reference does, a
 //! chord being recorded names the same holder, of two entries naming one
 //! chord the earlier is the one that registers, and Print Screen's switch
@@ -13,7 +14,7 @@ use super::switch::print_screen_entry;
 use super::sync::sync_numbered;
 use super::sync_tests::FakeHost;
 use crate::app::state::hive_state::HotkeyUse;
-use crate::config::{EffectiveDock, HotkeyChord, HotkeyKey, HotkeySetting};
+use crate::config::{EffectiveDock, HotkeyChord, HotkeyKey, HotkeySetting, Module, ModuleSet};
 use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
 
@@ -57,6 +58,12 @@ fn owner(index: usize) -> PrintScreenOwner {
     if index == 0 { PrintScreenOwner::Windows } else { PrintScreenOwner::Free }
 }
 
+/// The modules the bits of `index` name.
+pub(super) fn some_modules(index: usize) -> ModuleSet {
+    let all = [Module::Hexpick, Module::Hexsnap, Module::Hexspan, Module::Hexboard];
+    (0..4).filter(|bit| index & 1 << bit != 0).fold(ModuleSet::NONE, |set, bit| set.with(all[bit]))
+}
+
 fn chord_of(setting: HotkeySetting) -> Option<HotkeyChord> {
     match setting {
         HotkeySetting::Chord(chord) => Some(chord),
@@ -82,6 +89,7 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
         .map(|id| RoutineSource { id, hotkey: setting(noise.below(POOL.len() + 1)), usable: noise.below(2) == 0 })
         .collect();
     ShortcutSources {
+        modules: ModuleSet::ALL,
         start,
         put_back,
         quiet,
@@ -103,14 +111,15 @@ fn generated(noise: &mut Noise) -> ShortcutSources<'static> {
     }
 }
 
-/// Start at its default, every other kind bound, Print Screen's switch on
+/// Every module added, Start at its default, every other kind bound, Print Screen's switch on
 /// and the key free, three hives and two routines, one of which cannot run;
 /// Quiet, a hive and the unusable routine share one chord, Pick shares
 /// Start's, and Hexsnap shares the evening routine's. A dock shows while the
 /// tray is held.
-fn fixture(tray_held: bool) -> ShortcutSources<'static> {
+pub(super) fn fixture(tray_held: bool) -> ShortcutSources<'static> {
     let shared = HotkeySetting::Chord(chord(b'Q'));
     ShortcutSources {
+        modules: ModuleSet::ALL,
         start: HotkeySetting::DEFAULT,
         put_back: HotkeySetting::Chord(chord(b'P')),
         quiet: shared,
@@ -145,7 +154,7 @@ fn registered(sources: &ShortcutSources, wanted: Vec<(HotkeyUse, HotkeyChord)>) 
 
 /// Every check, for one state; the chords asked about are the pool's, the
 /// state's own, and one nobody holds.
-fn assert_equivalent(sources: &ShortcutSources) {
+pub(super) fn assert_equivalent(sources: &ShortcutSources) {
     let wanted = oracle::wanted_hive_hotkeys(sources);
     assert_eq!(registrable(sources), wanted, "registration order in {sources:?}");
     assert_eq!(print_screen_entry(sources).live, oracle::wants_print_screen(sources), "Print Screen in {sources:?}");
@@ -218,6 +227,7 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
         let flags = index / options.pow(6);
         let tools = setting(index % 3);
         let sources = ShortcutSources {
+            modules: ModuleSet::ALL,
             start: digit(0),
             put_back: digit(1),
             quiet: digit(2),
@@ -240,6 +250,8 @@ fn every_mix_of_hexways_own_chords_and_both_gates_agrees_with_the_old_lookups() 
             routines: vec![RoutineSource { id: "morning", hotkey: digit(5), usable: flags & 2 == 0 }],
         };
         assert_equivalent(&sources);
+        // Out of step with the digits, so each set meets many mixes of them.
+        assert_equivalent(&ShortcutSources { modules: some_modules(index / 7), ..sources });
         count += 1;
     }
     assert_eq!(count, 65_536);
@@ -272,29 +284,9 @@ fn print_screens_switch_and_windows_option_move_no_chord() {
 #[test]
 fn generated_states_with_many_hives_and_routines_agree_with_the_old_lookups() {
     let mut noise = Noise(0x5EED_C0FF_EE00_0001);
-    for _ in 0..20_000 {
-        assert_equivalent(&generated(&mut noise));
+    for index in 0..20_000 {
+        let sources = generated(&mut noise);
+        assert_equivalent(&sources);
+        assert_equivalent(&ShortcutSources { modules: some_modules(index), ..sources });
     }
-}
-
-#[test]
-fn a_hotkey_heard_while_recording_is_for_the_row_the_old_dispatch_named() {
-    let usages = [
-        HotkeyUse::PutBack,
-        HotkeyUse::Quiet,
-        HotkeyUse::Tray,
-        HotkeyUse::DockStep,
-        HotkeyUse::History,
-        HotkeyUse::QuickRing,
-        HotkeyUse::Measure,
-        HotkeyUse::Pick,
-        HotkeyUse::Snap,
-        HotkeyUse::Hive("work".to_owned()),
-        HotkeyUse::Routine("morning".to_owned()),
-    ];
-    for usage in usages {
-        assert_eq!(Some(target_of(&usage)), oracle::recorded_target(Some(usage.clone())), "{usage:?}");
-        assert_eq!(super::entries::usage_of(target_of(&usage)), Some(usage));
-    }
-    assert_eq!(super::entries::usage_of(HotkeyTarget::Start), None, "Start keeps its own registration");
 }

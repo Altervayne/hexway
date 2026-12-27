@@ -14,7 +14,7 @@ use super::{hive_state::HiveState, imagery::IconState, live_settings::LiveSettin
 use super::{settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
 use super::{hexboard, module_history, pop_out, takeover, tray};
 use crate::app::{standalone::AppRole, workers::WorkerSupervisor};
-use crate::config::{EditLabel, History, SystemIdSource};
+use crate::config::{EditLabel, History, ModuleSet, SystemIdSource};
 use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
 use crate::render::{MotionScale, RenderDevice};
 
@@ -31,6 +31,10 @@ pub struct AppState {
     pub(super) settings: LiveSettings,
     /// Hexway itself, or a module's own program running its tool alone.
     pub(super) role: AppRole,
+    /// The modules that run here: those added, or in a module's own program
+    /// that one. Read once, as the program starts; only Hexboard may follow a
+    /// record that settles within the first minute.
+    pub(super) modules: ModuleSet,
     /// The language everything draws in, and why it is that one.
     pub(super) language: language::Language,
     /// The screen that was primary at startup, by its identity, unless the settings

@@ -121,19 +121,17 @@ impl AppState {
     }
 
     /// Give `panel` the list, or the ask while recording is off and nothing is
-    /// kept; it waits while the store has not read the list yet.
+    /// kept, or this copy was given no yes; it waits while the store has not read the list yet.
     pub(super) fn fill_board(&self, panel: &mut BoardPanel) -> PanelOutcome {
-        let captures = self.settings_app.hexboard.board_settings().capture;
-        let listed = self.hexboard.model.as_ref().map(|model| Arc::clone(&model.listed));
-        match listed {
-            Some(listed) if captures || !listed.items().is_empty() => panel.set_listed(listed),
-            None if captures || self.hexboard.store.is_some() => PanelOutcome::default(),
-            _ if panel.phase() == BoardPhase::Welcome => PanelOutcome::default(),
-            _ => {
-                panel.show_welcome();
-                PanelOutcome { redraw: true, ..PanelOutcome::default() }
-            }
+        if !self.hexboard.shows_ask(&self.settings_app.hexboard.board_settings()) {
+            let listed = self.hexboard.model.as_ref().map(|model| Arc::clone(&model.listed));
+            return listed.map_or_else(PanelOutcome::default, |listed| panel.set_listed(listed));
         }
+        if panel.phase() == BoardPhase::Welcome {
+            return PanelOutcome::default();
+        }
+        panel.show_welcome();
+        PanelOutcome { redraw: true, ..PanelOutcome::default() }
     }
 
     /// The list, the settings or what was read changed, or the panel moved

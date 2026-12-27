@@ -16,7 +16,7 @@ use super::super::status::StatusKind;
 use super::paste_glue::LINE_SHOWN;
 use super::panel_feed::board_clock;
 use crate::app::input_words::start_key_event;
-use crate::config::{BarModule, HexboardKey, HistoryOpens, hexboard_store_path};
+use crate::config::{BarModule, hexboard_store_path};
 use crate::platform::{ForeignWindow, Key, KeyEvent, PhysicalPoint, SystemPanel, WindowHandle, double_click_time, typed_key_is_held};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{BOARD_FIRST_COPY, BOARD_TITLE, Phrase};
@@ -67,10 +67,11 @@ impl AppState {
     }
 
     /// Open the clipboard history, Hexway's own or Windows' panel as the
-    /// settings say; Windows' too where Hexway has no folder to keep one in.
+    /// settings say; Windows' too without Hexboard, or where Hexway has no
+    /// folder to keep one in.
     pub(in crate::app::state) fn open_clipboard_history(&mut self) {
-        let own = self.settings_app.hexboard.board_settings().clipboard_history == HistoryOpens::Hexboard;
-        if !own || self.role.is_module() || hexboard_store_path().is_none() {
+        let opens = self.settings_app.hexboard.board_settings().clipboard_history;
+        if self.role.is_module() || !self.hexboard.answers_history(opens, hexboard_store_path().is_some()) {
             return self.open_panel(SystemPanel::ClipboardHistory);
         }
         self.open_board();
@@ -182,11 +183,17 @@ impl AppState {
         self.close_status_flyout(!given);
     }
 
-    /// The person agreed: what is copied is kept from now on.
+    /// The person agreed: what is copied is kept from now on, in a copy that is
+    /// no install until it closes.
     pub(in crate::app::state) fn start_keeping(&mut self) {
-        let label = Phrase::new(STEP_ON).with_copy("setting", BOARD_TITLE);
-        self.commit_hexpick_change(label, vec![HexboardKey::Capture.operation("true")], None);
-        self.hexboard.board.first_copy_due = self.settings_app.hexboard.board_settings().capture;
+        let said = self.hexboard.agree();
+        if !said.is_empty() {
+            let label = Phrase::new(STEP_ON).with_copy("setting", BOARD_TITLE);
+            self.commit_hexpick_change(label, said, None);
+        }
+        self.hexboard.board.first_copy_due = self.hexboard.records(&self.settings_app.hexboard.board_settings());
+        // The file may have said so already: then its write changed nothing.
+        self.sync_hexboard();
         self.refresh_board(true);
     }
 

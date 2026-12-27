@@ -9,7 +9,7 @@ use super::entries::{LiveFacts, RoutineSource, ShortcutSources};
 use super::holder::{Gate, holder_of, registrable};
 use crate::app::state::hive_state::HotkeyUse;
 use crate::config::{
-    ConfigFile, HexpickSettings, HotkeyChord, HotkeyKey, HotkeySetting, ScreenFacts, ThemeRules, resolve, store_from_text,
+    ConfigFile, HexpickSettings, HotkeyChord, HotkeyKey, HotkeySetting, ModuleSet, ScreenFacts, ThemeRules, resolve, store_from_text,
 };
 use crate::platform::PrintScreenOwner;
 use crate::ui::HotkeyTarget;
@@ -46,6 +46,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     let mut hexpick = HexpickSettings::default();
     hexpick.ruler.hotkey = set(b'N');
     let live = LiveFacts {
+        modules: ModuleSet::ALL,
         tray_held: false,
         docked: false,
         measure: Some(chord(b'M')),
@@ -56,6 +57,7 @@ fn each_source_is_read_from_its_own_setting_and_the_screen_tools_twice() {
     };
     let sources = ShortcutSources::gather(&effective, &store, live, &hexpick);
     let expected = ShortcutSources {
+        modules: ModuleSet::ALL,
         start: set(b'S'),
         put_back: set(b'P'),
         quiet: set(b'Q'),
@@ -102,6 +104,7 @@ fn the_step_s_chord_takes_none_the_person_gave_and_is_off_when_they_say_so() {
         let store = store_from_text(settings);
         let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
         let live = LiveFacts {
+            modules: ModuleSet::ALL,
             tray_held: false,
             docked: true,
             measure: None,
@@ -125,6 +128,7 @@ fn hexsnap_s_chord_is_held_against_every_other_hotkey_and_its_refusal_names_it()
     let store = store_from_text(SETTINGS);
     let effective = resolve(store.look(), &ConfigFile::default(), &SCREENS, ThemeRules::UNCHECKED).settings;
     let live = LiveFacts {
+        modules: ModuleSet::ALL,
         tray_held: false,
         docked: false,
         measure: None,

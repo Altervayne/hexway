@@ -21,7 +21,6 @@ pub enum ModuleLogo {
     /// A double arrow through the opening.
     Hexspan,
     /// Two hexagons, one in front of the other.
-    #[cfg_attr(not(test), expect(dead_code, reason = "drawn once Setup and Settings show Hexboard as a module"))]
     Hexboard,
 }
 

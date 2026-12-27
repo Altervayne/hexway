@@ -27,12 +27,33 @@ pub const FINISH_ARGUMENT: &str = "--finish-uninstall";
 /// leaves it, and a finisher that gave up would leave the program behind.
 const WAIT_LIMIT: Duration = Duration::MAX;
 
-/// The names the uninstaller's program can have in the install folder.
+/// The names the uninstaller's program can have in the install folder: its
+/// own, and the one it takes when it cannot leave.
 const OWN_NAMES: [&str; 2] = [HEXWAY_PROGRAM, "hexway-uninstalled.exe"];
+
+/// Windows' error when a rename crosses drives.
+const ERROR_NOT_SAME_DEVICE: i32 = 17;
+
+/// Move `own_program`, running, out of `folder` into `%TEMP%`; whether a copy
+/// there finishes removing both instead. One that can do neither stays in
+/// the folder, under a name no later install writes.
+pub(super) fn leave_install_folder(own_program: &Path, folder: &Path) -> bool {
+    // A running program can be renamed though not deleted; Windows' temp
+    // cleanup removes the copy later.
+    let aside = std::env::temp_dir().join(format!("hexway-uninstall-{}.exe", std::process::id()));
+    let Err(error) = std::fs::rename(own_program, aside) else {
+        return false;
+    };
+    let finishes = error.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE) && start_finisher(own_program, folder);
+    if !finishes {
+        let _ = std::fs::rename(own_program, folder.join(OWN_NAMES[1]));
+    }
+    finishes
+}
 
 /// Copy `own_program` into `%TEMP%` and start the copy to finish the
 /// uninstall of `folder`. Returns whether it started.
-pub(super) fn start_finisher(own_program: &Path, folder: &Path) -> bool {
+fn start_finisher(own_program: &Path, folder: &Path) -> bool {
     let process_id = std::process::id();
     let finisher = std::env::temp_dir().join(format!("hexway-uninstall-{process_id}.exe"));
     if std::fs::copy(own_program, &finisher).is_err() {

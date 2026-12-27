@@ -85,7 +85,7 @@ pub struct InstallerFacts {
     pub run_other: bool,
     /// Start with Windows is on and names this install.
     pub sign_in_this: bool,
-    /// Hexboard's clipboard history is on this PC, for the uninstaller.
+    /// Hexboard's clipboard history is on this PC.
     pub history_there: bool,
     pub busy: Option<Busy>,
     /// A running Hexway's Bluetooth guard counts down: ending it may leave
@@ -93,7 +93,7 @@ pub struct InstallerFacts {
     pub bluetooth_guard: bool,
     /// A download page to open exists.
     pub download_page: bool,
-    /// The modules Setup carries, in the order the screen tools page shows
+    /// The modules Setup carries, in the order the modules page shows
     /// them; none hides the page.
     pub modules: Vec<ModuleOffer>,
 }
@@ -137,6 +137,8 @@ pub enum RunFailure {
     DiskFull,
     /// Another failure; nothing was left half done.
     Other,
+    /// An uninstall stopped with Hexboard's recording still on in its settings.
+    OtherStillRecording,
 }
 
 /// A run under way.
@@ -193,6 +195,11 @@ pub struct ModulesUndone {
     /// The clipboard history they asked to delete is still there, whole or in
     /// part.
     pub history_left: bool,
+    /// It is behind a link, which no run follows.
+    pub history_linked: bool,
+    /// Hexboard, listed by an install that stopped halfway, is left out by a
+    /// run that did not ask about it.
+    pub left_out: bool,
 }
 
 /// How a Setup run ended.
@@ -239,6 +246,8 @@ pub struct LeftBehind {
     pub folder: Option<String>,
     /// Start with Windows runs another program, left alone.
     pub other_sign_in: bool,
+    /// Hexboard's settings, which stay, still say to record.
+    pub recording: bool,
 }
 
 /// The page shown.

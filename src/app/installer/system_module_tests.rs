@@ -1,6 +1,6 @@
 //! Hexpick, Hexsnap and Hexspan installed beside Hexway, end to end through
 //! Setup's own hands on scratch places (`system_run_harness.rs`), as the
-//! screen tools page leaves the run: any one alone or all, each placing its
+//! modules page leaves the run: any one alone or all, each placing its
 //! program and its Start menu entry; an update keeps what is installed, never putting
 //! back an entry the person deleted, and adds a module beside Hexway's entry
 //! only, and takes away an older build's entry its record lists that still

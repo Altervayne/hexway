@@ -16,7 +16,7 @@ mod paths;
 mod state;
 mod tokens;
 
-pub use consent::forget_consent;
+pub use consent::{HeldConsent, forget_consent, give_consent_back, hold_consent};
 pub use exclusions::{Exclusion, ExclusionRefused, exclusion_operations, exclusion_record};
 pub(in crate::config) use exclusions::{is_exclusion_record, read_exclusions};
 #[cfg(test)]
@@ -24,7 +24,7 @@ pub(crate) use history::test_store;
 pub use history::{
     BlobError, ClearLeft, ClockMarks, ClockMove, Contents, Entry, HistoryStore, KeyKeeper, KeyRefused, MadeKey, SealError, Sealer, StoreCondition,
     StoreError, StoredFile, StoredFormat, WatcherLock,
-    delete_history,
+    delete_history, history_left,
 };
 pub use keys::{HexboardKey, HexboardSettings};
 pub(in crate::config) use keys::is_hexboard_key;

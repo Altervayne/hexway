@@ -8,7 +8,7 @@
 // -- Crate Imports --
 use super::InstallerView;
 use super::page::{PageSpec, Part};
-use super::target::Target;
+use super::target::{CheckId, Target};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
@@ -40,8 +40,8 @@ impl InstallerView {
         let body = self.body;
         let height = self.measure_body(context, spec);
         self.content_height = height;
-        if std::mem::take(&mut self.reveal_sheet) {
-            self.reveal_open_sheet(context, spec);
+        if let Some(check) = self.reveal.take() {
+            self.reveal_row(context, spec, check);
         }
         self.scroll = self.scroll.clamp(0.0, self.scroll_limit()).round();
         context.with_clip(body, |context| self.draw_column(context, palette, spec))?;
@@ -200,22 +200,22 @@ impl InstallerView {
         context.fill_shape(&self.plate(thumb, 2.0), Fill::Solid(palette.stroke_strong))
     }
 
-    /// Scroll so the open sheet shows whole under its row, the row's label
-    /// kept in sight.
-    fn reveal_open_sheet(&mut self, context: &RenderContext<'_>, spec: &PageSpec) {
+    /// Scroll, when it does not yet, so the row of `check` shows with what is
+    /// open under it: its sheet, and the box in line with its words. The row's
+    /// label stays in sight.
+    fn reveal_row(&mut self, context: &RenderContext<'_>, spec: &PageSpec, check: CheckId) {
         let (left, right) = self.column();
-        let width = right - left;
-        let mut top = COLUMN_PADDING + HEADING_LINE + CARD_GAP;
-        for part in &spec.card {
-            let height = self.part_height(context, part, width);
-            if matches!(part, Part::Row { sheet: true, .. }) {
-                let bottom = top + height;
-                let room = self.body.height();
-                self.scroll = (top - 16.0).min(bottom + 16.0 - room).max(0.0);
-                return;
-            }
-            top += height;
-        }
+        let height = |part: &Part| self.part_height(context, part, right - left);
+        let Some(row) = spec.card.iter().position(|part| matches!(part, Part::Row { check: own, .. } if *own == check)) else {
+            return;
+        };
+        let under = spec.card[row + 1..].iter().take_while(|part| matches!(part, Part::Check { under_logo: true, .. }));
+        // Nothing follows the card on a page whose rows open.
+        let card_top = self.content_height - COLUMN_PADDING - self.card_height(context, &spec.card, right - left);
+        let top = card_top + spec.card[..row].iter().map(height).sum::<f32>();
+        let bottom = top + height(&spec.card[row]) + under.map(height).sum::<f32>();
+        let whole = bottom + 16.0 - self.body.height();
+        self.scroll = self.scroll.max(whole).min(top - 16.0).max(0.0);
     }
 
     /// The ring around the focus, while the keyboard moved it last.

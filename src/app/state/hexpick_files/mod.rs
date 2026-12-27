@@ -39,7 +39,8 @@ use crate::app::takeover::unix_now;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::{
     ColourBook, Exclusion, HexColour, HexboardSettings, HexpickSave, HexpickSession, HexpickSettings, HexsnapSettings,
-    History, Palette, RulerCopy, SaveSnapshot, SettingsPaths, SideFile, hexpick_history_path, load_side_settings,
+    HexpickDisk, History, Palette, RulerCopy, SaveSnapshot, SettingsPaths, SideFile, hexpick_history_path, load_side_settings,
+    read_settings_bytes,
 };
 use crate::ui::copy::Phrase;
 
@@ -99,6 +100,18 @@ impl HexpickSide {
         let (store, baseline) = load_side_settings(self.file, paths.as_ref());
         self.session = Some(HexpickSession::new(store, baseline));
         self.paths = paths;
+    }
+
+    /// Take in the file as it is on the disk now. `None` when it cannot be
+    /// read, or never was.
+    pub(in crate::app::state) fn read_again(&mut self) -> Option<HexpickDisk> {
+        let bytes = read_settings_bytes(&self.paths.as_ref()?.settings_file).ok()?;
+        Some(self.session.as_mut()?.changed_on_disk(bytes))
+    }
+
+    /// Whether the file made sense when it was last read.
+    pub(in crate::app::state) fn makes_sense(&self) -> bool {
+        self.session.as_ref().is_some_and(|session| !session.is_unreadable())
     }
 
     /// Hand `snapshot` to the file's writer, started with the first one, which

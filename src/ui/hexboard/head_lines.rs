@@ -14,7 +14,7 @@ use crate::render::{Error as RenderError, Glyph, LogicalRect, RenderContext, Tex
 use crate::ui::controls::{ButtonKind, ChipLook, centred_box, chip_chord, draw_button};
 use crate::ui::copy::{
     BOARD_HELD, BOARD_HELD_KEEP, BOARD_HELD_REMOVE, BOARD_IN_USE, BOARD_LEFT_LIST, BOARD_KEY_LOST, BOARD_PAUSED, BOARD_PAUSED_UNTIL, BOARD_PIN_FULL, BOARD_PRESENTING,
-    BOARD_PRESENTING_KEY, BOARD_REBUILT, BOARD_RESUME, BOARD_TOLD, BOARD_TOO_LARGE, BOARD_UNSAVED, BOARD_WITHHELD, KEY_CTRL, KEY_SPACE,
+    BOARD_PRESENTING_KEY, BOARD_REBUILT, BOARD_RESUME, BOARD_SETUP_UNFINISHED, BOARD_TOLD, BOARD_TOO_LARGE, BOARD_UNSAVED, BOARD_WITHHELD, KEY_CTRL, KEY_SPACE,
 };
 use crate::ui::glyphs::board_glyphs::{EYE_OFF, SHIELD};
 use crate::ui::glyphs::editor_glyphs::WARNING;
@@ -45,6 +45,8 @@ pub enum BoardPaused {
 pub struct BoardNotes {
     /// Nothing is kept: it was turned off, so there is nothing to pause.
     pub off: bool,
+    /// Nothing is kept until Setup has finished with the install.
+    pub setup_unfinished: bool,
     pub paused: Option<BoardPaused>,
     /// The copy on the clipboard was marked private by its program.
     pub withheld: bool,
@@ -67,6 +69,7 @@ pub struct BoardNotes {
 /// One line, the last to give way first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum HeadLine {
+    SetupUnfinished,
     Paused,
     Presenting,
     Withheld,
@@ -117,14 +120,14 @@ impl HeadLine {
             HeadLine::Paused => &PAUSE,
             HeadLine::Presenting => &EYE_OFF,
             HeadLine::Withheld => &SHIELD,
-            HeadLine::TooLarge | HeadLine::ListLeft | HeadLine::InUse | HeadLine::Unsaved | HeadLine::Rebuilt | HeadLine::Held => &WARNING,
+            HeadLine::SetupUnfinished | HeadLine::TooLarge | HeadLine::ListLeft | HeadLine::InUse | HeadLine::Unsaved | HeadLine::Rebuilt | HeadLine::Held => &WARNING,
             HeadLine::KeyLost => &LOCK,
             HeadLine::PinFull => &PIN,
         }
     }
 
     fn is_critical(self) -> bool {
-        matches!(self, HeadLine::Unsaved | HeadLine::KeyLost)
+        matches!(self, HeadLine::SetupUnfinished | HeadLine::Unsaved | HeadLine::KeyLost)
     }
 }
 
@@ -149,6 +152,7 @@ impl BoardPanel {
     pub(super) fn head_lines(&self) -> Vec<HeadLine> {
         let notes = &self.notes;
         let mut lines: Vec<HeadLine> = [
+            (notes.setup_unfinished, HeadLine::SetupUnfinished),
             (notes.paused.is_some(), HeadLine::Paused),
             (self.presenting, HeadLine::Presenting),
             (notes.withheld, HeadLine::Withheld),
@@ -176,6 +180,7 @@ impl BoardPanel {
         let catalog = self.catalog;
         let text = |key: TextKey| catalog.text(key).to_owned();
         match line {
+            HeadLine::SetupUnfinished => text(BOARD_SETUP_UNFINISHED),
             HeadLine::Paused => match &self.notes.paused {
                 Some(BoardPaused::Until(moment)) => catalog.fill(BOARD_PAUSED_UNTIL, [&self.clock.time_of(*moment)]),
                 _ => text(BOARD_PAUSED),

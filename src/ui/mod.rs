@@ -169,7 +169,7 @@ pub use hover_card::{
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS, PreviewSource};
 pub use settings::copy as settings_copy;
-pub use widget::{AppMenuPart, QuickAction, WidgetAction};
+pub use widget::{AppMenuPart, Needs, QuickAction, WidgetAction};
 pub use widgets::MediaPart;
 pub use widgets::{ClockReading, StartPicture, WorldReading};
 

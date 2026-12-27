@@ -22,6 +22,7 @@ mod history_words;
 mod key_names;
 mod magnet_words;
 mod menu_names;
+mod module_words;
 mod overlay_words;
 mod panel_words;
 mod phrase;
@@ -53,6 +54,7 @@ pub use fit::fit_value;
 pub use hexboard_words::*;
 pub use history_window_words::*;
 pub use history_words::*;
+pub use module_words::*;
 pub use key_names::{
     KEY_ALT, KEY_CTRL, KEY_DELETE, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
     KeyPart, chord_keys, combo_parts, install_legend, key_line, key_text, layout_legend, pointer_part, wheel_part,

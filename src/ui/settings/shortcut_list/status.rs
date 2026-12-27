@@ -63,6 +63,8 @@ pub(in crate::ui) fn row_status(model: &SettingsModel, id: RowId, page: Page, ca
             | (Page::QuickRing, RowId::RingHotkey)
             | (Page::ScreenTools, RowId::PickHotkey | RowId::MeasureHotkey)
     );
+    // A module not added has no line to lead to.
+    let leads = leads && (page != Page::ScreenTools || line_of(model, id).is_some());
     leads.then(|| RowStatus {
         tone: Tone::Link,
         text: catalog.text(copy::SHORTCUT_SEE_ALL).to_owned(),

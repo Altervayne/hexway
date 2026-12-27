@@ -15,14 +15,16 @@ use std::time::{Instant, SystemTime};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::module_gate::HISTORY;
 use super::super::module_history::HoldKind;
 use super::super::settings_instance::SettingsInstance;
 use super::super::settings_lifecycle::{SettingsOpening, bring_forward};
 use super::super::settings_window::Pane;
 use super::super::start_close::StartClose;
 use super::centred_client;
+use crate::config::Module;
 use crate::platform::{Monitor, enumerate_monitors};
-use crate::ui::{HistoryAction, HistoryFilter};
+use crate::ui::{HistoryAction, HistoryFilter, Needs};
 
 impl AppState {
     /// Open the history window, or bring it forward when it is open.
@@ -33,6 +35,9 @@ impl AppState {
     /// `open_modules_history`, counting the history as seen only when
     /// `seen`: a way in that shows none of the new captures leaves the dot.
     fn open_history_window(&mut self, seen: bool) {
+        if self.refuses(HISTORY) {
+            return;
+        }
         let opening = self.asked_from(SettingsOpening::Requested);
         self.close_start(StartClose::HandOver);
         self.drop_hover_card();
@@ -120,6 +125,9 @@ impl AppState {
     /// switching filter when it is open already. The lone Hexpick has no
     /// such window and keeps its own colour history.
     pub(in crate::app::state) fn show_colour_history(&mut self) {
+        if self.refuses(Needs::One(Module::Hexpick)) {
+            return;
+        }
         match colour_history_route(self.role.is_module()) {
             ColourRoute::SmallWindow => self.open_colour_history(),
             ColourRoute::HistoryWindow { filter, seen } => {
