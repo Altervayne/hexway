@@ -1,5 +1,5 @@
-# The release notes as they are signed. For sign-release.ps1, which loads this
-# file. It does nothing when run alone.
+# The release notes as they are signed. For sign-release.ps1 and
+# release.ps1, which load this file. It does nothing when run alone.
 #
 # The file at -Path is the one GitHub shows; Hexway shows plain text, so the
 # title line, the marks before a heading and the bold marks are taken off. The

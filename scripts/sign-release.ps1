@@ -3,8 +3,8 @@
 Signs a release: writes update.txt, which tells every Hexway of the new version, beside its Setup.
 
 .DESCRIPTION
-The owner runs it, in a PowerShell window of their own, after scripts\release.ps1. An automated agent
-runs it with -Practice only, -Setup included.
+scripts\release.ps1 runs it at the end of a build; the owner can run it alone too, in a PowerShell window
+of their own. An automated agent runs it with -Practice only, -Setup included.
 
 It asks nothing: make-update-keys.ps1 saved the main key's path and password under
 %APPDATA%\Hexway-signing, the password encrypted by Windows for this account on this PC. -Setup saves
@@ -96,10 +96,7 @@ if (-not (Test-Path -LiteralPath $Notes -PathType Leaf)) { throw "There are no n
 $Notes = (Resolve-Path -LiteralPath $Notes).ProviderPath
 $lines = @(Read-ReleaseNotes $Notes)
 
-if ($places.Repository) {
-    $changes = Read-Git $places.Repository (@('status', '--porcelain', '--') + $places.Committed)
-    if ($changes) { throw "Not signed: these are not as you committed them.`n$($changes -join "`n")" }
-}
+if ($places.Repository) { Assert-Committed $places }
 
 # The Setup stays open, so the file signed for is the one hashed.
 $held = [System.IO.FileStream]::new($File, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)

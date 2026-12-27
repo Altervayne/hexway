@@ -176,7 +176,7 @@ quit the installed one first.
 To build Setup and the programs it carries, into `target\release\bundle\<version>\` with their SHA-256 values:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\release.ps1
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Unsigned
 ```
 
 ## Languages

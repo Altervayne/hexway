@@ -1,4 +1,4 @@
-# Builds a Hexway release in its two steps: the release hexway.exe,
+# Builds and signs a Hexway release. The build has two steps: the release hexway.exe,
 # hexpick.exe, hexsnap.exe and hexspan.exe first, then hexway-setup.exe
 # carrying all four (Cargo cannot make one program another's input). All build in their
 # own target folder, target\testing\bundle-build, so a Hexway running from
@@ -9,32 +9,40 @@
 # shows them, for the release notes and the download page. update-keys.txt holds
 # the two public update keys these programs were built with: sign-release.ps1
 # refuses a Setup whose keys are not the source's. Without both keys nothing is
-# built, since that Hexway could never be updated.
+# built, since that Hexway could never be updated. Last, sign-release.ps1 signs
+# the Setup and prints the line that publishes it; it asks nothing. What it
+# needs is looked at before the build, which takes minutes. If signing alone
+# failed, run sign-release.ps1, not this again. An automated agent, and anyone
+# without the key, builds with -Unsigned.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -DownloadPage https://example.org/hexway
+#   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Unsigned
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Force
 #
 # -DownloadPage is the page a damaged download's "Open the download page"
-# opens and the Installed apps entry links to; without it, Setup offers no
-# such button. A tree with changes not committed, or no -DownloadPage, is
-# warned about and still built. A version whose bundle folder already exists
+# opens and the Installed apps entry links to: Hexway's own when left out. With
+# -DownloadPage '', Setup offers no such button. A tree with changes not
+# committed is warned about and still built, unless signing needs those files. A version whose bundle folder already exists
 # is refused, so a published release is never overwritten by mistake; -Force
 # builds it again over that folder, whose signature (update.txt) is removed.
 
-param([string]$DownloadPage = '', [switch]$Force)
+param([string]$DownloadPage = 'https://hexway.douay.me', [switch]$Force, [switch]$Unsigned)
 
 $ErrorActionPreference = 'Stop'
 if ($DownloadPage -and -not $DownloadPage.StartsWith('https://')) {
     throw "-DownloadPage must be an https:// address, not '$DownloadPage'"
 }
 . (Join-Path $PSScriptRoot 'sealed-key.ps1')
+. (Join-Path $PSScriptRoot 'release-checks.ps1')
+. (Join-Path $PSScriptRoot 'release-notes.ps1')
 $root = Split-Path -Parent $PSScriptRoot
-$publicKeys = (Get-KeyPlaces $root '').PublicKeys
+$places = Get-KeyPlaces $root ''
+$publicKeys = $places.PublicKeys
 $keys = Read-PublicKeys $publicKeys
 if (-not $keys.IN_USE -or -not $keys.SPARE) {
     throw "$publicKeys has no update keys: run scripts\make-update-keys.ps1 first"
 }
+if (-not $Unsigned) { Assert-ReadyToSign $places (Join-Path $root 'RELEASE_NOTES.md') }
 Push-Location $root
 try {
     $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
@@ -120,3 +128,10 @@ try {
     Remove-Item Env:HEXWAY_DOWNLOAD_PAGE -ErrorAction SilentlyContinue
     Pop-Location
 }
+
+if ($Unsigned) {
+    'Not signed, as asked: no installed Hexway takes this build as an update.'
+    return
+}
+''
+& (Join-Path $PSScriptRoot 'sign-release.ps1')

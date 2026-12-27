@@ -1,7 +1,7 @@
 # What a release must agree with before it is signed, or before a key is
 # replaced: the version published last, the commit, the clock, and the release
-# signed last. For make-update-keys.ps1 and sign-release.ps1, which load this
-# file after sealed-key.ps1. It does nothing when run alone.
+# signed last. For make-update-keys.ps1, sign-release.ps1 and release.ps1,
+# which load this file after sealed-key.ps1. It does nothing when run alone.
 #
 # An installed Hexway trusts the two keys it was built with and no other, and
 # refuses a serial below the highest it has seen. One release that breaks
@@ -16,6 +16,27 @@ function Read-Git([string]$Repository, [string[]]$Question) {
     } catch { $known = $false }
     if (-not $known) { throw "Stopped: git did not answer 'git $($Question -join ' ')' in $Repository. Nothing was changed." }
     , @($answer)
+}
+
+# Refuse a build that could not be signed at its end: files not committed, a
+# key or password not saved, notes Hexway would refuse. sign-release.ps1 looks
+# at all of it again. Needs release-notes.ps1 too.
+function Assert-ReadyToSign($Places, [string]$Notes) {
+    if ($Places.Repository) { Assert-Committed $Places }
+    $config = Join-Path $Places.Store 'config.json'
+    foreach ($path in $config, (Join-Path $Places.Store 'password.dpapi')) {
+        if (-not (Test-Path -LiteralPath $path)) { throw "Signing is not set up on this PC: there is no $path. Run sign-release.ps1 once with -Setup, or build with -Unsigned." }
+    }
+    $key = (Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).keyPath
+    if (-not (Test-Path -LiteralPath $key -PathType Leaf)) { throw "The key file is gone or moved: $key. Run sign-release.ps1 once with -Setup." }
+    if (-not (Test-Path -LiteralPath $Notes -PathType Leaf)) { throw "There are no notes at $Notes." }
+    [void](Read-ReleaseNotes $Notes)
+}
+
+# Refuse to sign while what decides about the keys is not as committed.
+function Assert-Committed($Places) {
+    $changes = Read-Git $Places.Repository (@('status', '--porcelain', '--') + $Places.Committed)
+    if ($changes) { throw "Not signed: these are not as you committed them.`n$($changes -join "`n")" }
 }
 
 # The highest version published with update keys, by its release tag, and those
