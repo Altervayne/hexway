@@ -1,0 +1,1768 @@
+/*
+ * Hexway's surfaces in HTML. 1 DIP is 1 CSS px at 100 percent. The tokens repeat the app's:
+ *   src/render/theme/palette.rs     Palette::CORRIDOR (dark), Palette::CORRIDOR_LIGHT (light), logo inks included
+ *   src/render/text_style.rs        Heading 20/28, Body 14/20, BarValue 14/18, SlimBarValue 13/18, Caption 12/16, Label 11/14
+ *   src/ui/bar/metrics.rs           bar 48 with 40 plates 4 in, group gap 16, separator 16, plate cut 8 and reach 4
+ *   src/ui/bar/dock/metrics.rs      dock 8 off the edge, padding 5, head 9, foot 14, icon 48 (44, 40), cell = icon + 8
+ *   src/ui/start/geometry.rs        Start 600 + 256 wide, search 56, header 64 to 104, tiles on a 48 pitch
+ *   src/ui/motion.rs                panel 200 in, 120 out
+ * Console wears the Bridge preset on dark, as the app offers it.
+ */
+
+/* ---- Motion, src/ui/motion.rs and the bar's own: how long, how far, how. An exit is shorter than its entry. motion.js reads these ---- */
+:root {
+  --decelerate: cubic-bezier(0.3333, 1, 0.6667, 1);
+  --accelerate: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
+  --linear: linear;
+  --panel-enter: 200ms;
+  --panel-enter-travel: 8px;
+  --panel-exit: 120ms;
+  --panel-exit-travel: 4px;
+  --menu-enter: 150ms;
+  --menu-enter-travel: 4px;
+  --menu-exit: 83ms;
+  --menu-exit-travel: 0px;
+  --hover-enter: 83ms;
+  --hover-enter-travel: 0px;
+  --hover-exit: 120ms;
+  --hover-exit-travel: 0px;
+  --chip-enter: 150ms;
+  --chip-enter-travel: 4px;
+  --chip-exit: 120ms;
+  --chip-exit-travel: 0px;
+  --instruments-enter: 150ms;
+  --instruments-exit: 120ms;
+  --veil-arrive: 83ms;
+  --veil-leave: 150ms; /* bar/veil.rs: a hovered plate */
+  --slide: 150ms;
+  --flight: 150ms; /* bar/drag_layers.rs, start/drag: what makes room, what is let go */
+  --growth: 140ms; /* bar/dock/magnify.rs */
+  --words-come: 150ms;
+  --words-go: 70ms; /* shelf/notch.rs */
+  --window: 200ms; /* a window of the page, at a panel's pace */
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --panel-enter-travel: 0px;
+    --panel-exit-travel: 0px;
+    --menu-enter-travel: 0px;
+    --chip-enter-travel: 0px;
+  }
+}
+
+/* ---- Colour roles. */
+[data-theme='dark'] {
+  --base: #15120e;
+  --raised: #1b1712;
+  --control: #262019;
+  --pressed: #302820;
+  --raised-top: #1e1914;
+  --raised-bottom: #17130f;
+  --lip: rgba(255, 255, 255, 0.05);
+  --track: #2a231c;
+  --fill: #7d7064;
+  --stroke: #3a3128;
+  --strong: #54483b;
+  --ink: #e8e6e2;
+  --ink2: #b3ada5;
+  --ink3: #95938f;
+  --off: #5e5851;
+  --accent: #f28c28;
+  --accent-hover: #ff9f45;
+  --accent-pressed: #c46a12;
+  --on-accent: #15120e;
+  --accent-ink: #f28c28;
+  --wash: rgba(242, 140, 40, 0.14);
+  --open-wash: rgba(242, 140, 40, 0.18);
+  --plate: #211c16;
+  --plate-hover: #2a231c;
+  --dot: rgba(232, 230, 226, 0.035);
+  --shadow: rgba(0, 0, 0, 0.42);
+  --shadow-soft: rgba(0, 0, 0, 0.28);
+  --logo-bracket: #dd6b0d;
+  --logo-bar: #ac5c1a;
+  --logo-motif: #f28c28;
+  --logo-near: #f5a65a;
+  --logo-far: #f8c48c;
+  --win-bg: #1f1f20;
+  --win-cap: #2b2b2d;
+  --win-ink: #f1f1f2;
+  --win-ink2: #a9a9ae;
+  --win-line: #38383b;
+  --win-well: #29292b;
+  --wall: url(wall-dark.webp);
+    color-scheme: dark;
+}
+[data-theme='light'] {
+  --base: #efebe5;
+  --raised: #f7f4ef;
+  --control: #e6e0d7;
+  --pressed: #dad2c6;
+  --raised-top: #f9f7f3;
+  --raised-bottom: #f5f1eb;
+  --lip: rgba(255, 255, 255, 0.5);
+  --track: #e4ded4;
+  --fill: #8d7a64;
+  --stroke: #d3cabd;
+  --strong: #a89c8c;
+  --ink: #1f1b16;
+  --ink2: #5c5142;
+  --ink3: #665948;
+  --off: #a99985;
+  --accent: #b0540a;
+  --accent-hover: #984809;
+  --accent-pressed: #803d07;
+  --on-accent: #f7f4ef;
+  --accent-ink: #9b4906;
+  --wash: rgba(176, 84, 10, 0.14);
+  --open-wash: rgba(176, 84, 10, 0.18);
+  --plate: #e8e3da;
+  --plate-hover: #e3ddd3;
+  --dot: rgba(31, 27, 22, 0.045);
+  --shadow: rgba(48, 32, 16, 0.24);
+  --shadow-soft: rgba(48, 32, 16, 0.14);
+  --logo-bracket: #dd6b0d;
+  --logo-bar: #ac5c1a;
+  --logo-motif: #d9720d;
+  --logo-near: #a9590a;
+  --logo-far: #743d07;
+  --win-bg: #fbfbfc;
+  --win-cap: #f0f1f4;
+  --win-ink: #1b1b1d;
+  --win-ink2: #5f6066;
+  --win-line: #dcdde1;
+  --win-well: #f1f2f5;
+  --wall: url(wall-light.webp);
+    color-scheme: light;
+}
+
+/* ---- Looks: what a surface is made of, and the shape of a plate ---- */
+[data-look] {
+  --bar-bg: var(--base);
+  --bar-ink: var(--ink);
+  --bar-ink2: var(--ink2);
+  --bar-edge: var(--stroke);
+  --mark: var(--ink);
+  --mark2: var(--ink3);
+  --pop-bg: linear-gradient(180deg, var(--raised-top), var(--raised-bottom));
+  --pop-line: var(--stroke);
+  --side-bg: var(--base);
+  --held: var(--control);
+  --veil: var(--plate-hover);
+  --tile: var(--plate);
+  --r: 8px;
+  --r-pop: 12px;
+  --blur: none;
+  --rim: var(--lip);
+}
+[data-look='console'] {
+  --r: 0px;
+  --r-pop: 0px;
+  --pop-bg: var(--raised);
+  --bar-edge: var(--strong);
+  --pop-line: var(--strong);
+}
+[data-look='console'][data-theme='dark'],
+[data-theme='dark'] [data-look='console'] {
+  --base: #0d131e;
+  --raised: #111927;
+  --raised-top: #111927;
+  --raised-bottom: #111927;
+  --control: #1a2538;
+  --pressed: #22304a;
+  --stroke: #202e49;
+  --strong: #2a3b5c;
+  --track: #1a2538;
+  --plate: #111927;
+  --plate-hover: #1a2538;
+  --fill: #a8a49c;
+  --dot: transparent;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --veil: #1a2538;
+}
+[data-look='glass'] {
+  --blur: blur(28px) saturate(1.25);
+  --r-pop: 12px;
+}
+[data-look='glass'][data-theme='dark'],
+[data-theme='dark'] [data-look='glass'] {
+  --bar-bg: rgba(39, 39, 42, 0.62);
+  --bar-ink: #f5f5f7;
+  --bar-ink2: #d4d4d9;
+  --bar-edge: rgba(255, 255, 255, 0.16);
+  --mark: #f5f5f7;
+  --mark2: #cbcbd0;
+  --pop-bg: rgba(39, 39, 42, 0.84);
+  --pop-line: rgba(255, 255, 255, 0.16);
+  --side-bg: rgba(0, 0, 0, 0.18);
+  --ink: #f5f5f7;
+  --ink2: #cbcbd0;
+  --ink3: #b4b4ba;
+  --held: rgba(255, 255, 255, 0.16);
+  --veil: rgba(255, 255, 255, 0.1);
+  --tile: rgba(255, 255, 255, 0.07);
+  --rim: rgba(255, 255, 255, 0.28);
+  --stroke: rgba(255, 255, 255, 0.16);
+}
+[data-look='glass'][data-theme='light'],
+[data-theme='light'] [data-look='glass'] {
+  --bar-bg: rgba(246, 246, 248, 0.76);
+  --bar-ink: #1d1d1f;
+  --bar-ink2: #48484d;
+  --bar-edge: rgba(255, 255, 255, 0.7);
+  --mark: #1d1d1f;
+  --mark2: #48484d;
+  --pop-bg: rgba(246, 246, 248, 0.88);
+  --pop-line: rgba(0, 0, 0, 0.12);
+  --side-bg: rgba(0, 0, 0, 0.04);
+  --ink: #1d1d1f;
+  --ink2: #48484d;
+  --ink3: #5b5b61;
+  --held: rgba(0, 0, 0, 0.12);
+  --veil: rgba(0, 0, 0, 0.07);
+  --tile: rgba(0, 0, 0, 0.05);
+  --rim: rgba(255, 255, 255, 0.9);
+  --stroke: rgba(0, 0, 0, 0.14);
+}
+
+/* ---- Base ---- */
+.hx,
+.hx * {
+  box-sizing: border-box;
+}
+.hx {
+  font: 400 14px/20px var(--font-text);
+  color: var(--ink);
+  --font-text: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --font-small: 'Segoe UI Variable Small', 'Segoe UI', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  text-align: left;
+}
+.hx button,
+.hx a {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: inherit;
+}
+.hx svg {
+  display: block;
+  flex: none;
+}
+.glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hx .cut {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ico {
+  position: absolute;
+  inset: 0;
+  border-radius: 25%;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.ico::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+.ico svg {
+  width: 100%;
+  height: 100%;
+}
+.ico.neutral {
+  background: linear-gradient(180deg, #4a4038, #2c251e);
+}
+[data-theme='light'] .ico.neutral {
+  background: linear-gradient(180deg, #ffffff, #ece6dd);
+}
+.ico.mine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ico.mine > svg {
+  width: 68%;
+  height: 68%;
+}
+.ico.mine > .logo {
+  width: 66%;
+  height: 66%;
+}
+.inked {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.inked text {
+  fill: currentColor;
+  stroke: none;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  font-weight: 600;
+  text-rendering: geometricPrecision;
+}
+.box {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* A framed plate. Console cuts its corners: the frame and the fill are two clipped layers. */
+.plate {
+  position: relative;
+  border-radius: var(--r);
+}
+[data-look='console'] .frame {
+  --cut: 8px;
+  position: relative;
+  isolation: isolate;
+  background: none !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+[data-look='console'] .frame::before,
+[data-look='console'] .frame::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+[data-look='console'] .frame::before {
+  background: var(--frame, var(--strong));
+}
+[data-look='console'] .frame::after {
+  inset: 1px;
+  background: var(--frame-fill, var(--raised));
+}
+
+/* ---- The bar ---- */
+.hx-bar {
+  position: relative;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: var(--bar-bg);
+  color: var(--bar-ink);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 var(--bar-edge);
+  white-space: nowrap;
+}
+.hx-bar .side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.hx-bar .group {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  gap: 2px;
+  padding: 0 2px;
+}
+.hx-bar .group + .group {
+  margin-left: 13px;
+  position: relative;
+}
+.hx-bar .side.end .group + .group::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 12px;
+  width: 1px;
+  height: 16px;
+  background: var(--stroke);
+}
+[data-look='console'] .hx-bar {
+  background:
+    radial-gradient(circle, var(--dot) 1px, transparent 1.2px) 0 0 / 6px 6px,
+    var(--base);
+}
+[data-look='console'] .hx-bar .group {
+  padding: 0 4px;
+}
+[data-look='console'] .hx-bar .group + .group {
+  margin-left: 6px;
+}
+[data-look='console'] .hx-bar .group + .group::before {
+  left: 0;
+  top: 0;
+  width: auto;
+  height: auto;
+  background: var(--strong);
+}
+.hx .start {
+  position: relative;
+  height: 40px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r);
+  flex: none;
+}
+.hx .start .logo {
+  position: relative;
+}
+.hx .start.field {
+  width: 220px;
+  justify-content: flex-start;
+  padding: 0 10px;
+  gap: 8px;
+}
+.hx .start.field::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  border-radius: var(--r);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+[data-look='glass'] .hx-bar .start.field::before {
+  background: var(--tile);
+}
+.hx .start.field > * {
+  position: relative;
+}
+.hx .start .hint {
+  color: var(--bar-ink2);
+}
+.hx-bar .start.open {
+  background: var(--held);
+}
+.hx-bar .start::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 24px;
+  height: 2px;
+  margin-left: -12px;
+  background: var(--accent);
+  opacity: 0;
+}
+.hx-bar .start.open::after {
+  opacity: 1;
+}
+.hx-bar .start.field::after {
+  left: 22px;
+}
+[data-look='console'] .start .logo {
+  filter: drop-shadow(0 0 3px rgba(221, 107, 13, 0.45));
+}
+.hx .task {
+  position: relative;
+  height: 40px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r);
+  flex: none;
+}
+.hx .task .box {
+  margin-top: -3px;
+}
+.hx .task.named {
+  width: auto;
+  max-width: 176px;
+  padding: 0 12px 0 8px;
+  gap: 8px;
+  justify-content: flex-start;
+  font: 400 12px/16px var(--font-text);
+}
+.hx .task.here {
+  background: var(--held);
+}
+[data-look='console'] .task.here {
+  box-shadow: inset 0 0 0 1px var(--strong);
+}
+[data-look='console'] .task.here::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border: solid var(--accent);
+  border-width: 2px 0 0 2px;
+}
+button.start:hover,
+button.task:hover,
+button.cell:hover,
+a.task:hover {
+  background: var(--veil);
+}
+button.start.field:hover {
+  background: none;
+}
+.hx .run {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  height: 3px;
+}
+.hx .run i {
+  width: 6px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--mark2);
+}
+.hx .run.many i {
+  width: 4px;
+}
+.hx .run.on i {
+  width: 18px;
+  background: var(--mark);
+}
+[data-look='console'] .run i {
+  border-radius: 0;
+  clip-path: polygon(1.5px 0, calc(100% - 1.5px) 0, 100% 50%, calc(100% - 1.5px) 100%, 1.5px 100%, 0 50%);
+}
+.hx .task .count {
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  min-width: 15px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 10px/13px var(--font-small);
+  text-align: center;
+}
+.hx .meters {
+  display: flex;
+  gap: 12px;
+  padding: 0 8px;
+}
+.hx .meter {
+  width: 64px;
+  position: relative;
+  height: 32px;
+}
+.hx .meter b {
+  font: 600 11px/14px var(--font-small);
+  letter-spacing: 0.66px;
+  color: var(--bar-ink2);
+  position: absolute;
+  left: 0;
+  top: 7px;
+}
+.hx .meter em {
+  font: 600 13px/18px var(--font-text);
+  font-variant-numeric: tabular-nums;
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+.hx .meter i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--fill) var(--v), var(--track) var(--v));
+}
+[data-look='glass'] .meter i {
+  background: linear-gradient(90deg, var(--mark2) var(--v), var(--held) var(--v));
+}
+.hx .meter.hot i {
+  background: linear-gradient(90deg, var(--accent) var(--v), var(--track) var(--v));
+}
+[data-look='console'] .meter i {
+  height: 4px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 3px, var(--base) 3px 4px),
+    linear-gradient(90deg, var(--ink2) var(--v), var(--track) var(--v));
+  right: auto;
+  width: 40px;
+  bottom: 2px;
+}
+[data-look='console'] .hx-bar .meter {
+  width: 44px;
+  height: 40px;
+}
+[data-look='console'] .hx-bar .meter b {
+  top: 2px;
+}
+[data-look='console'] .hx-bar .meter em {
+  left: 0;
+  right: auto;
+  top: 16px;
+}
+.hx .cell {
+  height: 32px;
+  min-width: 28px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: var(--r);
+  position: relative;
+}
+.hx .clock {
+  padding: 0 8px;
+  min-width: 76px;
+  flex-direction: column;
+  gap: 0;
+  height: 40px;
+  align-items: flex-end;
+  border-radius: var(--r);
+  display: flex;
+  justify-content: center;
+}
+.hx .clock b {
+  font: 600 14px/18px var(--font-text);
+  font-variant-numeric: tabular-nums;
+}
+.hx .clock span {
+  font: 400 12px/16px var(--font-text);
+  color: var(--bar-ink2);
+  font-variant-numeric: tabular-nums;
+}
+[data-look='console'] .clock {
+  align-items: center;
+}
+[data-look='console'] .clock span {
+  font: 600 11px/14px var(--font-small);
+  letter-spacing: 0.66px;
+}
+[data-lens] .hx-bar .logo {
+  --logo-bracket: currentColor;
+  --logo-bar: currentColor;
+}
+
+/* ---- The top bar and the dock ---- */
+.hx-top {
+  position: relative;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  color: var(--bar-ink);
+  font: 400 13px/18px var(--font-text);
+  white-space: nowrap;
+}
+.hx-top .glass {
+  position: absolute;
+  inset: 0;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  clip-path: inset(0);
+}
+.hx-top .line {
+  position: absolute;
+  top: 31px;
+  height: 1px;
+  background: var(--bar-edge);
+}
+.hx-top .line.a {
+  left: 0;
+  right: calc(50% + 88px);
+}
+.hx-top .line.b {
+  right: 0;
+  left: calc(50% + 88px);
+}
+.hx-top .notch {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 176px;
+  height: 40px;
+  margin-left: -88px;
+}
+.hx-top .notch .drop {
+  position: absolute;
+  inset: 32px 0 0;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  clip-path: polygon(8px 0, 168px 0, 156px 7px, 20px 7px);
+}
+.hx-top .notch svg.edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  fill: none;
+  stroke: var(--bar-edge);
+}
+.hx-top .notch .hexcount {
+  position: absolute;
+  left: 75px;
+  top: 9px;
+  width: 26px;
+  height: 23px;
+}
+.hx-top .notch .hexcount svg:first-child {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--bar-ink);
+  stroke-width: 1.5;
+}
+.hx-top .side {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.hx-top .item {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hx-top button.item:hover {
+  background: var(--veil);
+}
+.hx-top .name {
+  font-weight: 600;
+}
+.hx-top .meters {
+  padding: 0 6px;
+}
+.hx-top .meter {
+  height: 32px;
+}
+.hx-top .rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--stroke);
+}
+.hx-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  height: 71px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.hx-dock .row {
+  position: relative;
+  height: 71px;
+  pointer-events: auto;
+}
+.hx-dock .body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 71px;
+  border-radius: 21px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 var(--rim),
+    inset 0 0 0 1px var(--lip),
+    0 14px 34px var(--shadow);
+}
+.hx-dock.small .row,
+.hx-dock.small .body {
+  height: 63px;
+}
+.hx-dock.small .body {
+  border-radius: 19px;
+}
+[data-look='premium'] .hx-dock .body,
+[data-look='console'] .hx-dock .body {
+  background: var(--base);
+}
+[data-look='console'] .hx-dock .body {
+  border-radius: 0;
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+  box-shadow: none;
+  background: var(--strong);
+}
+[data-look='console'] .hx-dock .body::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: var(--base);
+  clip-path: polygon(
+    11.6px 0,
+    calc(100% - 11.6px) 0,
+    100% 11.6px,
+    100% calc(100% - 11.6px),
+    calc(100% - 11.6px) 100%,
+    11.6px 100%,
+    0 calc(100% - 11.6px),
+    0 11.6px
+  );
+}
+.hx-dock .seat {
+  position: absolute;
+  bottom: 0;
+  display: block;
+}
+.hx-dock .seat .face {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: block;
+}
+/* Console cuts the corners of a plain tile by a sixth, and frames it. */
+[data-look='console'] .hx-dock .ico.neutral {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--strong);
+  --in: 16.67%;
+  clip-path: polygon(var(--in) 0, 100% 0, 100% calc(100% - var(--in)), calc(100% - var(--in)) 100%, 0 100%, 0 var(--in));
+}
+[data-look='console'] .hx-dock .ico.neutral::after {
+  inset: 1px;
+  z-index: -1;
+  box-shadow: none;
+  background: var(--control);
+  clip-path: inherit;
+}
+[data-look='console'] .hx-dock .ico.neutral {
+  isolation: isolate;
+}
+.hx-dock .seat .run {
+  bottom: 5px;
+}
+.hx-dock .seat .run i {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bar-ink);
+  clip-path: none;
+}
+.hx-dock .seat .run.on i {
+  width: 18px;
+}
+.hx-dock button.seat::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0 10px;
+  border-radius: 14px;
+  background: var(--veil);
+  opacity: 0;
+}
+.hx-dock button.seat:hover::before {
+  opacity: 1;
+}
+.hx-dock button.seat.open::before {
+  background: var(--held);
+  opacity: 1;
+}
+[data-look='console'] .hx-dock button.seat::before {
+  border-radius: 0;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+}
+.hx-dock .gap {
+  position: absolute;
+  bottom: 20px;
+  width: 1px;
+  height: 36px;
+  background: var(--bar-ink);
+  opacity: 0.26;
+}
+.hx-dock .tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--pop-bg);
+  box-shadow:
+    0 0 0 1px var(--pop-line),
+    0 6px 16px var(--shadow);
+  font: 400 12px/16px var(--font-text);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.hx-dock .seat:hover .tip,
+.hx-dock .seat:focus-visible .tip {
+  opacity: 1;
+}
+.hx-dock .seat:active .face {
+  opacity: 0.72;
+}
+
+/* ---- Popups: Start, the shelf, a menu, the clipboard ---- */
+.pop {
+  background: var(--pop-bg);
+  color: var(--ink);
+  border-radius: var(--r-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow:
+    0 0 0 1px var(--pop-line),
+    inset 0 1px 0 var(--rim),
+    0 16px 40px var(--shadow);
+}
+[data-look='console'] .pop {
+  box-shadow:
+    0 0 0 1px var(--strong),
+    0 16px 40px var(--shadow);
+}
+[data-look='console'] .pop.ticks {
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  box-shadow: inset 0 0 0 1px var(--strong);
+  background:
+    linear-gradient(135deg, var(--strong) 9.5px, transparent 9.5px) 0 0 / 14px 14px no-repeat,
+    var(--raised);
+}
+[data-look='console'] .pop.ticks::before,
+[data-look='console'] .pop.ticks::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: solid var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+[data-look='console'] .pop.ticks::before {
+  right: 4px;
+  top: 4px;
+  border-width: 1px 1px 0 0;
+}
+[data-look='console'] .pop.ticks::after {
+  left: 4px;
+  bottom: 4px;
+  border-width: 0 0 1px 1px;
+}
+.hx-start {
+  display: flex;
+  width: 856px;
+  position: relative;
+}
+.hx-start .main {
+  width: 600px;
+  min-width: 0;
+  flex: none;
+}
+.hx-start .find {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  font: 400 16px/22px var(--font-text);
+  color: var(--ink3);
+  box-shadow: inset 0 -1px 0 var(--stroke);
+}
+.hx-start .find input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  background: none;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--ink);
+}
+.hx-start .find input::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+.hx-start .find:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.hx-start .head {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 0;
+  font: 600 12px/16px var(--font-text);
+}
+.hx-start .head hr {
+  flex: 1;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--stroke);
+}
+.hx-start .head hr ~ * {
+  color: var(--ink2);
+  font-weight: 400;
+}
+.hx-start .label {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  font: 600 12px/16px var(--font-text);
+  color: var(--ink2);
+}
+.hx-start .label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--stroke);
+}
+[data-look='console'] .hx-start .label {
+  text-transform: uppercase;
+  letter-spacing: 0.66px;
+  font: 600 11px/14px var(--font-small);
+}
+[data-look='console'] .hx-start .label::before {
+  content: '//';
+  margin-right: -5px;
+}
+[data-look='console'] .hx-start .head > :first-child::before {
+  content: 'Page 01 // ';
+}
+[data-look='console'] .hx-start .head,
+[data-look='console'] .caps {
+  text-transform: uppercase;
+  letter-spacing: 0.66px;
+  font: 600 11px/14px var(--font-small);
+}
+.hx-start .tiles {
+  display: grid;
+  grid-template-columns: repeat(12, 40px);
+  grid-auto-rows: 40px;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+.hx-start .tile {
+  grid-column: span 2;
+  grid-row: span 2;
+  border-radius: var(--r);
+  background: var(--tile);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 600 12px/16px var(--font-text);
+  text-align: center;
+  position: relative;
+  min-width: 0;
+}
+.hx-start .tile .box {
+  width: 36px;
+  height: 36px;
+}
+.hx-start .tile .cut {
+  max-width: 100%;
+  padding: 0 5px;
+  white-space: normal;
+  max-height: 32px;
+}
+.hx-start .tile:not(.wide):not(.large) {
+  gap: 6px;
+}
+.hx-start .tile.wide {
+  grid-column: span 4;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 0 12px 0 16px;
+  gap: 14px;
+  text-align: left;
+}
+.hx-start .tile.wide small {
+  display: block;
+  font: 400 12px/16px var(--font-text);
+  color: var(--ink2);
+  white-space: normal;
+}
+.hx-start .tile.large {
+  grid-column: span 4;
+  grid-row: span 4;
+}
+.hx-start .tile.large .box {
+  width: 60px;
+  height: 60px;
+}
+.hx-start .tile.large {
+  gap: 18px;
+  font-size: 14px;
+}
+.hx-start .tile.wide .cut {
+  padding: 0;
+  max-height: none;
+  white-space: normal;
+}
+.hx-start a.tile:hover,
+.hx-start button.tile:hover {
+  background: var(--held);
+}
+[data-look='console'] .hx-start .tile {
+  background:
+    linear-gradient(135deg, var(--stroke) 6.5px, transparent 6.5px) 0 0 / 10px 10px no-repeat,
+    linear-gradient(315deg, var(--stroke) 6.5px, transparent 6.5px) 100% 100% / 10px 10px no-repeat,
+    var(--tile);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+[data-look='console'] .hx-start .entry,
+[data-look='console'] .hx-start .person {
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.hx-start .person {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font: 600 14px/20px var(--font-text);
+}
+.hx-start .face {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--held);
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+[data-look='console'] .hx-start .face {
+  border-radius: 0;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.hx-start .panel {
+  flex: 1;
+  min-width: 0;
+  background: var(--side-bg);
+  box-shadow: inset 1px 0 0 var(--stroke);
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 var(--r-pop) var(--r-pop) 0;
+}
+.hx-start .entry {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  border-radius: var(--r);
+  width: 100%;
+}
+.hx-start button.entry:hover,
+.hx-start a.entry:hover {
+  background: var(--veil);
+}
+.hx-start .rule {
+  height: 1px;
+  margin: 8px 16px;
+  background: var(--stroke);
+}
+.hx-start .foot {
+  margin-top: auto;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px;
+  color: var(--ink2);
+}
+.hx-shelf {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 474px;
+  margin-left: -237px;
+  padding: 40px 14px 12px;
+  border-radius: 0 0 20px 20px;
+  box-shadow:
+    0 0 0 1px var(--bar-edge),
+    0 16px 40px var(--shadow);
+}
+.hx-shelf .slots {
+  display: flex;
+  gap: 4px;
+}
+.hx-shelf .slot {
+  width: 108px;
+  text-align: center;
+  font: 600 12px/16px var(--font-text);
+  padding: 4px;
+}
+.hx-shelf .slot small {
+  display: block;
+  font: 400 12px/16px var(--font-text);
+  color: var(--ink2);
+}
+.hx-shelf .what {
+  height: 62px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.paper {
+  position: relative;
+  width: 46px;
+  height: 58px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffffff, #e9ebef);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.paper::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 14px;
+  height: 14px;
+  background: repeating-linear-gradient(180deg, #c4c9d2 0 2px, transparent 2px 6px);
+}
+.paper b {
+  position: absolute;
+  left: -4px;
+  bottom: 7px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--tag);
+  color: #ffffff;
+  font: 600 11px/16px var(--font-small, sans-serif);
+}
+/* ---- The quick ring, comb: hexagon cells of 49 at 108 from the centre ---- */
+.hx-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.hx-ring .hexcell {
+  position: absolute;
+  width: 86px;
+  height: 98px;
+  margin: -49px 0 0 -43px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  font: 400 12px/14px var(--font-text);
+  color: var(--ink);
+  outline-offset: -8px;
+}
+.hx-ring .hexcell > svg.shape {
+  position: absolute;
+  inset: 0;
+  width: 86px;
+  height: 98px;
+  filter: drop-shadow(0 6px 10px var(--shadow));
+}
+.hx-ring .shape path {
+  fill: var(--cell, var(--raised));
+  stroke: var(--pop-line);
+  stroke-width: 1;
+}
+.hx-ring .hexcell > *:not(.shape) {
+  position: relative;
+}
+.hx-ring .hexcell span {
+  max-width: 72px;
+}
+.hx-ring .aimed,
+.hx-ring button:hover,
+.hx-ring button:focus-visible {
+  color: var(--on-accent);
+  z-index: 2;
+}
+.hx-ring .aimed .shape path,
+.hx-ring button:hover .shape path,
+.hx-ring button:focus-visible .shape path {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.hx-ring .hub {
+  position: absolute;
+  width: 68px;
+  height: 60px;
+  margin: -30px 0 0 -34px;
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hx-ring .hub > svg.shape {
+  position: absolute;
+  inset: 0;
+  width: 68px;
+  height: 60px;
+}
+.hx-ring .hub > svg.glyph {
+  position: relative;
+}
+[data-theme='dark'] [data-look='glass'] .hx-ring,
+[data-theme='dark'] .hx-ring[data-look='glass'] {
+  --cell: rgba(39, 39, 42, 0.92);
+}
+[data-theme='light'] [data-look='glass'] .hx-ring,
+[data-theme='light'] .hx-ring[data-look='glass'] {
+  --cell: rgba(246, 246, 248, 0.94);
+}
+
+/* ---- What the screen tools draw over the screen: always dark, whatever the theme ---- */
+.dim {
+  position: absolute;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 2000px rgba(21, 18, 14, 0.55);
+}
+.tag {
+  position: absolute;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(21, 18, 14, 0.9);
+  color: #e8e6e2;
+  font: 600 13px/18px var(--font-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #1b1712;
+  box-shadow:
+    0 0 0 1px #3a3128,
+    0 12px 30px rgba(0, 0, 0, 0.4);
+  color: #e8e6e2;
+  font: 400 13px/18px var(--font-text);
+  white-space: nowrap;
+}
+.toolbar span {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar .on {
+  background: #302820;
+}
+.toolbar .go {
+  background: #f28c28;
+  color: #15120e;
+  font-weight: 600;
+}
+.toolbar hr {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  border: 0;
+  background: #3a3128;
+}
+.span-line {
+  position: absolute;
+  background: #f28c28;
+  box-shadow: 0 0 0 1px rgba(21, 18, 14, 0.6);
+}
+/* ---- The usual taskbar, drawn plain: no maker's mark, grey on purpose ---- */
+.old {
+  --o-ink: #1c1c1e;
+  --o-ink2: #55565b;
+  --o-bg: rgba(232, 236, 241, 0.94);
+  --o-hi: rgba(255, 255, 255, 0.75);
+  font:
+    400 12px/16px 'Segoe UI',
+    sans-serif;
+  color: var(--o-ink);
+}
+[data-theme='dark'] .old {
+  --o-ink: #f2f2f3;
+  --o-ink2: #b9babf;
+  --o-bg: rgba(37, 39, 43, 0.95);
+  --o-hi: rgba(255, 255, 255, 0.09);
+}
+.old .task {
+  border-radius: 4px !important;
+}
+.old .task.here {
+  background: var(--o-hi) !important;
+  box-shadow: none !important;
+}
+.old .task.here::after {
+  display: none !important;
+}
+.old .run i {
+  background: var(--o-ink2) !important;
+  clip-path: none !important;
+  border-radius: 2px !important;
+}
+.old .run.on i {
+  background: #7c8796 !important;
+  width: 16px !important;
+}
+.old .o-start {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.old .o-find {
+  width: 176px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: 16px;
+  background: var(--o-hi);
+  box-shadow: inset 0 0 0 1px rgba(128, 132, 140, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--o-ink2);
+}
+
+/* ---- What a desktop screen has, what a phone has, and what needs script ---- */
+.phone-only {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .phone-only {
+    display: revert !important;
+  }
+  .hx .phone-only.go {
+    display: inline-flex !important;
+  }
+  .desk-only {
+    display: none !important;
+  }
+}
+html:not(.js) .hx .with-script.with-script.with-script,
+html:not(.js) .with-script,
+html:not(.js) .desk-only:not(a) {
+  display: none !important;
+}
+html.js .without-script {
+  display: none !important;
+}
+html:not(.js) .phone-only:not(.with-script) {
+  display: revert !important;
+}
+@media (min-width: 761px) {
+  html.js .title .prefs {
+    display: none !important;
+  }
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+}
+.page,
+.page * {
+  box-sizing: border-box;
+}
+:focus-visible {
+  outline: 3px solid var(--accent-ink, #f28c28);
+  outline-offset: 3px;
+}
+.hx p {
+  text-wrap: pretty;
+}
+[hidden] {
+  display: none !important;
+}
+.to-come {
+  font-style: normal;
+  border-bottom: 1px dashed currentColor;
+}
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 6px;
+}
+.skip:focus {
+  top: 12px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- States: they come as a bar's veil does and leave as it does. A state changed half way carries on from there ---- */
+.hx button,
+.hx a,
+.hx label,
+.hx input,
+.hx .task,
+.hx .cell,
+.hx .start::before,
+.hx .start::after,
+.prefs a::after,
+.run i,
+.thumbs img,
+.steps li::before,
+#chip .stations i,
+.hx-ring .shape path,
+.hx-start .find,
+.hx-dock .seat::before,
+.hx-dock .face,
+.hx-dock .tip,
+.hx-shelf {
+  transition:
+    background-color var(--veil-leave) linear,
+    color var(--veil-leave) linear,
+    box-shadow var(--veil-leave) linear,
+    opacity var(--veil-leave) linear,
+    fill var(--veil-leave) linear,
+    stroke var(--veil-leave) linear;
+}
+.hx :is(button, a, label, input):is(:hover, :active, [aria-pressed='true']),
+.hx .here,
+.thumbs [aria-current] img,
+.steps .now::before,
+#chip .stations .now,
+.hx-ring button:hover .shape path,
+.hx-start .find:focus-within,
+.hx-dock .seat:hover::before,
+.hx-dock .seat:hover .tip,
+.hx-dock .seat:active .face,
+.prefs [aria-current]::after,
+.hx .start.open::after {
+  transition-duration: var(--veil-arrive);
+}
+.hx .run i {
+  transition:
+    background-color var(--slide) linear,
+    width var(--slide) var(--decelerate);
+}
+:focus-visible {
+  animation: ring-in var(--hover-enter) linear;
+}
+@keyframes ring-in {
+  from {
+    outline-color: transparent;
+  }
+}
+.hx button:active:not(:disabled) > *,
+.hx a:active > * {
+  opacity: 0.72;
+}
+/* A ring called up spreads from where the pointer is. */
+#ring-here .hexcell {
+  animation: spread var(--menu-enter) var(--decelerate);
+}
+@keyframes spread {
+  from {
+    translate: calc(var(--ux) * var(--panel-enter-travel) * -1) calc(var(--uy) * var(--panel-enter-travel) * -1);
+  }
+}
+/* The whole page: its last picture fades out over the next. */
+.last-picture.stacked * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.last-picture {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+}
+.changing,
+.changing *,
+.changing *::before,
+.changing *::after,
+.last-picture *,
+.last-picture *::before,
+.last-picture *::after {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hx .run i {
+    transition-property: background-color;
+  }
+}
+
+/* ---- Hives: a plate at the head of the windows, its tint on its windows' buttons ---- */
+.hx .hive {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 5px;
+  font: 600 12px/16px var(--font-text);
+  border-radius: var(--r);
+  flex: none;
+}
+.hx .hive .cut {
+  max-width: 96px;
+  padding-bottom: 4px;
+}
+.hx button.hive:hover {
+  background: var(--veil);
+}
+.hx .hive.here {
+  background: var(--held);
+}
+.hx .cellhex {
+  width: 26px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: var(--tint);
+  color: #ffffff;
+  position: relative;
+}
+.hx .hive .cellhex {
+  margin-bottom: 4px;
+}
+.hx .hive .run i {
+  width: 8px;
+  background: var(--bar-ink);
+  background: color-mix(in srgb, var(--tint) 55%, var(--bar-ink));
+}
+.hx .tab {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 20px;
+  height: 2px;
+  margin-left: -10px;
+}
+.hx-dock .face > .cellhex {
+  width: 100%;
+  height: 88%;
+  margin-top: 6%;
+}
+.hx-dock .seat .tab {
+  top: auto;
+  bottom: 1px;
+}
+
+/* ---- Beside the clock ---- */
+.hx .prefs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.hx .prefs :is(a, button) {
+  min-width: 28px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 12px/16px var(--font-text);
+  color: var(--bar-ink2);
+  border-radius: var(--r);
+  position: relative;
+}
+.hx .prefs a {
+  padding-bottom: 2px;
+}
+.hx .prefs :is(a, button):hover {
+  background: var(--veil);
+  color: var(--bar-ink);
+}
+.hx .prefs a[aria-current] {
+  color: var(--bar-ink);
+}
+.hx .prefs a::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 5px;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+}
+.hx .prefs a[aria-current]::after {
+  opacity: 1;
+}
+.hx-top .prefs :is(a, button) {
+  height: 24px;
+}
+.hx-top .prefs a::after {
+  bottom: 1px;
+}
+.hx-top button.notch {
+  cursor: pointer;
+}
+.hx-top button.notch:focus-visible {
+  outline-offset: -3px;
+}
+.loupe {
+  position: absolute;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.5));
+}
+
+/* ---- Safari before 18 knows the blur by its older name only, and not through a variable ---- */
+@supports not (backdrop-filter: blur(1px)) {
+  [data-look='glass'] .hx-bar,
+  [data-look='glass'] .hx-top .glass,
+  [data-look='glass'] .hx-top .notch .drop,
+  [data-look='glass'] .hx-dock .body,
+  [data-look='glass'] .pop,
+  [data-look='glass'] .win {
+    -webkit-backdrop-filter: blur(28px) saturate(1.25);
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The share picture, 1200 x 630: docs/media/share-en.png, and share-fr.png with ?fr. Take a screenshot at that size and scale 1. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share picture</title>
+<script>if (location.search === '?fr') { document.documentElement.lang = 'fr'; }</script>
+<link rel="stylesheet" href="../../docs/assets/hexway.css">
+<style>
+  body { width: 1200px; height: 630px; position: relative; overflow: hidden; background: url(../../docs/assets/wall-dark.webp) 60% 60% / 1500px; }
+  .words { position: absolute; left: 72px; top: 92px; width: 520px; }
+  .name { display: flex; align-items: center; gap: 18px; font: 600 40px/48px var(--font-display); }
+  h1 { margin: 34px 0 0; font: 600 54px/62px var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+  .menu { position: absolute; right: 36px; bottom: 126px; zoom: 0.66; }
+  .menu .hx-start { position: static; }
+  .bar { position: absolute; left: 0; bottom: 0; width: 800px; height: 48px; zoom: 1.5; }
+  .bar .hx-bar { position: absolute; left: 0; right: 0; bottom: 0; }
+</style>
+</head>
+<body class="hx" data-theme="dark" data-look="premium">
+<div class="words"><div class="name"></div><h1></h1></div>
+<div class="menu"></div>
+<div class="bar"></div>
+<script src="../../docs/assets/art.js"></script>
+<script src="../../docs/assets/hexway.js"></script>
+<script src="../../docs/assets/parts.js"></script>
+<script>
+  document.body.insertAdjacentHTML('afterbegin', Art.DEFS);
+  const at = (place) => document.querySelector(place);
+  at('.name').innerHTML = Art.logo(64) + 'Hexway';
+  at('h1').textContent = HX.T('A taskbar and Start menu for Windows 11', 'Une barre des t\u00e2ches et un menu D\u00e9marrer pour Windows 11');
+  at('.menu').innerHTML = HX.plainStart(12);
+  at('.bar').innerHTML = HX.bar({
+    look: 'premium',
+    apps: [{ id: 'files', marks: 1 }, { id: 'browser', here: true }, { id: 'mail' }, { id: 'music', marks: 2 }],
+  });
+</script>
+</body>
+</html>

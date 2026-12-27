@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="{{en|fr}}"{{base}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{Hexway - a taskbar and Start menu for Windows 11|Hexway - une barre des tâches et un menu Démarrer pour Windows 11}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{address}}">
+<link rel="alternate" hreflang="en" href="https://hexway.douay.me/">
+<link rel="alternate" hreflang="fr" href="https://hexway.douay.me/fr/">
+<link rel="alternate" hreflang="x-default" href="https://hexway.douay.me/">
+<link rel="icon" href="{{root}}assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="{{root}}assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{root}}assets/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hexway">
+<meta property="og:url" content="{{address}}">
+<meta property="og:title" content="{{Hexway - a taskbar and Start menu for Windows 11|Hexway - une barre des tâches et un menu Démarrer pour Windows 11}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://hexway.douay.me/media/share-{{en|fr}}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{A drawing of Hexway's bar at the bottom of a desktop, under the words: A taskbar and Start menu for Windows 11|Un dessin de la barre de Hexway en bas d'un bureau, sous les mots : Une barre des tâches et un menu Démarrer pour Windows 11}}">
+<meta property="og:locale" content="{{en_GB|fr_FR}}">
+<meta property="og:locale:alternate" content="{{fr_FR|en_GB}}">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.className = 'js';</script>
+<link rel="stylesheet" href="{{root}}assets/hexway.css">
+<link rel="stylesheet" href="{{root}}assets/page.css">
+<script defer src="{{root}}assets/art.js"></script>
+<script defer src="{{root}}assets/motion.js"></script>
+<script defer src="{{root}}assets/hexway.js"></script>
+<script defer src="{{root}}assets/parts.js"></script>
+<script defer src="{{root}}assets/page.js"></script>
+<script defer src="{{root}}assets/tools.js"></script>
+</head>
+<body class="page hx" data-theme="dark" data-look="premium">
+<script>
+  // The theme before the first paint: the one that came along from the other language, else the system's.
+  document.body.dataset.theme =
+    (/[?&]theme=(dark|light)\b/.exec(location.search) || [])[1] ||
+    (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+</script>
+{{drawings}}
+<a class="skip" href="#hexway" data-t="skip">Skip to the text</a>
+<div class="wall" aria-hidden="true"></div>
+<main id="desk">
+  <div class="first">
+    <section class="win" id="hexway" style="--w:600px;--x:5vw">
+      <div class="title">{{title hexway}}</div>
+      <div class="in">
+        <h1 class="desk-only" data-t="h1">Try Hexway's taskbar on this page</h1>
+        <h1 class="phone-only" data-t="h1p">A taskbar and Start menu for your Windows 11 PC</h1>
+        <p class="desk-only" data-t="lead">Hexway is a taskbar and Start menu for Windows 11, in place of the ones Windows comes with. The bar below is a working drawing of it: its buttons take you around this page, and the orange logo opens Start.</p>
+        <p class="phone-only" data-t="leadp">Hexway takes the place of the strip at the bottom of your PC's screen, and of the menu that opens from it. On a PC, this page lets you try both.</p>
+        <p class="without-script quiet" data-t="plain">It needs JavaScript for that; the text and the pictures do not.</p>
+        <div class="get">{{get}}</div>
+        <p class="soon">{{soon}}</p>
+      </div>
+    </section>
+    <div class="desk-icons desk-only" id="icons" role="group" aria-label="{{On the desktop|Sur le bureau}}"></div>
+    <a class="more desk-only" id="more" href="#looks">{{more}}</a>
+  </div>
+  <div class="phone-only with-script pocket" id="pocket" aria-hidden="true"></div>
+
+  <section class="win right" id="looks" style="--w:880px;--x:7vw">
+    <div class="title">{{title looks}}</div>
+    <div class="in">
+      <h2 data-t="looks-h">Pick a look, and these windows take it</h2>
+      <p data-t="looks-p">Premium is soft and quiet. Console cuts the corners, frames the parts and puts seconds on the clock. Glass lets the wallpaper through. The orange is a setting as well: any colour that stays readable will do.</p>
+      <div class="looks" id="choices"></div>
+      <div class="options desk-only"><span class="pair" id="forms"></span><span class="quiet" data-t="form-p">The bar can also float as a dock.</span></div>
+    </div>
+  </section>
+
+  <div class="duo" style="--cols:minmax(0,1fr) minmax(0,1.65fr)">
+    <section class="win" id="start">
+      <div class="title">{{title start}}</div>
+      <div class="in">
+        <h2 data-t="start-h">Start finds your apps and does the sums</h2>
+        <p data-t="start-p">It lists apps, windows and actions as you type. Sums, units, dates and colours it answers by itself, without going online. Tiles stay where you drop them, gaps included.</p>
+        <p class="phone-only quiet" data-t="start-e">Type 240 x 18% and it says 43.2. Type 10 km in mi and it says 6.2137.</p>
+        <p class="quiet desk-only" data-t="start-q">Each of these types itself into this page's Start:</p>
+        <div class="try desk-only" id="try"></div>
+      </div>
+    </section>
+    <section class="win" id="ring">
+      <div class="title">{{title ring}}</div>
+      <div class="circle">
+        <div class="in">
+          <h2 data-t="ring-h">Eight actions around your pointer</h2>
+          <p data-t="ring-p">This is the quick ring. Hexway opens it where your pointer is, from a shortcut or a side button of the mouse. You choose what goes in it, and it stays off until you do.</p>
+          <p class="quiet desk-only" data-t="ring-q">This one holds actions for this page. Right-click the wallpaper to open it at your pointer.</p>
+        </div>
+        <div class="pond"><div id="ring-home">{{ring}}</div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="win right" id="groups" style="--w:980px;--x:6vw">
+    <div class="title">{{title groups}}</div>
+    <div class="in">
+      <h2 data-t="groups-h">Windows that belong together</h2>
+      <div class="halves">
+        <div>
+          <h3 data-t="hive-h">Make a hive</h3>
+          <p data-t="hive-p">A hive is a named group of windows. One click brings them forward in their places and minimizes the rest; another puts everything back.</p>
+          <p class="quiet desk-only" data-t="hive-q">On the bar, drag one button onto another. Or tick windows here:</p>
+          <div class="desk-only" id="hive-make"></div>
+          <div class="desk-only" id="hive-list"></div>
+        </div>
+        <div>
+          <h3 data-t="run-h">Run a routine</h3>
+          <p data-t="run-p">A routine opens a list of apps in order and puts each window in its place. The first time, it shows every step and asks.</p>
+          <ol class="steps" id="steps">{{steps}}</ol>
+          <button type="button" class="plain small desk-only" data-do="routine" id="run"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="duo" style="--cols:minmax(0,1fr) minmax(0,1.45fr)">
+    <section class="win" id="dock">
+      <div class="title">{{title dock}}</div>
+      <div class="in">
+        <h2 data-t="dock-h">The bar can float, with a shelf above</h2>
+        <p data-t="dock-p">As a dock, icons grow under the pointer, and a thin bar along the top names the app in front. The notch in its middle is a shelf: leave a file there, open another folder, take it out again. It keeps links to your files, so clearing it leaves them where they are.</p>
+        <div class="leave desk-only" id="leave"></div>
+        <div class="get desk-only"><button type="button" class="plain small" data-do="form" id="float"></button></div>
+      </div>
+    </section>
+    <section class="win" id="modules">
+      <div class="title">{{title modules}}</div>
+      <div class="in">
+        <h2 data-t="mod-h">Modules are yours to add</h2>
+        <p data-t="mod-p">Setup asks which ones you want. One you leave out is off: no shortcut, no menu entry, nothing running. <span class="desk-only">Add one here and it joins this page's bar and Start, ready to use.</span></p>
+        <ul id="mods">{{mods}}</ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="win" id="real" style="--w:980px;--x:9vw">
+    <div class="title">{{title real}}</div>
+    <div class="in">
+      <h2 data-t="real-h">Screenshots of Hexway</h2>
+      <p data-t="real-p">Everything else on this page is a drawing. These four are Hexway itself, on Windows 11.</p>
+      <div class="real" id="pictures">{{pictures}}</div>
+      {{trial}}
+    </div>
+  </section>
+
+  <section class="win right" id="pc" style="--w:820px;--x:9vw">
+    <div class="title">{{title pc}}</div>
+    <div class="in">
+      <h2 data-t="pc-h">What it asks of your PC</h2>
+      <dl class="facts" data-t="facts">
+        <div><dt>Windows 11</dt><dd>64-bit. Setup does not ask for administrator rights.</dd></div>
+        <div><dt>Explorer</dt><dd>Left as it is. Hexway is a separate program: it does not patch Explorer or load anything into it.</dd></div>
+        <div><dt>Your taskbar</dt><dd>Hexway first runs beside the Windows taskbar. When you let it replace that one, you have 15 seconds to change your mind.</dd></div>
+        <div><dt>The way back</dt><dd>Quit Hexway and the Windows taskbar returns. If Hexway stops by accident, it returns too.</dd></div>
+        <div><dt>The network</dt><dd>Setup has a Look for updates line, ticked. Leave it ticked and Hexway asks GitHub about once a day; GitHub sees your IP address. An update is installed only when you say so.</dd></div>
+        <div><dt>Windows' warning</dt><dd>Hexway is not signed with a certificate, so Windows warns on the first download. An update downloaded by Hexway shows no such warning; Hexway checks its signature instead. If Smart App Control is on, Windows may refuse Setup and Hexway, and there is no exception for one app.</dd></div>
+        <div><dt>Not yet</dt><dd>Screen readers cannot read Hexway. If you rely on one, keep the Windows taskbar for now.</dd></div>
+      </dl>
+      <div class="get desk-only"><button type="button" class="plain small" data-do="back" id="back"></button></div>
+      <div class="get" style="margin-top:28px" id="download">{{get}}</div>
+      <p class="soon">{{soon}}</p>
+    </div>
+  </section>
+  <div id="dropped" class="desk-only"></div>
+</main>
+
+<div id="crown"></div>
+<div id="shelf" class="shelf-place desk-only" hidden></div>
+<div id="panel" hidden></div>
+<div id="quick" class="pop" hidden></div>
+<div id="board" class="pop" role="dialog" aria-label="Hexboard" hidden></div>
+<div id="name" class="pop" role="dialog" aria-label="{{Hive|Ruche}}" hidden></div>
+<div id="ask-run" class="pop dialog" role="dialog" aria-modal="true" aria-labelledby="ask-title" hidden></div>
+<div id="shot" class="pop dialog" role="dialog" aria-modal="true" aria-labelledby="shot-title" hidden></div>
+<div id="chip" class="pop" role="status" hidden></div>
+<nav id="shell" aria-label="{{Page|Page}}"></nav>
+<div id="ring-here" hidden></div>
+</body>
+</html>

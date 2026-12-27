@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr" data-base="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexway - une barre des tâches et un menu Démarrer pour Windows 11</title>
+<meta name="description" content="Hexway est une barre des tâches et un menu Démarrer pour Windows 11. Essayez sa barre, son dock et ses modules sur cette page.">
+<link rel="canonical" href="https://hexway.douay.me/fr/">
+<link rel="alternate" hreflang="en" href="https://hexway.douay.me/">
+<link rel="alternate" hreflang="fr" href="https://hexway.douay.me/fr/">
+<link rel="alternate" hreflang="x-default" href="https://hexway.douay.me/">
+<link rel="icon" href="../assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hexway">
+<meta property="og:url" content="https://hexway.douay.me/fr/">
+<meta property="og:title" content="Hexway - une barre des tâches et un menu Démarrer pour Windows 11">
+<meta property="og:description" content="Hexway est une barre des tâches et un menu Démarrer pour Windows 11. Essayez sa barre, son dock et ses modules sur cette page.">
+<meta property="og:image" content="https://hexway.douay.me/media/share-fr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un dessin de la barre de Hexway en bas d'un bureau, sous les mots : Une barre des tâches et un menu Démarrer pour Windows 11">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.className = 'js';</script>
+<link rel="stylesheet" href="../assets/hexway.css">
+<link rel="stylesheet" href="../assets/page.css">
+<script defer src="../assets/art.js"></script>
+<script defer src="../assets/motion.js"></script>
+<script defer src="../assets/hexway.js"></script>
+<script defer src="../assets/parts.js"></script>
+<script defer src="../assets/page.js"></script>
+<script defer src="../assets/tools.js"></script>
+</head>
+<body class="page hx" data-theme="dark" data-look="premium">
+<script>
+  // The theme before the first paint: the one that came along from the other language, else the system's.
+  document.body.dataset.theme =
+    (/[?&]theme=(dark|light)\b/.exec(location.search) || [])[1] ||
+    (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ic-folder-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8A434"/><stop offset="1" stop-color="#C97F16"/></linearGradient><linearGradient id="ic-folder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFDB7D"/><stop offset="1" stop-color="#F5B23C"/></linearGradient><linearGradient id="ic-globe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE6FF"/></linearGradient><linearGradient id="ic-white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6EAF2"/></linearGradient><linearGradient id="ic-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58BE6B"/><stop offset="1" stop-color="#1F8A4E"/></linearGradient><linearGradient id="ic-hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E9E60"/><stop offset="1" stop-color="#12633F"/></linearGradient><linearGradient id="ic-nut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCE0E6"/></linearGradient><linearGradient id="ic-cube-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A7E3F2"/><stop offset="1" stop-color="#7CC9E2"/></linearGradient><linearGradient id="ic-cube-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E9BC4"/><stop offset="1" stop-color="#2A7FA8"/></linearGradient><linearGradient id="ic-cube-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A7299"/><stop offset="1" stop-color="#1D587A"/></linearGradient><linearGradient id="ic-page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#ECEFF4"/></linearGradient></defs></svg>
+<a class="skip" href="#hexway">Aller au texte</a>
+<div class="wall" aria-hidden="true"></div>
+<main id="desk">
+  <div class="first">
+    <section class="win" id="hexway" style="--w:600px;--x:5vw">
+      <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico neutral mine"><svg class="logo" width="48" height="48" viewBox="0 0 500 500" aria-hidden="true"><path fill="var(--logo-bar)" d="M0 250L16 222.5L484 222.500L500 250L484 277.500L16 277.500Z"/><g fill="var(--logo-bracket)"><path d="M125 464.700L32 305L96 305L157 409.700L222.300 409.700L222.300 464.700Z"/><path d="M343 409.700L403.900 305L468 305L375 464.700L277.700 464.700L277.700 409.700Z"/><path d="M277.700 90.300L277.700 35.300L375 35.300L468 195L403.900 195L343 90.300Z"/><path d="M32 195L125 35.300L222.300 35.300L222.300 90.300L157 90.300L96 195Z"/></g></svg></span></span><span>Hexway</span><span class="prefs"><a href="../" hreflang="en" lang="en" data-lang="en" aria-label="English" title="English">EN</a><a href="./" hreflang="fr" lang="fr" data-lang="fr" aria-current="true" aria-label="Français" title="Français">FR</a><button type="button" class="with-script" data-do="theme" aria-label="Thème clair" title="Thème clair"><svg class="glyph" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="stroke-width:1.5"><path d="M10 6.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7M10 2.500V3.500M10 16.500V17.500M2.500 10H3.500M16.500 10H17.500M4.700 4.700L5.400 5.400M14.600 14.600L15.300 15.300M15.300 4.700L14.600 5.400M5.400 14.600L4.700 15.300"/></svg></button></span><button type="button" class="hide with-script" data-min="hexway" aria-label="Réduire Hexway"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+      <div class="in">
+        <h1 class="desk-only">Essayez la barre de Hexway sur cette page</h1>
+        <h1 class="phone-only">Une barre des tâches et un menu Démarrer pour votre PC Windows 11</h1>
+        <p class="desk-only">Hexway est une barre des tâches et un menu Démarrer pour Windows 11, à la place de ceux de Windows. La barre ci-dessous en est un dessin qui marche : ses boutons vous promènent dans la page, et le logo orange ouvre Démarrer.</p>
+        <p class="phone-only">Hexway prend la place de la bande en bas de l'écran de votre PC, et du menu qui s'en ouvre. Sur un PC, cette page vous laisse essayer les deux.</p>
+        <p class="without-script quiet">Il lui faut JavaScript pour cela ; le texte et les images s'en passent.</p>
+        <div class="get"><button type="button" class="go phone-only with-script" data-send>Envoyer cette page à mon PC</button><a class="go desk-only" data-get="setup" href="https://github.com/Altervayne/hexway/releases/latest">Télécharger pour Windows 11</a><a class="plain" data-get="source" href="https://github.com/Altervayne/hexway">Code source</a><span class="soon phone-only" role="status" style="margin:0"></span></div>
+        <p class="soon">Version 1.4.0. Licence : <a class="link" href="https://www.gnu.org/licenses/agpl-3.0.html" rel="license noopener">AGPL-3.0</a>.</p>
+      </div>
+    </section>
+    <div class="desk-icons desk-only" id="icons" role="group" aria-label="Sur le bureau"></div>
+    <a class="more desk-only" id="more" href="#looks"><svg class="glyph" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" style="stroke-width:1.6875"><path d="M4.5 7.5L10 13L15.5 7.500"/></svg>Faites défiler : styles, Démarrer, ruches, dock, modules</a>
+  </div>
+  <div class="phone-only with-script pocket" id="pocket" aria-hidden="true"></div>
+
+  <section class="win right" id="looks" style="--w:880px;--x:7vw">
+    <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#5E9BD6,#2A5C9C)"><svg class="glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="stroke-width:1.6"><path d="M3 6H9M13 6H17M3 14H7M11 14H17M11 4a2 2 0 0 1 0 4a2 2 0 0 1 0-4M9 12a2 2 0 0 1 0 4a2 2 0 0 1 0-4"/></svg></span></span><span>Apparence</span><button type="button" class="hide with-script" data-min="looks" aria-label="Réduire Apparence"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+    <div class="in">
+      <h2>Choisissez un style, ces fenêtres le prennent</h2>
+      <p>Premium est doux et discret. Console coupe les angles, encadre les éléments et ajoute les secondes à l'horloge. Verre laisse voir le fond d'écran. L'orange aussi est un réglage : toute couleur qui reste lisible convient.</p>
+      <div class="looks" id="choices"></div>
+      <div class="options desk-only"><span class="pair" id="forms"></span><span class="quiet">La barre peut aussi flotter, en dock.</span></div>
+    </div>
+  </section>
+
+  <div class="duo" style="--cols:minmax(0,1fr) minmax(0,1.65fr)">
+    <section class="win" id="start">
+      <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#E0803A,#A8480F)"><svg class="glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="stroke-width:1.6"><path d="M3.5 3.5L8.5 3.5L8.5 8.5L3.5 8.5ZM11.5 3.5L16.5 3.5L16.5 8.5L11.5 8.5ZM3.5 11.5L8.5 11.5L8.5 16.5L3.5 16.5ZM11.5 11.5L16.5 11.5L16.5 16.5L11.5 16.5Z"/></svg></span></span><span>Démarrer</span><button type="button" class="hide with-script" data-min="start" aria-label="Réduire Démarrer"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+      <div class="in">
+        <h2>Démarrer trouve vos applications et fait les calculs</h2>
+        <p>Il liste applications, fenêtres et actions au fil de la frappe. Calculs, unités, dates et couleurs, il y répond lui-même, sans aller en ligne. Les tuiles restent où vous les posez, vides compris.</p>
+        <p class="phone-only quiet">Tapez 240 x 18 % : il répond 43,2. Tapez 10 km en mi : il répond 6,2137.</p>
+        <p class="quiet desk-only">Chacun de ces exemples s'écrit tout seul dans le Démarrer de cette page :</p>
+        <div class="try desk-only" id="try"></div>
+      </div>
+    </section>
+    <section class="win" id="ring">
+      <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#D8604A,#8E2F20)"><svg class="glyph" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.3999999999999997"><path d="M12 3l2.600 1.500v3L12 9L9.400 7.500v-3zM12 15l2.600 1.500v3L12 21l-2.600-1.500v-3zM5.500 9l2.600 1.500v3L5.500 15l-2.600-1.500v-3zM18.500 9l2.600 1.500v3L18.500 15l-2.600-1.500v-3z"/></svg></span></span><span>Anneau rapide</span><button type="button" class="hide with-script" data-min="ring" aria-label="Réduire Anneau rapide"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+      <div class="circle">
+        <div class="in">
+          <h2>Huit actions autour de votre pointeur</h2>
+          <p>Voici l'anneau rapide. Hexway l'ouvre là où est votre pointeur, par un raccourci ou un bouton latéral de la souris. Vous choisissez ce qu'il contient, et il reste désactivé jusque-là.</p>
+          <p class="quiet desk-only">Celui-ci contient des actions pour cette page. Un clic droit sur le fond d'écran l'ouvre à votre pointeur.</p>
+        </div>
+        <div class="pond"><div id="ring-home"><div class="hx-ring" style="left:0px;top:0px" ><span class="hub"><svg class="shape" viewBox="0 0 68 60"><path d="M62.2 21.3Q67.2 30.0 62.2 38.7L55.6 50.1Q50.6 58.8 40.6 58.8L27.4 58.8Q17.4 58.8 12.4 50.1L5.8 38.7Q0.8 30.0 5.8 21.3L12.4 9.9Q17.4 1.2 27.4 1.2L40.6 1.2Q50.6 1.2 55.6 9.9Z"/></svg></span><span class="hexcell aimed"  style="--ux:0.00;--uy:-1.00;left:0px;top:-108px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6M12 9v6"/></svg><span>Capturer</span></span><span class="hexcell"  style="--ux:0.71;--uy:-0.71;left:76px;top:-76px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><span class="box" style="width:20px;height:20px"><span class="ico" style="background:linear-gradient(180deg,#52C0F2,#1C5CCB)"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="13.5" fill="url(#ic-globe)"/><g fill="none" stroke="#2A74DA" stroke-width="2"><ellipse cx="24" cy="24" rx="5.6" ry="13.5"/><path d="M11.6 19h24.8M11.6 29h24.8"/></g></svg></span></span><span>Navigateur</span></span><span class="hexcell"  style="--ux:1.00;--uy:-0.00;left:108px;top:0px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M4 6h4M4 12h4M4 18h4M12 6h8M12 12h8M12 18h8"/></svg><span>Matin</span></span><span class="hexcell"  style="--ux:0.71;--uy:0.71;left:76px;top:76px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M8 3.500l4 2.3v4.6L8 12.500l-4-2.1V5.800zM16 3.500l4 2.3v4.6L16 12.500l-4-2.1V5.800zM12 11.500l4 2.3v4.6L12 20l-4-2.1v-4.6z"/></svg><span>Déménager</span></span><span class="hexcell"  style="--ux:0.00;--uy:1.00;left:0px;top:108px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Verrouiller</span></span><span class="hexcell"  style="--ux:-0.71;--uy:0.71;left:-76px;top:76px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M3 5h18v14H3zM7 10l3 2.5L7 15M12 15h5"/></svg><span>Terminal</span></span><span class="hexcell"  style="--ux:-1.00;--uy:0.00;left:-108px;top:0px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M14 6l4 4M16 4l4 4-9.5 9.5L6 19l1.5-4.5zM4 21h6"/></svg><span>Pipette</span></span><span class="hexcell"  style="--ux:-0.71;--uy:-0.71;left:-76px;top:-76px"><svg class="shape" viewBox="0 0 86 98"><path d="M34.3 5.8Q43.0 0.8 51.7 5.8L76.1 19.9Q84.7 24.9 84.7 34.9L84.7 63.1Q84.7 73.1 76.1 78.1L51.7 92.2Q43.0 97.2 34.3 92.2L9.9 78.1Q1.3 73.1 1.3 63.1L1.3 34.9Q1.3 24.9 9.9 19.9Z"/></svg><svg class="glyph" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.6799999999999997"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>Dossier devis</span></span></div></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="win right" id="groups" style="--w:980px;--x:6vw">
+    <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#8B78D8,#4F3BA0)"><svg class="glyph" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.3999999999999997"><path d="M8 3.500l4 2.3v4.6L8 12.500l-4-2.1V5.800zM16 3.500l4 2.3v4.6L16 12.500l-4-2.1V5.800zM12 11.500l4 2.3v4.6L12 20l-4-2.1v-4.6z"/></svg></span></span><span>Ensemble</span><button type="button" class="hide with-script" data-min="groups" aria-label="Réduire Ensemble"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+    <div class="in">
+      <h2>Les fenêtres qui vont ensemble</h2>
+      <div class="halves">
+        <div>
+          <h3>Faites une ruche</h3>
+          <p>Une ruche est un groupe de fenêtres qui a un nom. Un clic les ramène devant, à leur place, et réduit les autres ; un autre remet tout comme avant.</p>
+          <p class="quiet desk-only">Sur la barre, faites glisser un bouton sur un autre. Ou cochez des fenêtres ici :</p>
+          <div class="desk-only" id="hive-make"></div>
+          <div class="desk-only" id="hive-list"></div>
+        </div>
+        <div>
+          <h3>Lancez une routine</h3>
+          <p>Une routine ouvre une liste d'applications dans l'ordre et met chaque fenêtre à sa place. La première fois, elle montre chaque étape et demande votre accord.</p>
+          <ol class="steps" id="steps"><li>Ouvre Apparence, dans la moitié gauche</li><li>Attend 1 s</li><li>Ouvre Anneau rapide, en haut à droite</li><li>Ouvre Démarrer, en bas à droite</li></ol>
+          <button type="button" class="plain small desk-only" data-do="routine" id="run"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="duo" style="--cols:minmax(0,1fr) minmax(0,1.45fr)">
+    <section class="win" id="dock">
+      <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#46B0A0,#17685F)"><svg class="glyph" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:1.3999999999999997"><path d="M3 4h18v13H3zM7 14h10M6 20h12"/></svg></span></span><span>Dock</span><button type="button" class="hide with-script" data-min="dock" aria-label="Réduire Dock"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+      <div class="in">
+        <h2>La barre peut flotter, avec une étagère en haut</h2>
+        <p>En dock, les icônes grossissent sous le pointeur, et une fine barre en haut nomme l'application au premier plan. L'encoche au milieu est une étagère : posez-y un fichier, ouvrez un autre dossier, reprenez-le. Elle garde des liens vers vos fichiers : la vider les laisse où ils sont.</p>
+        <div class="leave desk-only" id="leave"></div>
+        <div class="get desk-only"><button type="button" class="plain small" data-do="form" id="float"></button></div>
+      </div>
+    </section>
+    <section class="win" id="modules">
+      <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#D9A53A,#96650F)"><svg class="glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="stroke-width:1.6"><path d="M1.5 10L3.5 6.5L7.5 6.5L9.5 10L7.5 13.5L3.5 13.5ZM10.5 10L12.5 6.5L16.5 6.5L18.5 10L16.5 13.5L12.5 13.5Z"/></svg></span></span><span>Modules</span><button type="button" class="hide with-script" data-min="modules" aria-label="Réduire Modules"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+      <div class="in">
+        <h2>Les modules, c'est vous qui les ajoutez</h2>
+        <p>Le programme d'installation demande lesquels vous voulez. Celui que vous laissez est désactivé : pas de raccourci, pas d'entrée de menu, rien qui tourne. <span class="desk-only">Ajoutez-en un ici : il rejoint la barre et le Démarrer de cette page, prêt à servir.</span></p>
+        <ul id="mods"><li class="mod" data-key="hexpick"><svg class="logo" width="40" height="40" viewBox="0 0 500 500" aria-hidden="true"><polygon points="125,464.69 32.03,305.012 96.09,305.012 157.03,409.678 222.261,409.678 222.261,464.69" fill="var(--logo-bracket)"/><polygon points="342.97,409.678 403.91,305.012 467.97,305.012 375,464.69 277.739,464.69 277.739,409.678" fill="var(--logo-bracket)"/><polygon points="277.739,90.322 277.739,35.31 375,35.31 467.97,194.988 403.91,194.988 342.97,90.322" fill="var(--logo-bracket)"/><polygon points="32.03,194.988 125,35.31 222.261,35.31 222.261,90.322 157.03,90.322 96.09,194.988" fill="var(--logo-bracket)"/><polygon points="0,250 16.015,222.494 80.075,222.494 80.157,222.494 64.276,250 80.157,277.506 80.075,277.506 16.015,277.506" fill="var(--logo-bar)"/><polygon points="435.724,250 419.843,222.494 419.925,222.494 483.985,222.494 500,250 483.985,277.506 419.925,277.506 419.843,277.506" fill="var(--logo-bar)"/><polygon points="300.465,250 275.232,293.704 224.768,293.704 199.535,250 224.768,206.296 275.232,206.296" fill="var(--logo-motif)"/><polygon points="300.465,148.725 275.232,192.429 224.768,192.429 199.535,148.725 224.768,105.021 275.232,105.021" fill="var(--logo-near)"/><polygon points="300.465,351.275 275.232,394.979 224.768,394.979 199.535,351.275 224.768,307.571 275.232,307.571" fill="var(--logo-far)"/><polygon points="363.065,243.285 312.6,243.285 287.368,199.581 312.6,155.878 363.065,155.878 388.298,199.581" fill="var(--logo-far)"/><polygon points="187.4,344.122 136.935,344.122 111.702,300.419 136.935,256.715 187.4,256.715 212.632,300.419" fill="var(--logo-near)"/><polygon points="187.577,155.57 212.81,199.274 187.577,242.978 137.112,242.978 111.88,199.274 137.112,155.57" fill="var(--logo-far)"/><polygon points="362.888,257.022 388.12,300.726 362.888,344.43 312.423,344.43 287.19,300.726 312.423,257.022" fill="var(--logo-near)"/></svg><span class="what"><b>Hexpick</b>Une pipette. Visez n'importe quelle couleur à l'écran, cliquez, et son code est copié.<span class="here-too desk-only">Ici : le fond d'écran et les aplats de cette page.</span></span><span class="acts with-script"><button type="button" class="plain small" data-mod="hexpick" aria-label="Ajouter Hexpick">Ajouter</button></span></li><li class="mod" data-key="hexspan"><svg class="logo" width="40" height="40" viewBox="0 0 500 500" aria-hidden="true"><polygon points="125,464.69 32.03,305.012 96.09,305.012 157.03,409.678 222.261,409.678 222.261,464.69" fill="var(--logo-bracket)"/><polygon points="342.97,409.678 403.91,305.012 467.97,305.012 375,464.69 277.739,464.69 277.739,409.678" fill="var(--logo-bracket)"/><polygon points="277.739,90.322 277.739,35.31 375,35.31 467.97,194.988 403.91,194.988 342.97,90.322" fill="var(--logo-bracket)"/><polygon points="32.03,194.988 125,35.31 222.261,35.31 222.261,90.322 157.03,90.322 96.09,194.988" fill="var(--logo-bracket)"/><polygon points="0,250 16.015,222.494 80.075,222.494 80.157,222.494 64.276,250 80.157,277.506 80.075,277.506 16.015,277.506" fill="var(--logo-bar)"/><polygon points="435.724,250 419.843,222.494 419.925,222.494 483.985,222.494 500,250 483.985,277.506 419.925,277.506 419.843,277.506" fill="var(--logo-bar)"/><polygon points="148.57,159.223 200.845,159.223 164.316,222.494 335.684,222.494 299.155,159.223 351.351,159.223 403.969,250 351.43,340.777 299.155,340.777 335.684,277.506 164.316,277.506 200.845,340.777 148.649,340.777 96.031,250" fill="var(--logo-bar)"/></svg><span class="what"><b>Hexspan</b>Une règle d'écran. Tracez une ligne ou un cadre où vous voulez pour lire sa taille en pixels.<span class="here-too desk-only">Ici : tout ce qui est sur cette page.</span></span><span class="acts with-script"><button type="button" class="plain small" data-mod="hexspan" aria-label="Ajouter Hexspan">Ajouter</button></span></li><li class="mod" data-key="hexsnap"><svg class="logo" width="40" height="40" viewBox="0 0 500 500" aria-hidden="true"><polygon points="125,464.69 32.03,305.012 96.09,305.012 157.03,409.678 222.261,409.678 222.261,464.69" fill="var(--logo-bracket)"/><polygon points="342.97,409.678 403.91,305.012 467.97,305.012 375,464.69 277.739,464.69 277.739,409.678" fill="var(--logo-bracket)"/><polygon points="277.739,90.322 277.739,35.31 375,35.31 467.97,194.988 403.91,194.988 342.97,90.322" fill="var(--logo-bracket)"/><polygon points="32.03,194.988 125,35.31 222.261,35.31 222.261,90.322 157.03,90.322 96.09,194.988" fill="var(--logo-bracket)"/><polygon points="0,250 16.015,222.494 80.075,222.494 80.157,222.494 64.276,250 80.157,277.506 80.075,277.506 16.015,277.506" fill="var(--logo-bar)"/><polygon points="435.724,250 419.843,222.494 419.925,222.494 483.985,222.494 500,250 483.985,277.506 419.925,277.506 419.843,277.506" fill="var(--logo-bar)"/><polygon points="94.433,250 153.857,147.074 220,185.262 97.792,255.819" fill="var(--logo-motif)"/><polygon points="112.799,281.811 178.948,243.62 178.948,384.725 172.216,384.725" fill="var(--logo-motif)"/><polygon points="208.948,384.725 208.948,308.344 331.149,378.897 327.784,384.725" fill="var(--logo-motif)"/><polygon points="280,314.724 402.202,244.171 405.567,250 346.149,352.915" fill="var(--logo-motif)"/><polygon points="321.052,256.381 321.052,115.275 327.784,115.275 387.202,218.19" fill="var(--logo-motif)"/><polygon points="168.856,121.095 172.216,115.275 291.052,115.275 291.052,191.656" fill="var(--logo-motif)"/></svg><span class="what"><b>Hexsnap</b>Captures, vidéos et texte lu à l'écran, avec un éditeur pour les images et un pour les vidéos.<span class="here-too desk-only">Ici : cadrez une zone et voyez-la découpée. Ni vidéo, ni texte.</span></span><span class="acts with-script"><button type="button" class="plain small" data-mod="hexsnap" aria-label="Ajouter Hexsnap">Ajouter</button></span></li><li class="mod" data-key="hexboard"><svg class="logo" width="40" height="40" viewBox="0 0 500 500" aria-hidden="true"><polygon points="125,464.69 32.03,305.012 96.09,305.012 157.03,409.678 222.261,409.678 222.261,464.69" fill="var(--logo-bracket)"/><polygon points="342.97,409.678 403.91,305.012 467.97,305.012 375,464.69 277.739,464.69 277.739,409.678" fill="var(--logo-bracket)"/><polygon points="277.739,90.322 277.739,35.31 375,35.31 467.97,194.988 403.91,194.988 342.97,90.322" fill="var(--logo-bracket)"/><polygon points="32.03,194.988 125,35.31 222.261,35.31 222.261,90.322 157.03,90.322 96.09,194.988" fill="var(--logo-bracket)"/><polygon points="0,250 16.015,222.494 80.075,222.494 80.157,222.494 64.276,250 80.157,277.506 80.075,277.506 16.015,277.506" fill="var(--logo-bar)"/><polygon points="435.724,250 419.843,222.494 419.925,222.494 483.985,222.494 500,250 483.985,277.506 419.925,277.506 419.843,277.506" fill="var(--logo-bar)"/><polygon points="152.633,283.237 113.031,214.645 163.838,126.645 265.451,126.645 290.111,169.355 218.383,169.355" fill="var(--logo-bar)"/><polygon points="386.969,285.355 336.162,373.355 234.549,373.355 183.742,285.355 234.549,197.355 336.162,197.355" fill="var(--logo-motif)"/></svg><span class="what"><b>Hexboard</b>Un historique du presse-papiers. Il garde ce que vous copiez, chiffré sur votre PC, une fois que vous avez dit oui.<span class="here-too desk-only">Ici : ce que vous copiez sur cette page, jusqu'à sa fermeture.</span></span><span class="acts with-script"><button type="button" class="plain small" data-mod="hexboard" aria-label="Ajouter Hexboard">Ajouter</button></span></li></ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="win" id="real" style="--w:980px;--x:9vw">
+    <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico" style="background:linear-gradient(180deg,#7CC8FF,#DDF3FF)"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="33" cy="16" r="5.500" fill="#FFD65A"/><path fill="url(#ic-hill)" d="M0 36l13-14 12 13 6-6 17 16v3H0z"/><path fill="url(#ic-hill2)" d="M0 42l9-7 12 13H0zM22 48l12-11 14 9v2z"/></svg></span></span><span>Captures</span><button type="button" class="hide with-script" data-min="real" aria-label="Réduire Captures"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+    <div class="in">
+      <h2>Captures d'écran de Hexway</h2>
+      <p>Tout le reste de cette page est dessiné. Ces quatre images sont Hexway lui-même, sous Windows 11.</p>
+      <div class="real" id="pictures"><figure><img loading="lazy" src="../media/start-premium.webp" alt="Démarrer ouvert sur la barre Premium, en thème sombre" width="1600" height="1000"></figure><div class="thumbs"><a href="../media/start-premium.webp" data-picture="0" aria-current="true"><img loading="lazy" src="../media/start-premium-small.webp" alt="" width="360" height="225">Premium</a><a href="../media/start-console.webp" data-picture="1"><img loading="lazy" src="../media/start-console-small.webp" alt="" width="360" height="225">Console</a><a href="../media/start-glass.webp" data-picture="2"><img loading="lazy" src="../media/start-glass-small.webp" alt="" width="360" height="225">Dock en verre, sombre</a><a href="../media/start-glass-light.webp" data-picture="3"><img loading="lazy" src="../media/start-glass-light-small.webp" alt="" width="360" height="225">Dock en verre, clair</a></div></div>
+      
+    </div>
+  </section>
+
+  <section class="win right" id="pc" style="--w:820px;--x:9vw">
+    <div class="title"><span class="box" style="width:18px;height:18px"><span class="ico mine" style="color:#FFF;background:linear-gradient(180deg,#8C96A5,#4A5362)"><svg class="glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" style="stroke-width:1.6"><path d="M2.500 4H17.500V12.500H2.500ZM7 16H13M10 12.500V16"/></svg></span></span><span>Votre PC</span><button type="button" class="hide with-script" data-min="pc" aria-label="Réduire Votre PC"><svg class="glyph" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="stroke-width:1.9285714285714286"><path d="M4.500 10H15.500"/></svg></button></div>
+    <div class="in">
+      <h2>Ce qu'il demande à votre PC</h2>
+      <dl class="facts"><div><dt>Windows 11</dt><dd>64 bits. L'installation ne demande pas de droits d'administrateur.</dd></div><div><dt>L'Explorateur</dt><dd>Laissé tel quel. Hexway est un programme à part : il ne modifie pas l'Explorateur et n'y charge rien.</dd></div><div><dt>Votre barre des tâches</dt><dd>Hexway tourne d'abord à côté de celle de Windows. Quand vous le laissez la remplacer, vous avez 15 secondes pour changer d'avis.</dd></div><div><dt>Le retour</dt><dd>Quittez Hexway et la barre des tâches Windows revient. Si Hexway s'arrête par accident, elle revient aussi.</dd></div><div><dt>Le réseau</dt><dd>L'installation a une ligne Chercher les mises à jour, cochée. Laissez-la cochée et Hexway interroge GitHub environ une fois par jour ; GitHub voit votre adresse IP. Une mise à jour ne s'installe que si vous le demandez.</dd></div><div><dt>L'avertissement de Windows</dt><dd>Hexway n'est pas signé par un certificat : Windows avertit donc au premier téléchargement. Une mise à jour téléchargée par Hexway n'affiche pas cet avertissement ; Hexway vérifie sa signature à la place. Si le Contrôle intelligent des applications est activé, Windows peut refuser l'installation et Hexway, et il n'y a pas d'exception pour une seule application.</dd></div><div><dt>Pas encore</dt><dd>Les lecteurs d'écran ne peuvent pas lire Hexway. Si vous en utilisez un, gardez la barre des tâches Windows pour le moment.</dd></div></dl>
+      <div class="get desk-only"><button type="button" class="plain small" data-do="back" id="back"></button></div>
+      <div class="get" style="margin-top:28px" id="download"><button type="button" class="go phone-only with-script" data-send>Envoyer cette page à mon PC</button><a class="go desk-only" data-get="setup" href="https://github.com/Altervayne/hexway/releases/latest">Télécharger pour Windows 11</a><a class="plain" data-get="source" href="https://github.com/Altervayne/hexway">Code source</a><span class="soon phone-only" role="status" style="margin:0"></span></div>
+      <p class="soon">Version 1.4.0. Licence : <a class="link" href="https://www.gnu.org/licenses/agpl-3.0.html" rel="license noopener">AGPL-3.0</a>.</p>
+    </div>
+  </section>
+  <div id="dropped" class="desk-only"></div>
+</main>
+
+<div id="crown"></div>
+<div id="shelf" class="shelf-place desk-only" hidden></div>
+<div id="panel" hidden></div>
+<div id="quick" class="pop" hidden></div>
+<div id="board" class="pop" role="dialog" aria-label="Hexboard" hidden></div>
+<div id="name" class="pop" role="dialog" aria-label="Ruche" hidden></div>
+<div id="ask-run" class="pop dialog" role="dialog" aria-modal="true" aria-labelledby="ask-title" hidden></div>
+<div id="shot" class="pop dialog" role="dialog" aria-modal="true" aria-labelledby="shot-title" hidden></div>
+<div id="chip" class="pop" role="status" hidden></div>
+<nav id="shell" aria-label="Page"></nav>
+<div id="ring-here" hidden></div>
+</body>
+</html>
