@@ -114,6 +114,12 @@ impl HexpickSide {
         self.session.as_ref().is_some_and(|session| !session.is_unreadable())
     }
 
+    /// Whether nothing is saved to the file because the line that names its
+    /// module is gone from it.
+    pub(in crate::app::state) fn lost_header(&self) -> bool {
+        self.session.as_ref().is_some_and(HexpickSession::lost_header)
+    }
+
     /// Hand `snapshot` to the file's writer, started with the first one, which
     /// announces each save through `notify`. Returns the writer's sender when
     /// this started it, for the session's end.

@@ -4,7 +4,7 @@
 // -- Crate Imports --
 use super::copy;
 use super::pages::Page;
-use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
+use super::rows::{LicenceRow, Control, ON_OFF, RowId, RowSpec, row};
 use crate::config::SettingKey;
 
 pub(super) const RESET: Control = Control::Confirm(copy::RESET_BUTTON);
@@ -226,4 +226,7 @@ pub(super) const ABOUT: &[RowSpec] = &[
     ),
     row(RowId::Version, copy::VERSION, None, Control::Value),
     row(RowId::Uninstall, copy::UNINSTALL, None, Control::Button(copy::UNINSTALL_BUTTON)),
+    row(RowId::Licence(LicenceRow::Hexway), copy::LICENCE, None, Control::Button(copy::OPEN)),
+    row(RowId::Licence(LicenceRow::ThirdParty), copy::THIRD_PARTY, None, Control::Button(copy::OPEN)),
+    row(RowId::Licence(LicenceRow::Source), copy::SOURCE_CODE, None, Control::Button(copy::OPEN)),
 ];

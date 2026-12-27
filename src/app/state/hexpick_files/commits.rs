@@ -12,7 +12,7 @@ use std::time::SystemTime;
 // -- Crate Imports --
 use super::SettingsFile;
 use super::side_commit::SidePart;
-use super::sides::{SIDES, not_saved_words, settings_file_of, unreadable_words};
+use super::sides::{SIDES, lost_header_words, not_saved_words, settings_file_of, unreadable_words};
 use crate::app::session_end::SessionEndWork;
 use crate::app::settings_writer::{FLUSH_TIMEOUT, WriterCommand, flush_writer};
 use crate::app::state::AppState;
@@ -58,10 +58,11 @@ impl AppState {
     ) -> Option<u64> {
         self.settings_app.drop_status_actions();
         let parts = operations_by_file(operations);
-        // A file that did not decode may have been mended by hand since.
+        // A file that did not decode, or had lost its header, may have been
+        // mended by hand since.
         for file in parts.iter().map(|(file, _)| settings_file_of(*file)) {
             let side = self.settings_app.side(file);
-            if side.and_then(|side| side.session.as_ref()).is_some_and(|session| session.is_unreadable()) {
+            if side.and_then(|side| side.session.as_ref()).is_some_and(|session| session.is_unreadable() || session.lost_header()) {
                 self.refresh_side_from_disk(file);
             }
         }
@@ -122,7 +123,9 @@ impl AppState {
             self.announce_in_settings(Phrase::new(words), None);
         } else if let Some(refused) = part.not_saved {
             eprintln!("hexway: {name} is not saved ({refused}); the change holds until Hexway ends");
-            self.announce_in_settings(Phrase::new(not_saved_words(part.file)), None);
+            let lost = matches!(refused, HexpickRefused::MissingHeader);
+            let words = if lost { lost_header_words(part.file) } else { not_saved_words(part.file) };
+            self.announce_in_settings(Phrase::new(words), None);
         }
     }
 

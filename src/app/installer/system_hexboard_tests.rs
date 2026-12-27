@@ -15,7 +15,7 @@ use super::module_settle::HexboardPlaces;
 use super::steps::{RunEnd, SetupHands, SwapFailure, run_install};
 use super::system_module_tests::{NEITHER, entries, install, record_of, setting_and_folder};
 use super::system_run_harness::{
-    ScratchHands, ScratchKey, SCRATCH_ROOT, hands_for, hexboard_places, job_for, names_in, outside, payload, report,
+    ScratchHands, ScratchKey, SCRATCH_ROOT, hands_for, hexboard_places, installed, job_for, names_in, outside, payload, report,
 };
 use crate::app::install_folder::trusted_record_against;
 use crate::app::start_with_windows::SignInReadings;
@@ -84,7 +84,7 @@ fn it_is_added_kept_and_taken_away_with_no_file_and_no_entry() {
     let (setting, folder) = setting_and_folder(&scratch);
     for (version, ticks, listed) in [("1.4.0", BOARD_ONLY, true), ("1.4.1", BOARD_ONLY, true), ("1.4.1", BOARD_ONLY, true), ("1.4.1", NEITHER, false)] {
         let (_, record) = install(&scratch, ADD_KEY, (&setting, &folder), (version, ticks));
-        assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"], "{version}: no file placed or missed");
+        assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "{version}: no file placed or missed");
         assert_eq!(entries(&scratch), ["Hexway.lnk"]);
         assert!(!record.interrupted());
         let board = record_of(&record, "hexboard");
@@ -93,7 +93,7 @@ fn it_is_added_kept_and_taken_away_with_no_file_and_no_entry() {
             assert_eq!(board.version, version, "Setup's own version");
             assert!(board.shortcuts.is_empty(), "{board:?}");
             let hexway = record_of(&record, "hexway").expect("listed");
-            assert_eq!((&board.files, &board.sha256), (&hexway.files, &hexway.sha256), "the program it is part of");
+            assert_eq!((board.files.as_slice(), &board.sha256), (&hexway.files[..1], &hexway.sha256), "the program it is part of, alone");
         }
     }
     assert!(!scratch.path.join("Roaming").exists() && !scratch.path.join("Local").exists(), "nothing of it made");
@@ -208,7 +208,7 @@ fn a_stopped_a_failed_and_an_undone_run_leave_the_record_the_files_and_the_histo
         let (record, program) = (record_bytes(&folder), std::fs::read(folder.join("hexway.exe")).expect("installed"));
         let said_yes = std::fs::read(&settings).expect("scratch");
         let unchanged = |what: &str| {
-            assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"], "{name}, {what}");
+            assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "{name}, {what}");
             assert!(record_bytes(&folder) == record, "{name}, {what}: the record byte for byte");
             assert!(std::fs::read(folder.join("hexway.exe")).expect("there") == program, "{name}, {what}");
             assert!(std::fs::read(&settings).expect("there") == said_yes, "{name}, {what}: its settings");

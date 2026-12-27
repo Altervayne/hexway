@@ -52,6 +52,7 @@ mod settings_reload;
 mod shelf;
 mod shell_lock;
 mod shell_restore;
+mod source_address;
 mod start;
 mod state_file;
 mod status;
@@ -122,8 +123,8 @@ pub use icon_cache::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, MODULE_PROGRAMS, Module, ModuleEntry, ModuleProgram, ModuleSet, ProgramRecord, QUIET_ARGUMENT,
-    SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, product_folder_names, save_install_record,
+    InstallRecordRead, LICENCE_FILE, LICENCE_FILES, MODULE_PROGRAMS, Module, ModuleEntry, ModuleProgram, ModuleSet, ProgramRecord,
+    QUIET_ARGUMENT, SETTINGS_SCHEMA, THIRD_PARTY_FILE, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record, product_folder_names, save_install_record,
 };
 pub use install_record::HEXBOARD_PROGRAM;
 #[cfg(test)]
@@ -137,6 +138,7 @@ pub(crate) use images::write_once;
 use paths::hexway_folder;
 pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;
+pub use source_address::source_address;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, ColourMode, CuratedAccent, Detail, Details, EffectiveGlass, GroundToken,
     ICON_ROW_CAP, LightFamilyToken, LightSurfaceSetting, LookPreset,

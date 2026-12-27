@@ -29,7 +29,7 @@ fn cropped(document: &mut Document, right: i32) -> Shown {
 fn holding() -> (Document, ClipboardFollow) {
     let document = Document::new(10, 8).expect("a document");
     let mut follow = ClipboardFollow::new(1, Shown::of(&document));
-    follow.copied(FollowCopy::Copied(HELD), None);
+    follow.copied(FollowCopy::Copied(HELD), None, false);
     (document, follow)
 }
 
@@ -46,7 +46,7 @@ fn an_edit_is_taken_once_it_has_rested_a_second_and_a_newer_edit_waits_again() {
     assert!(!follow.see(Shown::of(&document), start + Duration::from_millis(1_500)), "unchanged: no restart");
     assert_eq!(follow.due(at(1_800), HELD), Some(HELD), "a second after the last edit");
     assert_eq!(follow.due(at(9_000), HELD), None, "one follow at a time");
-    follow.copied(FollowCopy::Copied(HELD + 1), Some(Shown::of(&document)));
+    follow.copied(FollowCopy::Copied(HELD + 1), Some(Shown::of(&document)), false);
     assert!(!follow.waits(), "the clipboard holds the document");
     assert_eq!(FOLLOW_IDLE, Duration::from_secs(1));
     follow.see(cropped(&mut document, 3), start);
@@ -62,14 +62,59 @@ fn going_behind_and_closing_take_an_edit_at_once_and_undo_back_to_the_copy_takes
     let opened = Shown::of(&document);
     follow.see(cropped(&mut document, 9), now);
     assert_eq!(follow.due(FollowWhen::Deactivated, HELD), Some(HELD));
-    follow.copied(FollowCopy::Failed, None);
+    follow.copied(FollowCopy::Failed, None, false);
     assert_eq!(follow.due(FollowWhen::Closing, HELD), Some(HELD), "a failed copy is tried again");
     let copied = Shown::of(&document);
-    follow.copied(FollowCopy::Copied(HELD), Some(copied.clone()));
+    follow.copied(FollowCopy::Copied(HELD), Some(copied.clone()), false);
     assert!(follow.see(opened, now), "undone back to the capture: it waits again");
     assert!(!follow.see(copied, now), "redone to what the clipboard holds: nothing waits");
     let (_, mut fresh) = holding();
-    assert_eq!(fresh.due(FollowWhen::Closing, HELD), None, "nothing edited: nothing to take");
+    assert_eq!(fresh.due(FollowWhen::Deactivated, HELD), None, "nothing edited: nothing to take while it is open");
+}
+
+#[test]
+fn a_close_with_nothing_to_follow_lists_the_image_once_while_the_clipboard_holds_it() {
+    let (_, mut follow) = holding();
+    assert_eq!(follow.due(FollowWhen::Closing, HELD), Some(HELD), "the capture's own copy was kept out of the history");
+    follow.copied(FollowCopy::Copied(HELD + 1), None, true);
+    assert_eq!(follow.due(FollowWhen::Closing, HELD + 1), None, "asked again, it is not listed twice");
+
+    let (_, mut taken) = holding();
+    assert_eq!(taken.due(FollowWhen::Closing, HELD + 3), None, "another program's copy, or a newer capture's, is left alone");
+    assert_eq!(taken.due(FollowWhen::Closing, HELD), None);
+
+    let document = Document::new(10, 8).expect("a document");
+    let mut never = ClipboardFollow::new(1, Shown::of(&document));
+    assert_eq!(never.due(FollowWhen::Closing, HELD), None, "the clipboard never held its image");
+
+    let (document, mut by_hand) = holding();
+    by_hand.copied(FollowCopy::Copied(HELD + 2), Some(Shown::of(&document)), true);
+    assert_eq!(by_hand.due(FollowWhen::Closing, HELD + 2), None, "the person's own copy is listed already");
+}
+
+#[test]
+fn an_edit_the_clipboard_took_before_the_close_is_listed_by_it() {
+    let (mut document, mut follow) = holding();
+    follow.see(cropped(&mut document, 9), Instant::now());
+    assert_eq!(follow.due(FollowWhen::Deactivated, HELD), Some(HELD));
+    follow.copied(FollowCopy::Copied(HELD + 1), Some(Shown::of(&document)), false);
+    assert!(!follow.waits());
+    assert_eq!(follow.due(FollowWhen::Closing, HELD + 1), Some(HELD + 1));
+}
+
+/// The body of `name` in `source`.
+fn body<'a>(source: &'a str, name: &str) -> &'a str {
+    source.split_once(&format!("fn {name}(")).expect("defined").1.split_once("\n    }\n").expect("closed").0
+}
+
+#[test]
+fn a_discarded_editor_and_a_forced_end_copy_nothing() {
+    let closing = include_str!("../closing.rs");
+    assert!(body(closing, "close_snap_editor").contains("if !editor.discarded && self.follow_clipboard_closing(window) {"));
+    let quitting = body(closing, "close_snap_editors");
+    assert!(quitting.contains("if !discarded {\n                self.follow_clipboard_quitting(*window);"));
+    assert!(quitting.find("return self.drop_snap_editors();") < quitting.find("self.follow_clipboard_quitting("));
+    assert!(!body(closing, "drop_snap_editors").contains("follow_clipboard"));
 }
 
 #[test]
@@ -79,13 +124,13 @@ fn a_clipboard_another_program_took_is_let_go_for_good() {
     assert_eq!(follow.due(FollowWhen::Closing, HELD + 3), None, "the sequence moved");
     assert_eq!(follow.due(FollowWhen::Closing, HELD), None, "and it is never taken back");
     assert!(!follow.waits());
-    follow.copied(FollowCopy::Copied(HELD + 9), Some(Shown::of(&document)));
+    follow.copied(FollowCopy::Copied(HELD + 9), Some(Shown::of(&document)), true);
     follow.see(cropped(&mut document, 5), Instant::now());
     assert_eq!(follow.due(FollowWhen::Closing, HELD + 9), Some(HELD + 9), "a copy the person asked for holds it again");
     let (mut document, mut follow) = holding();
     follow.see(cropped(&mut document, 9), Instant::now());
     assert_eq!(follow.due(FollowWhen::Closing, HELD), Some(HELD));
-    follow.copied(FollowCopy::Taken, None);
+    follow.copied(FollowCopy::Taken, None, false);
     assert!(!follow.waits(), "taken right before the copy: let go");
 }
 
@@ -150,9 +195,9 @@ fn a_failed_follow_lets_go_and_the_clipboard_follows_again_on_the_next_edit() {
     let mut flights = vec![flight(HELD, Shown::of(&document), Stage::Encoded(image(), Arc::from(vec![1u8])))];
     assert_eq!(settle(&mut flights, 1, FollowCopy::Failed), Some(0), "a failure ahead lets the next one go on");
     assert_eq!(flights[0].held, HELD, "under the number still held");
-    follow.copied(FollowCopy::Failed, None);
+    follow.copied(FollowCopy::Failed, None, false);
     assert_eq!(follow.due(FollowWhen::Deactivated, HELD), Some(HELD), "no longer asked: it follows again");
-    follow.copied(FollowCopy::Copied(HELD + 1), Some(Shown::of(&document)));
+    follow.copied(FollowCopy::Copied(HELD + 1), Some(Shown::of(&document)), false);
     follow.see(cropped(&mut document, 4), Instant::now());
     assert_eq!(follow.due(FollowWhen::Closing, HELD + 1), Some(HELD + 1), "and on the edit after");
 }

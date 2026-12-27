@@ -117,6 +117,20 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
     );
 }
 
+/// The status line cuts what does not fit, and the least width leaves it the
+/// room between its insets beside the rail.
+#[test]
+fn a_module_s_file_without_its_header_is_said_whole_at_the_least_width() {
+    let measure = row_text_budget_tests::measuring();
+    let room = Regions::of(SETTINGS_MINIMUM_SIZE).status.width() - 32.0 * 2.0;
+    for (catalog, _) in shipped() {
+        for key in [copy::SCREEN_TOOLS_LOST_HEADER, copy::HEXSPAN_LOST_HEADER, copy::HEXSNAP_LOST_HEADER, copy::HEXBOARD_LOST_HEADER] {
+            let width = measure(catalog.text(key), TextStyle::Caption);
+            assert!(width <= room, "{} {}: {width} of {room}", catalog.tag(), key.key());
+        }
+    }
+}
+
 /// Every catalog the settings window can draw in, the pseudo-locale included.
 fn every_catalog() -> Vec<&'static Catalog> {
     crate::locale::offered_languages()

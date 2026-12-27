@@ -122,11 +122,13 @@ pub enum SettingsAction {
     OpenUninstaller,
     OpenConfigFile,
     OpenPath(String),
+    /// Open this file in Notepad, whatever its name ends with.
+    OpenTextFile(String),
     /// Open the modules history window.
     OpenModulesHistory,
     /// The modules' list in the rail was opened or closed, to be kept.
     KeepModulesList { closed: bool },
-    /// Open the page of Windows' settings this URI names.
+    /// Open the page of Windows' settings, or of the web, this URI names.
     OpenWindowsPage(&'static str),
     /// Quit Hexway, after its confirm.
     Quit,

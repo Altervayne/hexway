@@ -1,12 +1,12 @@
-//! The names an uninstall removes: the program files and the shortcuts the
-//! install record lists, after the ones the uninstaller knows itself,
-//! Hexway's and each module's, so one the record lost still goes. Each name
-//! comes once, whatever its case.
+//! The names an uninstall removes: the program files, the licence files and
+//! the shortcuts the install record lists, after the ones the uninstaller knows
+//! itself, Hexway's and each module's, so one the record lost still goes. Each
+//! name comes once, whatever its case.
 
 // -- Crate Imports --
 use super::steps::{LinkPlace, ProgramNames};
 use crate::app::install_folder::PROBE_NAMES;
-use crate::config::{HEXWAY_PROGRAM, HEXWAY_SHORTCUT, MODULE_PROGRAMS, ProgramRecord};
+use crate::config::{HEXWAY_PROGRAM, HEXWAY_SHORTCUT, LICENCE_FILES, MODULE_PROGRAMS, ProgramRecord};
 
 /// The `known` names and every name in `listed` not already among them, in
 /// order.
@@ -23,7 +23,8 @@ fn with_known<'a>(known: impl IntoIterator<Item = &'a str>, listed: impl IntoIte
 /// The names to remove for the record's `programs`, with the names it
 /// `refused`.
 pub(super) fn program_names(programs: &[ProgramRecord], refused: Vec<String>) -> ProgramNames {
-    let known_files = std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file));
+    let modules = MODULE_PROGRAMS.iter().filter_map(|module| module.file);
+    let known_files = std::iter::once(HEXWAY_PROGRAM).chain(modules).chain(LICENCE_FILES);
     let mut files = with_known(known_files, programs.iter().flat_map(|program| program.files.clone()));
     files.extend(PROBE_NAMES.map(str::to_owned));
     let entries = MODULE_PROGRAMS.iter().flat_map(|module| module.entries.iter().map(|entry| entry.shortcut));
@@ -46,7 +47,7 @@ pub(super) fn program_names(programs: &[ProgramRecord], refused: Vec<String>) ->
 mod tests {
     use super::{program_names, with_known};
     use crate::app::uninstall::steps::LinkPlace;
-    use crate::config::ProgramRecord;
+    use crate::config::{LICENCE_FILES, ProgramRecord};
 
     #[test]
     fn the_known_names_come_first_and_a_listed_name_is_never_repeated() {
@@ -65,6 +66,7 @@ mod tests {
         assert_eq!(&none.files[..2], ["hexway.exe", "hexpick.exe"]);
         assert_eq!(start_menu(&none), ["Hexway.lnk", "Hexpick.lnk", "Hexsnap.lnk", "Hexspan.lnk"]);
         assert!(none.files.iter().any(|name| name == "hexsnap.exe"), "hexsnap.exe goes too");
+        assert!(LICENCE_FILES.iter().all(|file| none.files.iter().any(|name| name == file)), "{:?}", none.files);
         let board = ProgramRecord { token: "hexboard".to_owned(), files: vec!["hexway.exe".to_owned()], ..ProgramRecord::default() };
         let with_board = program_names(&[board], Vec::new());
         assert_eq!((&with_board.files, &with_board.shortcuts), (&none.files, &none.shortcuts), "Hexboard has none");

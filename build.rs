@@ -5,7 +5,7 @@
 // Before the programs link: the resources each one carries, written as a
 // `.res` file `link.exe` takes as one more input (a version resource that
 // says what it is, the manifest, and its icons from `assets/`), and the
-// payload `hexway-setup.exe` carries. Std only: no resource compiler, no
+// payload `hexway-setup.exe` carries, the licence files among it. Std only: no resource compiler, no
 // crate.
 
 // -- Std Imports --
@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 mod icon_group;
 #[path = "src/platform/icon_ids.rs"]
 mod icon_ids;
+#[path = "src/config/install_record/licence_files.rs"]
+mod licence_files;
 #[path = "build/manifest.rs"]
 mod manifest;
 #[path = "build/payload.rs"]
@@ -65,6 +67,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build");
     println!("cargo:rerun-if-changed=src/platform/icon_ids.rs");
+    println!("cargo:rerun-if-changed=src/config/install_record/licence_files.rs");
     for (_, icon_file) in HEXWAY_ICONS.iter().chain(HEXPICK_ICONS).chain(HEXSNAP_ICONS).chain(HEXSPAN_ICONS) {
         println!("cargo:rerun-if-changed={icon_file}");
     }

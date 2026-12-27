@@ -4,15 +4,15 @@
 //! again while the band shows changes nothing; one asked while an output is
 //! under way waits for it to end, and is asked again then. Discard closes
 //! with nothing written; Cancel keeps the window. As an editor goes, the
-//! clipboard follows its last edit unless it was discarded, its caret is
-//! let go, its surface goes before its window, and what it closed with is
-//! written to `[editor]`; the last one of a lone Hexsnap gives the focus
-//! back to the window it was launched from. A close of a window exporting a
-//! recording asks in its status bar whether to stop the export, which ends
-//! with its partial deleted. A quit the person asked for
-//! walks the editors (`walk`): an output under way ends first, then each
-//! edited or exporting editor asks in turn ("Stop exporting and quit?"),
-//! Cancel or Keep exporting on the one asking stopping the quit;
+//! clipboard follows its last edit, or lists the image it still holds,
+//! unless it was discarded, its caret is let go, its surface goes before its
+//! window, and what it closed with is written to `[editor]`; the last one of
+//! a lone Hexsnap gives the focus back to the window it was launched from.
+//! A close of a window exporting a recording asks in its status bar whether
+//! to stop the export, which ends with its partial deleted. A quit the
+//! person asked for walks the editors (`walk`): an output under way ends
+//! first, then each edited or exporting editor asks in turn ("Stop exporting
+//! and quit?"), Cancel or Keep exporting on the one asking stopping the quit;
 //! the rest then close at once, each follow drawn whole as the quit starts.
 //! A forced end (Setup's) writes nothing of them: no file, no history entry,
 //! no clipboard image and no `[editor]`.

@@ -31,7 +31,7 @@ use super::work::{SetupWork, WorkLink};
 use crate::app::install_folder::resolved_folder;
 use crate::app::start_with_windows::sign_in_harness::FakeSignIn;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
-use crate::config::VersionChange;
+use crate::config::{LICENCE_FILES, VersionChange};
 use crate::sha256::sha256_hex;
 use crate::platform::{ComApartment, WorkerPoster, remove_apps_entry};
 use crate::ui::{FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
@@ -276,6 +276,13 @@ pub(super) fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
+/// What an install holding `files` leaves in its folder, the licence files with
+/// them, as `names_in` lists it.
+pub(super) fn installed(files: &[&str]) -> Vec<String> {
+    let mut names: Vec<String> = LICENCE_FILES.iter().chain(files).map(|name| (*name).to_owned()).collect();
+    names.sort();
+    names
+}
 
 /// A scratch folder `name` under `scratch`, made.
 pub(super) fn made(scratch: &ScratchFolder, name: &str) -> PathBuf {

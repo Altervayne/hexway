@@ -229,6 +229,7 @@ impl SettingsView {
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
             RowId::AccountPicture => act(SettingsAction::OpenAccountPicker),
             RowId::Uninstall => act(SettingsAction::OpenUninstaller),
+            RowId::Licence(row) => row.action(&self.model.licences).map_or_else(SettingsOutcome::unchanged, act),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
             RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {

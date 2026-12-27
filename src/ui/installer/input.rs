@@ -226,6 +226,10 @@ impl InstallerView {
                 let title = self.catalog.text(super::copy::PICKER_TITLE).to_owned();
                 InstallerOutcome::action(InstallerAction::ChangeFolder { title })
             }
+            Target::ReadLicence => {
+                self.focus = Some(target);
+                InstallerOutcome::action(InstallerAction::ReadLicence)
+            }
             Target::DefaultFolder => {
                 // The button goes with the default folder: Change... takes
                 // the focus it held.

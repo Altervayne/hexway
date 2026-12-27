@@ -4,8 +4,9 @@
 //! flow asks for; an install into a folder whose name holds spaces and an
 //! accent; a failed swap's leftovers taken away, and an undo that does not
 //! land keeping the old program; and an uninstall through the uninstaller's
-//! own hands, then an install again in the same folder. Each scratch key goes
-//! with its test, even one that fails.
+//! own hands, then an install again in the same folder; and the licence files,
+//! brought, refreshed and put back. Each scratch key goes with its test, even
+//! one that fails.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -13,17 +14,17 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 use super::facts::{SetupFacts, SetupPlaces, gather};
 use super::module_run::RunPrograms;
-use super::payload::PayloadProgram;
+use super::payload::{PayloadProgram, licence_files};
 use super::steps::{RunEnd, SetupHands};
 use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, hands_for, job_for, made, names_in, outside, payload, places, report, run,
+    SCRATCH_ROOT, ScratchKey, hands_for, installed, job_for, made, names_in, outside, payload, places, report, run,
 };
 use super::test_program::test_program;
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
 use crate::app::start_with_windows::SignInReadings;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::app::uninstall::scratch_uninstall::uninstall_on_scratch;
-use crate::config::{HEXWAY_SHORTCUT, VersionChange, load_state};
+use crate::config::{HEXWAY_SHORTCUT, LICENCE_FILES, VersionChange, load_state, save_install_record};
 use crate::platform::{RunValue, apps_entry_location, read_run_value, snapshot_apps_entry};
 use crate::ui::InstallerFlow;
 
@@ -34,6 +35,7 @@ const ACCENTS_KEY: &str = r"Software\HexwayTestScratchSetupRunAccents\Hexway";
 const HELD_KEY: &str = r"Software\HexwayTestScratchSetupRunHeldRecord\Hexway";
 const ROUND_TRIP_KEY: &str = r"Software\HexwayTestScratchSetupRunRoundTrip\Hexway";
 const STUCK_KEY: &str = r"Software\HexwayTestScratchSetupRunStuck\Hexway";
+const LICENCES_KEY: &str = r"Software\HexwayTestScratchSetupRunLicences\Hexway";
 
 /// Where a test installs: Setup's own default folder, never used, and the
 /// folder picked, `picked` under the scratch folder, made, with `Hexway`
@@ -68,7 +70,7 @@ fn an_update_over_an_installed_folder_replaces_the_program_after_its_save_point(
     assert_eq!((update.flow, update.version_change), (InstallerFlow::Update, Some(VersionChange::Upgrade)));
     assert!(!update.shown.other_build && update.shown.start_menu_recorded, "{:?}", update.shown);
     assert_eq!(pinned, [VersionChange::Upgrade], "the save point before the version change");
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"], "no staging or old program left");
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "no staging or old program left");
     let record = trusted_record_against(&folder, None).expect("still the install");
     assert!(record.version == "1.1.0" && !record.interrupted(), "{record:?}");
     assert!(scratch.path.join("Start menu").join(HEXWAY_SHORTCUT).exists(), "the recorded shortcut kept");
@@ -105,7 +107,7 @@ fn an_install_into_a_folder_with_spaces_and_an_accent_finishes_and_is_named_whol
     let (setting, folder) = setting_and_folder(&scratch, "Jeux et Apps \u{e9}");
     let (fresh, _, _) = gather_and_run(&scratch, ACCENTS_KEY, payload("1.0.0", b""), (&setting, &folder));
     assert_eq!(fresh.flow, InstallerFlow::Install);
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"]);
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]));
     let record = trusted_record_against(&folder, None).expect("the record names its folder");
     assert_eq!(record.folder.as_deref(), Some(folder.to_string_lossy().as_ref()));
     let location = apps_entry_location(ACCENTS_KEY);
@@ -188,7 +190,7 @@ fn an_uninstall_on_scratch_then_an_install_again_round_trips() {
     assert!(!load_state(Some(&state)).shell.kept, "the kept takeover is cleared");
     let (again, _, pinned) = gather_and_run(&scratch, ROUND_TRIP_KEY, first, (&setting, &folder));
     assert_eq!((again.flow, pinned), (InstallerFlow::Install, Vec::new()), "a fresh install again");
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"]);
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]));
     assert_eq!(apps_entry_location(ROUND_TRIP_KEY).as_deref(), Some(folder.to_string_lossy().as_ref()));
 }
 
@@ -214,9 +216,57 @@ fn an_uninstall_stopped_at_the_record_keeps_the_entry_and_the_next_try_finishes_
     assert!(!folder.exists() && apps_entry_location(HELD_KEY).is_none());
 }
 
+/// Whether each licence file in `folder` is the one this Setup carries.
+fn licences_whole(folder: &Path) -> bool {
+    licence_files().iter().all(|file| std::fs::read(folder.join(file.name)).is_ok_and(|bytes| bytes == file.bytes))
+}
+
+#[test]
+fn an_update_brings_the_licence_files_an_older_hexway_had_not_and_refreshes_them() {
+    let scratch = ScratchFolder::new("setup_run_licences");
+    let _key = ScratchKey::new(LICENCES_KEY);
+    let (setting, folder) = setting_and_folder(&scratch, "Apps");
+    gather_and_run(&scratch, LICENCES_KEY, payload("1.0.0", b""), (&setting, &folder));
+    assert!(licences_whole(&folder), "a fresh install places them");
+    // As a Hexway from before them left its folder and its record.
+    let mut record = trusted_record_against(&folder, None).expect("installed");
+    record.programs[0].files.retain(|file| file == "hexway.exe");
+    save_install_record(&folder.join("install.ini"), &record).expect("scratch");
+    for file in LICENCE_FILES {
+        std::fs::remove_file(folder.join(file)).expect("placed");
+    }
+    gather_and_run(&scratch, LICENCES_KEY, payload("1.1.0", b""), (&setting, &folder));
+    assert!(licences_whole(&folder), "the update brings them");
+    let record = trusted_record_against(&folder, None).expect("updated");
+    assert!(LICENCE_FILES.iter().all(|file| record.programs[0].files.iter().any(|name| name == file)), "{record:?}");
+    std::fs::write(folder.join(LICENCE_FILES[1]), b"an older text").expect("scratch");
+    gather_and_run(&scratch, LICENCES_KEY, payload("1.2.0", b""), (&setting, &folder));
+    assert!(licences_whole(&folder), "an older text is replaced");
+}
+
+#[test]
+fn a_run_that_fails_leaves_the_licence_files_as_they_were() {
+    let scratch = ScratchFolder::new("setup_run_licences_undone");
+    let (setting, folder) = setting_and_folder(&scratch, "Apps");
+    std::fs::create_dir_all(&folder).expect("scratch");
+    std::fs::write(folder.join("hexway.exe"), b"old").expect("old program");
+    std::fs::write(folder.join(LICENCE_FILES[0]), b"an older text").expect("one of them");
+    let newer = payload("1.1.0", b"");
+    let facts = gather(newer, folder.clone(), &setting, &SignInReadings::default());
+    let alone = RunPrograms::hexway_alone(newer);
+    let mut hands = hands_for(alone, facts.clone(), outside(&scratch, LICENCES_KEY), &job_for(&facts));
+    hands.0.stage().expect("staged");
+    hands.0.swap().expect("swapped");
+    assert!(licences_whole(&folder));
+    hands.0.unswap();
+    hands.0.unstage();
+    assert_eq!(names_in(&folder), [LICENCE_FILES[0], "hexway.exe"], "the ones the run added went");
+    assert_eq!(std::fs::read(folder.join(LICENCE_FILES[0])).expect("put back"), b"an older text");
+}
+
 #[test]
 fn every_scratch_key_stays_under_the_test_root() {
-    for key in [UPDATE_KEY, BUILD_KEY, ACCENTS_KEY, ROUND_TRIP_KEY, STUCK_KEY, HELD_KEY] {
+    for key in [UPDATE_KEY, BUILD_KEY, ACCENTS_KEY, ROUND_TRIP_KEY, STUCK_KEY, HELD_KEY, LICENCES_KEY] {
         assert!(key.starts_with(SCRATCH_ROOT) && key.starts_with(r"Software\HexwayTest"), "{key}");
     }
 }

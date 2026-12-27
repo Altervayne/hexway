@@ -39,6 +39,17 @@ pub(in crate::app::state) fn not_saved_words(file: SettingsFile) -> TextKey {
     }
 }
 
+/// What the status line says when a change to the side `file` is not saved
+/// because the line that names its module is gone from it.
+pub(in crate::app::state) fn lost_header_words(file: SettingsFile) -> TextKey {
+    match file {
+        SettingsFile::Hexspan => copy::HEXSPAN_LOST_HEADER,
+        SettingsFile::Hexsnap => copy::HEXSNAP_LOST_HEADER,
+        SettingsFile::Hexboard => copy::HEXBOARD_LOST_HEADER,
+        SettingsFile::Hexway | SettingsFile::Hexpick => copy::SCREEN_TOOLS_LOST_HEADER,
+    }
+}
+
 /// What the status line says when another program kept the side `file`
 /// busy, naming its program.
 pub(in crate::app::state) fn in_use_words(file: SettingsFile) -> TextKey {
@@ -150,7 +161,7 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{SIDES, in_use_words, not_saved_words, settings_file_of, unreadable_words};
+    use super::{SIDES, in_use_words, lost_header_words, not_saved_words, settings_file_of, unreadable_words};
     use crate::app::state::hexpick_files::SettingsFile;
     use crate::config::{HEXBOARD_FILE, HEXPICK_FILE, HEXSNAP_FILE, HEXSPAN_FILE, SIDE_FILES};
     use crate::locale::Catalog;
@@ -177,6 +188,9 @@ mod tests {
             for words in [english.text(not_saved_words(file)), english.text(unreadable_words(file))] {
                 assert!(words.starts_with(&format!("{program}'s settings")) && others.iter().all(|other| !words.contains(other)), "{words}");
             }
+            let lost = english.text(lost_header_words(file));
+            let header = SIDES.iter().zip(SIDE_FILES).find(|(side, _)| **side == file).expect("a side").1.header;
+            assert!(lost.starts_with(&format!("{program}'s file")) && lost.contains(&format!("[{header}]")), "{lost}");
             let in_use = english.text(in_use_words(file));
             assert!(in_use.contains(&format!("{program}'s settings")) && others.iter().all(|other| !in_use.contains(other)), "{in_use}");
         }

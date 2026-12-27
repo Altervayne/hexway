@@ -1,7 +1,8 @@
 //! The first page's folder line and option lines, measured and drawn. The
 //! folder line wraps its sentence at the spaces, with Default folder and
 //! Change... at its end, small and centred on the sentence, and its refusals
-//! under both across the card. An option line is 36 DIP at least: the label
+//! under both across the card. The licence line is built the same, quiet, with
+//! the button that opens it. An option line is 36 DIP at least: the label
 //! with an aside on its line, quiet lines under it, and the checkbox at its
 //! end, centred on the label's line so it never moves when a quiet line
 //! opens under it. The whole line toggles its box.
@@ -10,7 +11,7 @@
 use super::InstallerView;
 use super::copy;
 use super::page::Part;
-use super::part_draw::{BODY_LINE, CAPTION_LINE, lines_of};
+use super::part_draw::{BODY_LINE, CAPTION_LINE, draw_lines, lines_of};
 use super::row_draw::LOGO_ROOM;
 use super::target::Target;
 use crate::render::theme::Palette;
@@ -46,7 +47,7 @@ impl InstallerView {
         buttons
     }
 
-    /// The room the folder's buttons take, their gap before them included.
+    /// The room a line's buttons take, their gap before them included.
     fn buttons_room(&self, context: &RenderContext<'_>, buttons: &[(&str, Target)]) -> f32 {
         if buttons.is_empty() {
             return 0.0;
@@ -92,6 +93,24 @@ impl InstallerView {
         }
         let sentence_bottom = top + sentence.len().max(1) as f32 * BODY_LINE;
         let center = (top + sentence_bottom) / 2.0;
+        self.draw_end_buttons(context, palette, &buttons, *disabled, (right, center))?;
+        let mut below = sentence_bottom;
+        for note in notes {
+            below = self.draw_refusal(context, palette, &note.text, (left, below + NOTE_GAP, right), note.try_again)?;
+        }
+        Ok(())
+    }
+
+    /// Draw a line's small `buttons`, the last ending at `right`, centred on
+    /// `center`; one that is `disabled` answers nothing.
+    fn draw_end_buttons(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        buttons: &[(&str, Target)],
+        disabled: bool,
+        (right, center): (f32, f32),
+    ) -> Result<(), RenderError> {
         let mut button_right = right;
         for (label, target) in buttons.iter().rev() {
             let width = button_width(context, label, true);
@@ -104,20 +123,44 @@ impl InstallerView {
             let state = ButtonState {
                 hovered: self.hover == Some(*target),
                 pressed: self.pressed == Some(*target),
-                disabled: *disabled,
+                disabled,
                 small: true,
             };
             draw_button(context, palette, self.style, button, label, ButtonKind::Plain, state)?;
-            if !*disabled {
+            if !disabled {
                 self.hits.push((button, *target));
             }
             button_right = button.left - BUTTON_GAP;
         }
-        let mut below = sentence_bottom;
-        for note in notes {
-            below = self.draw_refusal(context, palette, &note.text, (left, below + NOTE_GAP, right), note.try_again)?;
-        }
         Ok(())
+    }
+
+    /// The licence line's words and its button, at `width`.
+    fn licence_line(&self, context: &RenderContext<'_>, text: &str, width: f32) -> (Vec<String>, [(&'static str, Target); 1]) {
+        let button = [(self.catalog.text(copy::READ_LICENCE), Target::ReadLicence)];
+        let room = width - PADDING.0 * 2.0 - self.buttons_room(context, &button);
+        (lines_of(context, text, TextStyle::Body, room), button)
+    }
+
+    /// How tall the licence line draws at `width`.
+    pub(super) fn licence_height(&self, context: &RenderContext<'_>, text: &str, width: f32) -> f32 {
+        let (lines, _) = self.licence_line(context, text, width);
+        (PADDING.1 * 2.0 + lines.len().max(1) as f32 * BODY_LINE).max(LEAST)
+    }
+
+    /// Draw the licence line in `bounds`, recording its button.
+    pub(super) fn draw_licence(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        text: &str,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let (left, right) = (bounds.left + PADDING.0, bounds.right - PADDING.0);
+        let (lines, button) = self.licence_line(context, text, bounds.width());
+        let style = (TextStyle::Body, BODY_LINE, palette.text_secondary);
+        draw_lines(context, &lines, style, (left, bounds.top + PADDING.1, right))?;
+        self.draw_end_buttons(context, palette, &button, false, (right, (bounds.top + bounds.bottom) / 2.0))
     }
 
     /// The room an option line's words take beside its checkbox.

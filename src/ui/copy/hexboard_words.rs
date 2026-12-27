@@ -95,10 +95,14 @@ pub const BOARD_NEVER: TextKey = TextKey::new("hexboard.never");
 pub const BOARD_NEVER_DONE: TemplateKey<1> = TemplateKey::new("hexboard.never_done", ["app"]);
 pub const BOARD_NEVER_FAILED: TextKey = TextKey::new("hexboard.never_failed");
 pub const BOARD_NEVER_UNSAVED: TextKey = TextKey::new("hexboard.never_unsaved");
+/// The same, when the line that names Hexboard is gone from its file.
+pub const BOARD_NEVER_LOST_HEADER: TextKey = TextKey::new("hexboard.never_lost_header");
 /// An answer about recording that the file does not hold, said on the status
 /// line once the panel closed.
 pub const BOARD_OFF_UNSAVED: TextKey = TextKey::new("hexboard.off_unsaved");
 pub const BOARD_ON_UNSAVED: TextKey = TextKey::new("hexboard.on_unsaved");
+pub const BOARD_OFF_LOST_HEADER: TextKey = TextKey::new("hexboard.off_lost_header");
+pub const BOARD_ON_LOST_HEADER: TextKey = TextKey::new("hexboard.on_lost_header");
 /// What is asked before the history is cleared, and what came of it.
 pub const BOARD_CLEAR_ASK: TextKey = TextKey::new("hexboard.clear_ask");
 pub const BOARD_CLEAR_ASK_ALL: TextKey = TextKey::new("hexboard.clear_ask_all");

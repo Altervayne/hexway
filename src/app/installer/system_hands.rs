@@ -1,7 +1,7 @@
 //! Setup's hands on this PC: the install folder, checked, made and probed,
-//! the program files, Hexway's and each module's, through `Staging` as one
-//! set, the running programs through their hosts, the settings' save point,
-//! the record beside the programs, the shortcuts through `RunLinks`, the
+//! the program files, Hexway's and each module's, and the licence files, through
+//! `Staging` as one set, the running programs through their hosts, the settings'
+//! save point, the record beside them, the shortcuts through `RunLinks`, the
 //! Installed apps entry, Start with Windows, and starting Hexway. Each keeps
 //! what its undo needs and puts each step and failure, in Windows' own
 //! words, in the run's report. Paths are the install folder and the places
@@ -162,7 +162,7 @@ impl SetupHands for SystemHands {
                 link.say(|work| work.fraction = fraction);
             }
         };
-        let placed: Vec<_> = self.programs.placed().collect();
+        let placed: Vec<_> = self.programs.files().collect();
         let staged = self.staging.stage(&placed, &mut progress, &|| link.stopped());
         self.report.checked("hexway: staging the new programs", staged).map_err(|error| error.failure)
     }

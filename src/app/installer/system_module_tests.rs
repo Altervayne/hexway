@@ -18,7 +18,7 @@ use super::link_plan::link_plan;
 use super::module_run::{ModuleRun, RunPrograms, module_wish};
 use super::steps::RunEnd;
 use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, job_for, made, names_in, outside, payload, places, program_named, report, run_programs,
+    SCRATCH_ROOT, ScratchKey, installed, job_for, made, names_in, outside, payload, places, program_named, report, run_programs,
 };
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
 use crate::app::start_with_windows::SignInReadings;
@@ -101,7 +101,7 @@ fn a_fresh_install_with_all_places_each_program_and_its_own_entry() {
     let (setting, folder) = setting_and_folder(&scratch);
     let (facts, record) = install(&scratch, FRESH_KEY, (&setting, &folder), ("1.1.0", ALL));
     assert_eq!(facts.flow, InstallerFlow::Install);
-    let placed = ["hexpick.exe", "hexsnap.exe", "hexspan.exe", "hexway.exe", "install.ini"];
+    let placed = installed(&["hexpick.exe", "hexsnap.exe", "hexspan.exe", "hexway.exe", "install.ini"]);
     assert_eq!(names_in(&folder), placed, "no staging left");
     assert!(std::fs::read(folder.join("hexsnap.exe")).expect("placed").ends_with(b"hexsnap 1.1.0"));
     assert!(std::fs::read(folder.join("hexspan.exe")).expect("placed").ends_with(b"hexspan 1.1.0"));
@@ -134,7 +134,7 @@ fn either_module_installs_alone_and_neither_leaves_hexway_alone() {
         let _key = ScratchKey::new(ALONE_KEY);
         let (setting, folder) = setting_and_folder(&scratch);
         let (_, record) = install(&scratch, ALONE_KEY, (&setting, &folder), ("1.1.0", ticks));
-        assert_eq!(names_in(&folder), [file, "hexway.exe", "install.ini"], "{name}");
+        assert_eq!(names_in(&folder), installed(&[file, "hexway.exe", "install.ini"]), "{name}");
         assert_eq!(entries(&scratch), [entry, "Hexway.lnk"], "{name}");
         assert_eq!(record.programs.len(), 2, "{name}: Hexway and the one module");
     }
@@ -142,7 +142,7 @@ fn either_module_installs_alone_and_neither_leaves_hexway_alone() {
     let _key = ScratchKey::new(UNTICKED_KEY);
     let (setting, folder) = setting_and_folder(&scratch);
     let (_, record) = install(&scratch, UNTICKED_KEY, (&setting, &folder), ("1.1.0", NEITHER));
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"]);
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]));
     assert_eq!(entries(&scratch), ["Hexway.lnk"]);
     for token in ["hexpick", "hexsnap", "hexspan"] {
         assert!(record_of(&record, token).is_none(), "{token}");
@@ -170,7 +170,7 @@ fn an_update_keeps_all_and_never_puts_back_an_entry_the_person_deleted() {
         assert_eq!((kept.version.as_str(), kept.shortcuts.len()), ("1.2.0", 0), "{token}");
     }
     let names = names_in(&folder);
-    let placed = ["hexpick.exe", "hexsnap.exe", "hexspan.exe", "hexway.exe", "install.ini"];
+    let placed = installed(&["hexpick.exe", "hexsnap.exe", "hexspan.exe", "hexway.exe", "install.ini"]);
     assert_eq!(names, placed, "no staging or old copy left");
 }
 
@@ -191,7 +191,7 @@ fn an_update_that_adds_hexsnap_writes_its_entry_beside_hexway_s_and_none_when_he
     let (_, record) = install(&bare, ADDED_KEY, (&setting, &folder), ("1.2.0", SPAN_ONLY));
     assert!(entries(&bare).is_empty(), "Hexway has no entry, so Hexspan gets none");
     assert!(record_of(&record, "hexspan").expect("added").shortcuts.is_empty());
-    assert_eq!(names_in(&folder), ["hexspan.exe", "hexway.exe", "install.ini"]);
+    assert_eq!(names_in(&folder), installed(&["hexspan.exe", "hexway.exe", "install.ini"]));
 }
 
 #[test]
@@ -239,21 +239,21 @@ fn unticking_an_installed_module_removes_its_program_and_entry_and_leaves_the_ot
     std::fs::write(folder.join("notes.txt"), b"mine").expect("the person's file");
     let (_, record) = install(&scratch, UNTICK_KEY, (&setting, &folder), ("1.2.0", [true, false, true, false]));
     let names = names_in(&folder);
-    assert_eq!(names, ["hexpick.exe", "hexspan.exe", "hexway.exe", "install.ini", "notes.txt"], "hexsnap.exe went");
+    assert_eq!(names, installed(&["hexpick.exe", "hexspan.exe", "hexway.exe", "install.ini", "notes.txt"]), "hexsnap.exe went");
     assert_eq!(entries(&scratch), ["Hexpick.lnk", "Hexspan.lnk", "Hexway.lnk"], "Hexsnap's entry went alone");
     assert!(record_of(&record, "hexsnap").is_none(), "no longer recorded: {record:?}");
     assert!(record_of(&record, "hexpick").is_some() && record_of(&record, "hexspan").is_some());
     assert!(report(&scratch).contains("hexway: Hexsnap: Remove"), "{}", report(&scratch));
     let (_, record) = install(&scratch, UNTICK_KEY, (&setting, &folder), ("1.2.0", SPAN_ONLY));
     let names = names_in(&folder);
-    assert_eq!(names, ["hexspan.exe", "hexway.exe", "install.ini", "notes.txt"], "hexpick.exe and its kept copy went");
+    assert_eq!(names, installed(&["hexspan.exe", "hexway.exe", "install.ini", "notes.txt"]), "hexpick.exe and its kept copy went");
     assert_eq!(entries(&scratch), ["Hexspan.lnk", "Hexway.lnk"], "Hexpick's entry went, Hexspan's stays");
     assert!(record_of(&record, "hexpick").is_none(), "no longer recorded: {record:?}");
     assert!(record_of(&record, "hexspan").is_some());
     let said = report(&scratch);
     assert!(said.contains("hexway: Hexpick: Remove") && said.contains("hexway: Hexspan: Place"), "{said}");
     let (_, record) = install(&scratch, UNTICK_KEY, (&setting, &folder), ("1.2.0", NEITHER));
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini", "notes.txt"]);
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini", "notes.txt"]));
     assert_eq!(entries(&scratch), ["Hexway.lnk"]);
     assert!(record_of(&record, "hexspan").is_none());
 }

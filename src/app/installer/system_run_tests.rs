@@ -15,7 +15,7 @@ use super::payload::PayloadProgram;
 use super::steps::{RunEnd, run_install};
 use super::steps_harness::fresh;
 use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, hands_for, names_in, outside, payload, places, report, run,
+    SCRATCH_ROOT, ScratchKey, hands_for, installed, names_in, outside, payload, places, report, run,
 };
 use super::test_program::test_program;
 use crate::app::install_folder::{resolved_folder, same_path_text, trusted_record_against};
@@ -56,7 +56,7 @@ fn a_fresh_install_in_the_default_folder_finishes_and_is_the_install() {
     assert_eq!((case.missing, case.problem, case.no_start_entry), (LinksMissing::default(), None, false));
     let default = resolved_folder(&scratch.path).expect("scratch").join(r"Local\Programs\Hexway");
     assert!(same_path_text(&folder, &default) && !folder.to_string_lossy().starts_with(r"\\?\"), "{}", folder.display());
-    assert_eq!(names_in(&folder), ["hexway.exe", "install.ini"], "no staging or probe left");
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "no staging or probe left");
     assert!(std::fs::read(folder.join("hexway.exe")).expect("placed") == test_program(), "the program placed whole");
     let record = trusted_record_against(&folder, None).expect("the record names its folder");
     assert!(!record.interrupted() && record.version == "1.0.0", "{record:?}");

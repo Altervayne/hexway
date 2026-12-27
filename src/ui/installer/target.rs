@@ -60,6 +60,8 @@ pub(in crate::ui) enum Target {
     /// The folder line's buttons.
     DefaultFolder,
     ChangeFolder,
+    /// The licence line's button.
+    ReadLicence,
     /// The language switch's option at this index.
     Language(usize),
 }
@@ -77,6 +79,7 @@ impl Target {
                 | Target::TryAgainSpace
                 | Target::DefaultFolder
                 | Target::ChangeFolder
+                | Target::ReadLicence
         )
     }
 
@@ -84,7 +87,12 @@ impl Target {
     pub(in crate::ui) fn in_body(self) -> bool {
         matches!(
             self,
-            Target::Check(_) | Target::Info | Target::TryAgainSpace | Target::DefaultFolder | Target::ChangeFolder
+            Target::Check(_)
+                | Target::Info
+                | Target::TryAgainSpace
+                | Target::DefaultFolder
+                | Target::ChangeFolder
+                | Target::ReadLicence
         )
     }
 }
@@ -117,6 +125,8 @@ pub enum InstallerAction {
     Finish { open_now: bool },
     RecheckSpace,
     OpenDownloadPage,
+    /// Show the licence this Setup carries.
+    ReadLicence,
     OpenFolder,
     OpenTaskbarSettings,
     Uninstall { remove_settings: bool },

@@ -4,6 +4,7 @@
 //! and drawing all read this one table, so a row is described once.
 
 // Submodules.
+mod licence_row;
 mod row_id;
 
 // -- Crate Imports --
@@ -13,6 +14,8 @@ use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP};
 use super::start_rows::START;
 use super::pages::Page;
 use super::screen_rows::SCREENS;
+pub use licence_row::LicenceFacts;
+pub(in crate::ui) use licence_row::LicenceRow;
 pub(in crate::ui) use row_id::RowId;
 use crate::config::SettingKey;
 use crate::locale::TextKey;

@@ -15,6 +15,7 @@ use super::drive::Effect;
 use super::follow_flight::{Stage, first_at, landing, settle};
 use super::follow_state::{FollowCopy, Shown, follow_copy};
 use super::noting::Kept;
+use super::outside::Outside;
 use crate::platform::{ImagePixels, SystemEvent, clipboard_sequence, copy_image, copy_image_unlisted};
 
 impl AppState {
@@ -87,10 +88,8 @@ impl AppState {
     /// goes to the clipboard.
     pub(super) fn follow_ended(&mut self, index: Option<usize>, editor: u32, copy: FollowCopy, shown: Option<Shown>) {
         let flights = &mut self.snap_editors.outputs.flights;
-        if let Some(index) = index {
-            flights.remove(index);
-        }
-        self.follow_copied(editor, copy, shown);
+        let listed = index.is_some_and(|index| flights.remove(index).listed);
+        self.follow_copied(editor, copy, shown, listed);
         let flights = &mut self.snap_editors.outputs.flights;
         let Some(next) = settle(flights, editor, copy) else {
             return;
@@ -100,15 +99,30 @@ impl AppState {
         }
     }
 
-    /// What came of editor `editor`'s copy, the document as `shown`. A copy
-    /// the clipboard took gives the follows under way its number.
-    pub(super) fn follow_copied(&mut self, editor: u32, copy: FollowCopy, shown: Option<Shown>) -> Effect {
+    /// The copies of editor `editor`'s image the clipboard took since the
+    /// last drain are heard now: its close reads what the clipboard holds.
+    pub(super) fn hear_followed(&mut self, editor: u32) {
+        let answers = std::mem::take(&mut *self.snap_editors.outputs.outside.borrow_mut());
+        for (from, answer) in answers {
+            match answer {
+                Outside::Followed(copy, shown, listed) if from == editor => {
+                    self.follow_copied(editor, copy, shown, listed);
+                }
+                answer => self.snap_editors.outputs.outside.borrow_mut().push((from, answer)),
+            }
+        }
+    }
+
+    /// What came of editor `editor`'s copy, the document as `shown`, `listed`
+    /// in the clipboard history or kept out of it. A copy the clipboard took
+    /// gives the follows under way its number.
+    pub(super) fn follow_copied(&mut self, editor: u32, copy: FollowCopy, shown: Option<Shown>, listed: bool) -> Effect {
         let outputs = &mut self.snap_editors.outputs;
         if let FollowCopy::Copied(sequence) = copy {
             outputs.flights.iter_mut().filter(|flight| flight.editor == editor).for_each(|flight| flight.held = sequence);
         }
         if let Some(follow) = outputs.follows.iter_mut().find(|follow| follow.editor == editor) {
-            follow.copied(copy, shown);
+            follow.copied(copy, shown, listed);
         }
         Effect::Quiet
     }

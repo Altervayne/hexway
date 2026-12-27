@@ -21,6 +21,7 @@ mod apps_entry_values;
 mod bare_name;
 #[cfg(test)]
 mod install_record_tests;
+mod licence_files;
 mod module_programs;
 mod module_set;
 #[cfg(test)]
@@ -31,6 +32,7 @@ pub use apps_entry_values::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
 };
 pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
+pub use licence_files::{LICENCE_FILE, LICENCE_FILES, THIRD_PARTY_FILE};
 pub use module_programs::{HEXBOARD_PROGRAM, MODULE_PROGRAMS, ModuleEntry, ModuleProgram, product_folder_names};
 #[cfg(test)]
 pub use module_programs::{HEXPICK_PROGRAM, HEXSPAN_PROGRAM};

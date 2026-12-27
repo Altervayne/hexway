@@ -132,6 +132,10 @@ impl AppState {
             SettingsAction::OpenPath(path) => {
                 self.request_launch("the folder", LaunchRequest::open(path));
             }
+            SettingsAction::OpenTextFile(path) => {
+                let notepad = LaunchRequest::open(r"%SystemRoot%\System32\notepad.exe");
+                self.request_launch("the licence file", LaunchRequest { arguments: vec![path], ..notepad });
+            }
             SettingsAction::OpenWindowsPage(page) => self.request_launch(page, LaunchRequest::open(page)),
             SettingsAction::OpenModulesHistory => self.open_modules_history(),
             SettingsAction::KeepModulesList { closed } => self.keep_modules_list(closed),

@@ -9,6 +9,7 @@ use super::AppState;
 use super::bar_parts::bar_screens;
 use super::settings_window::Pane;
 use super::hive_words::SUGGESTED_NAME;
+use crate::app::licence_beside::licence_facts;
 use crate::app::theme_choice::{colours_model, preset_samples};
 use crate::app::uninstall::is_installed_copy;
 use crate::config::{Details, SettingKey, StatusIcons, default_config_path, default_trust_path, set_by_hand};
@@ -67,6 +68,7 @@ impl AppState {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             routine_running: self.runs.runner.is_running(),
             installed: is_installed_copy(),
+            licences: licence_facts(),
             bar_screens: bar_screens(&self.bars),
             windows_language: self.language.windows_choice_name(),
             screens,

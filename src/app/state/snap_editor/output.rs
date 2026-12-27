@@ -190,7 +190,7 @@ impl AppState {
             let effect = match answer {
                 Outside::Picked(picked) => self.snap_editors.outputs.step(editor, |output| output.picked(picked)),
                 Outside::Copied(copied) => self.snap_editors.outputs.step(editor, |output| output.copied(copied)),
-                Outside::Followed(copy, shown) => self.follow_copied(editor, copy, shown),
+                Outside::Followed(copy, shown, listed) => self.follow_copied(editor, copy, shown, listed),
                 Outside::Landed(copy, shown) => self.follow_landed(editor, copy, shown),
                 Outside::Kept(kept) => self.keep_followed(editor, kept),
             };

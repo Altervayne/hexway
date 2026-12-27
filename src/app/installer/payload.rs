@@ -1,15 +1,15 @@
 //! The programs this Setup carries: the release `hexway.exe` and each
-//! module's own program, built into the setup's own data with their SHA-256 and
-//! their version, as the build wrote them. Before the first page every one
-//! is hashed again: one damaged program is a damaged download, which shows
-//! as damaged and installs nothing. That checks each file is whole; it
-//! proves nothing about who made it.
+//! module's own program, and the licence files, built into the setup's own data
+//! with their SHA-256 and their version, as the build wrote them. Before the
+//! first page every one is hashed again: one damaged file is a damaged download,
+//! which shows as damaged and installs nothing. That checks each file is whole;
+//! it proves nothing about who made it.
 
 // -- Crate Imports --
 use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS, ModuleProgram};
 use crate::sha256::sha256_hex;
 
-/// One program the setup carries.
+/// One file the setup carries: a program, or a licence file.
 pub(super) struct PayloadProgram {
     pub(super) name: &'static str,
     pub(super) bytes: &'static [u8],
@@ -17,15 +17,14 @@ pub(super) struct PayloadProgram {
     pub(super) version: &'static str,
 }
 
-// The build writes `PAYLOAD`, empty when it was asked for none, and
-// `DOWNLOAD_PAGE`, the page a damaged download points to when the release
+// The build writes `PAYLOAD`, empty when it was asked for none, `LICENCES`,
+// and `DOWNLOAD_PAGE`, the page a damaged download points to when the release
 // names one.
 include!(concat!(env!("OUT_DIR"), "/payload.rs"));
 
-/// The program Hexway, when the setup carries it and every other program
-/// whole.
+/// The program Hexway, when the setup carries it and every other file whole.
 pub(super) fn checked_payload() -> Option<&'static PayloadProgram> {
-    checked(PAYLOAD)
+    checked(PAYLOAD).filter(|_| LICENCES.iter().all(is_whole))
 }
 
 fn checked(payload: &'static [PayloadProgram]) -> Option<&'static PayloadProgram> {
@@ -33,6 +32,11 @@ fn checked(payload: &'static [PayloadProgram]) -> Option<&'static PayloadProgram
         return None;
     }
     payload.iter().find(|program| program.name == HEXWAY_PROGRAM)
+}
+
+/// The licence files, which every run places beside the programs.
+pub(super) fn licence_files() -> &'static [PayloadProgram] {
+    LICENCES
 }
 
 /// A module this setup carries: with its own program, or with none when it is
@@ -70,8 +74,8 @@ pub(super) fn download_page() -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PayloadProgram, checked, is_whole, modules_in};
-    use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS};
+    use super::{PayloadProgram, checked, is_whole, licence_files, modules_in};
+    use crate::config::{HEXWAY_PROGRAM, LICENCE_FILES, MODULE_PROGRAMS};
 
     const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -104,6 +108,17 @@ mod tests {
         let list = &source[start..start + source[start..].find("];").expect("its end")];
         for name in std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file)) {
             assert!(list.contains(&format!("{name:?}")), "{name} is missing from build/payload.rs PROGRAMS");
+        }
+    }
+
+    #[test]
+    fn every_build_carries_the_licence_files_whole_as_they_are_in_the_source() {
+        let carried = licence_files();
+        assert!(carried.iter().map(|file| file.name).eq(LICENCE_FILES), "each once, in order");
+        for file in carried {
+            assert!(is_whole(file), "{}", file.name);
+            let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file.name);
+            assert!(std::fs::read(source).expect("at the root of the source") == file.bytes, "{}", file.name);
         }
     }
 

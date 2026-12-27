@@ -14,7 +14,7 @@
 use super::copy;
 use super::model::SettingsModel;
 use super::pages::Page;
-use super::rows::RowId;
+use super::rows::{LicenceRow, RowId};
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
 use super::colours::{filling, glass_reason, glass_revealer, pictured, previewed_ground, solid_condition};
@@ -57,6 +57,7 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         // Nothing to choose between.
         RowId::NotConnected => !model.remembered.is_empty(),
         RowId::EdgeEverywhere => bar.is_some() && model.screens.len() > 1,
+        RowId::Licence(LicenceRow::Source) => model.licences.source.is_some(),
         // The first run's own rows.
         RowId::StartEmpty => model.start_seed,
         RowId::Handover if page == Page::GetStarted => model.handover.is_some(),
@@ -196,6 +197,8 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
         (RowId::Handover, _) if model.handover.is_none() && page != Page::GetStarted => held(copy::NOTHING_TO_MOVE, None),
         (RowId::HiveHotkeysEmpty, _) => held(copy::HIVE_HOTKEYS_EMPTY, Some(Page::Hives)),
         (RowId::Uninstall, _) if !model.installed => held(copy::NOT_INSTALLED, None),
+        (RowId::Licence(LicenceRow::Hexway), _) if model.licences.licence.is_none() => held(copy::NO_LICENCE_FILE, None),
+        (RowId::Licence(LicenceRow::ThirdParty), _) if model.licences.third_party.is_none() => held(copy::NO_LICENCE_FILE, None),
         (RowId::TrayIcons, _) if model.calendar.tray.is_empty() && !replaces(model) => {
             held(copy::TRAY_BESIDE, Some(Page::Taskbar))
         }

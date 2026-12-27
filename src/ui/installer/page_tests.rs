@@ -40,7 +40,7 @@ pub(super) fn lines(spec: &PageSpec) -> Vec<(String, LineLook)> {
         .filter_map(|part| match part {
             Part::Line { text, look, .. } => Some((text.clone(), *look)),
             Part::Where { text, .. } => Some((text.clone(), LineLook::Plain)),
-            Part::Row { .. } | Part::Check { .. } => None,
+            Part::Row { .. } | Part::Check { .. } | Part::Licence(_) => None,
         })
         .collect()
 }
@@ -59,8 +59,8 @@ fn a_fresh_install_shows_where_it_goes_and_start_with_windows_follows_another_co
     assert_eq!(page.heading, "Install Hexway 1.1.0");
     assert_eq!(page.leads.len(), 2);
     assert!(lines(&page)[0].0.starts_with(r"Installs in C:\Users\Me\AppData\Local\Programs\Hexway (8.7 MB)"));
-    let Some(Part::Check { check, on, below, .. }) = page.card.get(page.card.len() - 2) else {
-        panic!("Start with Windows comes before the quiet line: {:?}", page.card);
+    let Some(Part::Check { check, on, below, .. }) = page.card.iter().rev().find(|part| matches!(part, Part::Check { .. })) else {
+        panic!("Start with Windows is the last box: {:?}", page.card);
     };
     assert_eq!((*check, *on), (CheckId::StartWithWindows, true));
     assert_eq!(below, &["Start with Windows will open the installed Hexway."], "the value is pointed at this install");

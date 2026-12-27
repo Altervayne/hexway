@@ -6,11 +6,12 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::hexpick_files::{SettingsFile, SideSaved};
+use super::answer_save::unsaved_words;
 use super::moment;
 use super::person_acts::PersonAct;
 use crate::config::{exclusion_operations, exclusion_record};
 use crate::ui::BoardPanel;
-use crate::ui::copy::{BOARD_NEVER_DONE, BOARD_NEVER_FAILED, BOARD_NEVER_UNSAVED, Phrase};
+use crate::ui::copy::{BOARD_NEVER_DONE, BOARD_NEVER_FAILED, Phrase};
 
 /// The seconds the panel says that an app is left out.
 const NEVER_SHOWN: u8 = 6;
@@ -69,7 +70,7 @@ impl AppState {
             let record = exclusion_record(&left.program).unwrap_or_default();
             match self.settings_app.hexboard.saved(&record, given_up) {
                 SideSaved::OnItsWay => self.hexboard.leaving.push(left),
-                SideSaved::Unsaved => self.say_or_keep(BOARD_NEVER_UNSAVED),
+                SideSaved::Unsaved => self.say_or_keep_as(unsaved_words(self.settings_app.hexboard.lost_header())),
                 SideSaved::Saved => {
                     if left.remove {
                         self.hexboard.end_hold(moment());

@@ -21,6 +21,7 @@ mod install_folder;
 mod installer;
 mod installer_window;
 mod launch_mode;
+mod licence_beside;
 mod loop_worker;
 mod module_history;
 mod module_presence;

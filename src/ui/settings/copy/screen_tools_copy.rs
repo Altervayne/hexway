@@ -95,19 +95,24 @@ pub const STEP_FAVOURITE_REMOVED: TemplateKey<1> = TemplateKey::new("settings.st
 /// On the status line: a change to Hexpick's file could not be saved, so it
 /// holds until Hexway quits.
 pub const SCREEN_TOOLS_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.not_saved");
+/// The same, when the line that names the module is gone from its file.
+pub const SCREEN_TOOLS_LOST_HEADER: TextKey = TextKey::new("settings.screen_tools.lost_header");
 /// The same, when the file on disk cannot be read, so it is left as it is.
 pub const SCREEN_TOOLS_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.unreadable");
 /// The same, when another program kept the file busy through every try.
 pub const SCREEN_TOOLS_IN_USE: TextKey = TextKey::new("settings.screen_tools.in_use");
-/// The three, for Hexspan's file.
+/// The four, for Hexspan's file.
 pub const HEXSPAN_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexspan_not_saved");
+pub const HEXSPAN_LOST_HEADER: TextKey = TextKey::new("settings.screen_tools.hexspan_lost_header");
 pub const HEXSPAN_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexspan_unreadable");
 pub const HEXSPAN_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexspan_in_use");
-/// The three, for Hexsnap's file.
+/// The four, for Hexsnap's file.
 pub const HEXSNAP_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexsnap_not_saved");
+pub const HEXSNAP_LOST_HEADER: TextKey = TextKey::new("settings.screen_tools.hexsnap_lost_header");
 pub const HEXSNAP_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexsnap_unreadable");
 pub const HEXSNAP_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexsnap_in_use");
-/// The three, for Hexboard's file.
+/// The four, for Hexboard's file.
 pub const HEXBOARD_NOT_SAVED: TextKey = TextKey::new("settings.screen_tools.hexboard_not_saved");
+pub const HEXBOARD_LOST_HEADER: TextKey = TextKey::new("settings.screen_tools.hexboard_lost_header");
 pub const HEXBOARD_UNREADABLE: TextKey = TextKey::new("settings.screen_tools.hexboard_unreadable");
 pub const HEXBOARD_IN_USE: TextKey = TextKey::new("settings.screen_tools.hexboard_in_use");

@@ -71,6 +71,7 @@ impl InstallerView {
             }
             Part::Row { .. } => self.row_height(context, part, width),
             Part::Where { .. } => self.where_height(context, part, width),
+            Part::Licence(text) => self.licence_height(context, text, width),
             Part::Check { .. } => self.check_height(context, part, width),
         }
     }
@@ -116,6 +117,7 @@ impl InstallerView {
             }
             Part::Row { .. } => self.draw_row(context, palette, part, bounds),
             Part::Where { .. } => self.draw_where(context, palette, part, bounds),
+            Part::Licence(text) => self.draw_licence(context, palette, text, bounds),
             Part::Check { .. } => self.draw_check(context, palette, part, bounds),
         }
     }

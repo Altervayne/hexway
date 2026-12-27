@@ -258,7 +258,7 @@ fn every_page_draws_in_both_styles_and_on_a_short_screen() {
     let device = RenderDevice::new().expect("a render device");
     for (catalog, _) in shipped() {
         for model in every_model() {
-            for (style, height) in [(BarStyle::Premium, 440.0), (BarStyle::Console, 416.0)] {
+            for (style, height) in [(BarStyle::Premium, 472.0), (BarStyle::Console, 416.0)] {
                 let mut view = InstallerView::new(model.clone(), catalog, style, Duration::from_millis(500));
                 view.set_size(LogicalSize { width: 600.0, height });
                 view.choices = every_choice();

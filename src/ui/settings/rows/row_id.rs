@@ -69,9 +69,10 @@ pub(in crate::ui) enum RowId {
     ResetAll,
     Folders,
     Quit,
-    /// About's Installation group: Hexway's version, and the uninstaller.
+    /// About's Installation group, and its Licences group.
     Version,
     Uninstall,
+    Licence(super::LicenceRow),
     Language,
     /// The page's own "Reset ... to defaults" row.
     ResetPage(Page),
@@ -199,13 +200,12 @@ pub(in crate::ui) enum RowId {
     RingName,
     /// The Modules page's cards.
     ModuleCards,
-    /// Hexpick's shortcut and copy format; Hexspan's, its unit and snapping.
+    /// Hexpick's shortcut and copy format; Hexspan's, its unit and snapping; Hexboard's.
     PickHotkey,
     CopyFormat,
     MeasureHotkey,
     RulerUnit,
     SnapToEdges,
-    /// Hexboard's.
     Board(super::super::module_rows::BoardRow),
     /// Hexsnap's rows, in its page's order: its captures', then from
     /// `RecordFolder` its recordings'.

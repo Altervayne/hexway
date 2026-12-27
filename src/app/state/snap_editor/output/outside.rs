@@ -34,8 +34,9 @@ pub(super) enum Outside {
     Picked(Result<Option<PathBuf>, String>),
     Copied(Result<(), CopyFailure>),
     /// The clipboard took the editor's image, showing the document as
-    /// given, or the capture's; or it was not taken.
-    Followed(FollowCopy, Option<Shown>),
+    /// given, or the capture's, and whether its history has it; or it was
+    /// not taken.
+    Followed(FollowCopy, Option<Shown>, bool),
     /// A follow of the document as given landed.
     Landed(FollowCopy, Shown),
     /// The clipboard took an image its clipboard-only entry keeps.
@@ -108,7 +109,7 @@ impl AppState {
             let copied = copy_image(owner, &image, &png);
             if copied.is_ok() {
                 let mut slot = slot.borrow_mut();
-                slot.push((editor, Outside::Followed(FollowCopy::Copied(clipboard_sequence()), Some(shown))));
+                slot.push((editor, Outside::Followed(FollowCopy::Copied(clipboard_sequence()), Some(shown), true)));
                 slot.extend(kept.map(|kept| (editor, Outside::Kept(kept))));
             }
             slot.borrow_mut().push((editor, Outside::Copied(copied)));

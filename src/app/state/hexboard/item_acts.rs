@@ -128,9 +128,14 @@ impl AppState {
     /// Say `line`, that something was not done, now, in the panel or on its
     /// page in Settings, or as the panel next opens where it closed first.
     pub(super) fn say_or_keep(&mut self, line: TextKey) {
+        self.say_or_keep_as([line, line]);
+    }
+
+    /// `say_or_keep` with the panel's line, then the page's.
+    pub(super) fn say_or_keep_as(&mut self, [line, on_page]: [TextKey; 2]) {
         if self.board_open() {
             self.say_on_board(self.catalog().text(line).to_owned(), CLEARED_SHOWN);
-        } else if !self.say_on_page(line) {
+        } else if !self.say_on_page(on_page) {
             self.hexboard.board.unsaid = Some(line);
         }
     }

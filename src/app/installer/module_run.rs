@@ -3,18 +3,19 @@
 //! the old; an installed one unticked goes, with its Start menu entries, its
 //! settings kept; one neither ticked nor installed is left alone. A module
 //! that is part of Hexway's own program places and removes no file: only the
-//! record tells it apart. A module's Start menu entries follow Hexway's entry:
-//! written or taken away as the Start menu box says on a fresh install and a
-//! repair; on an update, kept when still there and never put back once the
-//! person deleted one, and given to a module the update adds only when
-//! Hexway's own entry is recorded.
+//! record tells it apart. The licence files go beside the programs in every
+//! run. A module's Start menu entries follow Hexway's entry: written or taken
+//! away as the Start menu box says on a fresh install and a repair; on an
+//! update, kept when still there and never put back once the person deleted
+//! one, and given to a module the update adds only when Hexway's own entry is
+//! recorded.
 
 // -- Std Imports --
 use std::path::Path;
 
 // -- Crate Imports --
 use super::link_plan::LinkWish;
-use super::payload::PayloadProgram;
+use super::payload::{PayloadProgram, licence_files};
 use crate::config::{InstallRecord, Module, ModuleProgram};
 use crate::ui::InstallerFlow;
 
@@ -70,6 +71,11 @@ impl RunPrograms {
         std::iter::once(self.hexway).chain(modules)
     }
 
+    /// The files the run places: its programs, then the licence files.
+    pub(super) fn files(&self) -> impl Iterator<Item = &'static PayloadProgram> + '_ {
+        self.placed().chain(licence_files())
+    }
+
     /// The modules the run takes away.
     pub(super) fn removed(&self) -> impl Iterator<Item = &'static ModuleProgram> + '_ {
         self.modules.iter().filter(|run| run.wish == ModuleWish::Remove).map(|run| run.module)
@@ -87,15 +93,15 @@ impl RunPrograms {
         self.delete_history && !self.modules.iter().any(stays)
     }
 
-    /// What the programs the run places take, in bytes: the room staging
+    /// What the files the run places take, in bytes: the room staging
     /// needs, and what the install takes once they are in place.
     pub(super) fn size(&self) -> u64 {
-        self.placed().map(|program| program.bytes.len() as u64).sum()
+        self.files().map(|file| file.bytes.len() as u64).sum()
     }
 
     /// The files the swap places and the files it takes away.
     pub(super) fn swap_names(&self) -> (Vec<&'static str>, Vec<&'static str>) {
-        (self.placed().map(|program| program.name).collect(), self.removed().filter_map(|module| module.file).collect())
+        (self.files().map(|file| file.name).collect(), self.removed().filter_map(|module| module.file).collect())
     }
 
     /// What Setup's report says of the run of `flow` into `folder`: the
@@ -149,8 +155,8 @@ pub(super) fn module_link_wish(hexway: LinkWish, run: &ModuleRun, hexway_entry: 
 mod tests {
     use super::{ModuleRun, ModuleWish, RunPrograms, module_link_wish, module_wish};
     use crate::app::installer::link_plan::{LinkWish, link_plan};
-    use crate::app::installer::payload::PayloadProgram;
-    use crate::config::{HEXBOARD_PROGRAM, MODULE_PROGRAMS};
+    use crate::app::installer::payload::{PayloadProgram, licence_files};
+    use crate::config::{HEXBOARD_PROGRAM, LICENCE_FILES, MODULE_PROGRAMS};
     use crate::ui::InstallerFlow;
 
     const HEXWAY: PayloadProgram = PayloadProgram { name: "hexway.exe", bytes: b"w", sha256: "", version: "1.1.0" };
@@ -183,11 +189,13 @@ mod tests {
     #[test]
     fn a_module_with_no_program_places_nothing_and_takes_no_file_away() {
         let board = |installed, wish| ModuleRun { module: &HEXBOARD_PROGRAM, program: None, installed, wish };
+        let licences: usize = licence_files().iter().map(|file| file.bytes.len()).sum();
         for (installed, wish) in [(false, ModuleWish::Place), (true, ModuleWish::Place), (true, ModuleWish::Remove), (false, ModuleWish::Leave)] {
             let modules = vec![run(false, ModuleWish::Place), board(installed, wish)];
             let programs = RunPrograms { hexway: &HEXWAY, modules, delete_history: true };
-            assert_eq!(programs.swap_names(), (vec!["hexway.exe", "hexpick.exe"], Vec::new()), "{wish:?}");
-            assert_eq!(programs.size(), 2, "Hexway and Hexpick, a byte each");
+            let files = ["hexway.exe", "hexpick.exe"].into_iter().chain(LICENCE_FILES).collect();
+            assert_eq!(programs.swap_names(), (files, Vec::new()), "{wish:?}");
+            assert_eq!(programs.size(), 2 + licences as u64, "Hexway and Hexpick, a byte each, and the licence files");
             assert_eq!(programs.awaiting().count(), usize::from(!installed && wish == ModuleWish::Place));
             assert_eq!(programs.deletes_history(), wish != ModuleWish::Place, "{wish:?}: never while it stays");
             let unasked = RunPrograms { delete_history: false, ..programs };

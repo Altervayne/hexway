@@ -7,7 +7,8 @@
 //! version, whose primary button is Close, and an install whose folder
 //! cannot be reached. Each says first when an install was left half done,
 //! and a Setup run as administrator says so and installs nothing. The quiet
-//! line a choice leaves sits under the last option, so no checkbox moves.
+//! line a choice leaves sits under the last option, so no checkbox moves. An
+//! install and an update name the licence last, with the button that opens it.
 //! When the flow meets the modules page, Next takes the place of the button that
 //! begins; an update and a repair that do not meet it offer Change modules, so
 //! running Setup again adds or removes one.
@@ -81,6 +82,9 @@ pub(in crate::ui) fn first_page(
             (catalog.fill(copy::INSTALL_TITLE, [version]), copy::INSTALL, leads)
         }
     };
+    if matches!(flow, InstallerFlow::Install | InstallerFlow::Update) && !facts.elevated {
+        card.push(Part::Licence(catalog.text(copy::LICENCE).to_owned()));
+    }
     // A fresh install waits while its drive is short of room or the folder
     // shown was refused.
     let blocked = flow == InstallerFlow::Install

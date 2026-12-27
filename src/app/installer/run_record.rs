@@ -1,11 +1,11 @@
 //! The `install.ini` a run writes: under way, each program's old and new
 //! files listed together, a module's program the run takes away still
 //! listed, and the old version kept with the one it places; or done, exact:
-//! Hexway, each module placed, and any program this Setup does not carry,
-//! as recorded. A module that is part of Hexway's own program names that
-//! program and its hash: an older Setup writes back what it read, and no blank
-//! value can be written. One the run adds is left out here and listed once the install
-//! stands (`module_settle`). The record of a finished run names the modules put
+//! Hexway with the licence files beside it, each module placed, and any program
+//! this Setup does not carry, as recorded. A module that is part of Hexway's own
+//! program names that program and its hash: an older Setup writes back what it
+//! read, and no blank value can be written. One the run adds is left out here
+//! and listed once the install stands (`module_settle`). The record of a finished run names the modules put
 //! before the person, so the modules page is met once for each; an older
 //! version that goes in shows no page, and names none. It names the folder it
 //! is written for and the shortcuts the run leaves.
@@ -15,7 +15,7 @@ use super::facts::SetupFacts;
 use super::module_run::{ModuleRun, ModuleWish, RunPrograms};
 use super::payload::PayloadProgram;
 use crate::app::takeover::unix_now;
-use crate::config::{HEXWAY_PROGRAM, INSTALL_RECORD_SCHEMA, InstallRecord, ProgramRecord, SETTINGS_SCHEMA};
+use crate::config::{HEXWAY_PROGRAM, INSTALL_RECORD_SCHEMA, InstallRecord, LICENCE_FILES, ProgramRecord, SETTINGS_SCHEMA};
 use crate::ui::InstallerFlow;
 
 /// The shortcuts the record lists: Hexway's Start menu entry and desktop
@@ -40,23 +40,26 @@ pub(super) fn run_record(
     let now = unix_now();
     let payload = programs.hexway;
     // While under way, a program's files are the old and new lists together.
-    let files = |token: &str, file: &str| {
+    let files = |token: &str, placed: &[&str]| {
         let mut files: Vec<String> = match under_way {
             true => recorded(token).map(|program| program.files.clone()).unwrap_or_default(),
             false => Vec::new(),
         };
-        if !files.iter().any(|name| name.eq_ignore_ascii_case(file)) {
-            files.push(file.to_owned());
+        for file in placed {
+            if !files.iter().any(|name| name.eq_ignore_ascii_case(file)) {
+                files.push((*file).to_owned());
+            }
         }
         files
     };
+    let own: Vec<&str> = std::iter::once(HEXWAY_PROGRAM).chain(LICENCE_FILES).collect();
     let fresh = facts.flow == InstallerFlow::Install;
     let [shortcut, desktop] = links.hexway.clone();
     let mut records = vec![ProgramRecord {
         token: "hexway".to_owned(),
         version: payload.version.to_owned(),
         settings_schema: SETTINGS_SCHEMA,
-        files: files("hexway", HEXWAY_PROGRAM),
+        files: files("hexway", &own),
         shortcuts: shortcut.into_iter().collect(),
         desktop,
         sha256: payload.sha256.to_owned(),
@@ -67,7 +70,7 @@ pub(super) fn run_record(
         match run.wish {
             ModuleWish::Place if run.awaits() => {}
             ModuleWish::Place => {
-                let files = files(module.token, module.file.unwrap_or(HEXWAY_PROGRAM));
+                let files = files(module.token, &[module.file.unwrap_or(HEXWAY_PROGRAM)]);
                 records.push(module_record(run, payload, files, entries.unwrap_or_default()));
             }
             // Still listed until the run is done, so one that dies leaves it

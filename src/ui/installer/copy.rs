@@ -24,6 +24,7 @@ pub(in crate::ui) const OPEN_DOWNLOAD_PAGE: TextKey = TextKey::new("installer.bu
 pub(in crate::ui) const OPEN_FOLDER: TextKey = TextKey::new("installer.button.open_folder");
 pub(in crate::ui) const OPEN_TASKBAR_SETTINGS: TextKey = TextKey::new("installer.button.open_taskbar_settings");
 pub(in crate::ui) const INSTALL_AGAIN: TextKey = TextKey::new("installer.button.install_again");
+pub(in crate::ui) const READ_LICENCE: TextKey = TextKey::new("installer.button.read_licence");
 
 // The first pages.
 pub(in crate::ui) const INSTALL_TITLE: TemplateKey<1> = TemplateKey::new("installer.install.title", ["version"]);
@@ -31,6 +32,7 @@ pub(in crate::ui) const INSTALL_WHAT: TextKey = TextKey::new("installer.install.
 pub(in crate::ui) const INSTALL_PROMISE: TextKey = TextKey::new("installer.install.promise");
 pub(in crate::ui) const INSTALL_WHERE: TemplateKey<2> = TemplateKey::new("installer.install.where", ["folder", "size"]);
 pub(in crate::ui) const INSTALL_ADDS: TextKey = TextKey::new("installer.install.adds");
+pub(in crate::ui) const LICENCE: TextKey = TextKey::new("installer.install.licence");
 pub(in crate::ui) const START_MENU: TextKey = TextKey::new("installer.install.start_menu");
 pub(in crate::ui) const DESKTOP: TextKey = TextKey::new("installer.install.desktop");
 pub(in crate::ui) const START_MENU_OFF: TextKey = TextKey::new("installer.install.start_menu_off");

@@ -4279,6 +4279,7 @@ open_download_page = Ouvrir la page de téléchargement
 open_folder = Ouvrir le dossier
 open_taskbar_settings = Ouvrir les paramètres de la barre des tâches
 install_again = Réinstaller
+read_licence = Lire la licence
 next = Suivant
 back = Retour
 
@@ -4288,6 +4289,7 @@ what = Une barre des tâches et son menu Démarrer, pour remplacer celle de Wind
 promise = Il démarre à côté, jusqu'à ce que vous la remplaciez dans Hexway.
 where = S'installe dans {folder} ({size}).
 adds = Hexway apparaît aussi dans les applications installées, pour le désinstaller.
+licence = Hexway est un logiciel libre, sous licence AGPL-3.0.
 start_menu = Ajouter au menu Démarrer de Windows
 desktop = Ajouter un raccourci sur le Bureau
 start_menu_off = La recherche Windows ne trouvera pas Hexway.
@@ -4484,6 +4486,7 @@ still_recording = L'enregistrement de Hexboard n'a pas pu être désactivé dans
 
 [settings.group]
 installation = Installation
+licences = Licences
 
 [settings.row]
 version.label = Version
@@ -4493,6 +4496,16 @@ uninstall.label = Désinstaller Hexway
 uninstall.help = Ouvre la désinstallation ; rien n'est retiré avant votre choix.
 uninstall.keywords = désinstaller supprimer retirer installation
 uninstall.not_installed = Cette copie n'a pas été installée par le programme d'installation.
+licence.label = Licence de Hexway
+licence.help = Logiciel libre sous AGPL-3.0 ; ses noms et logos sont réservés.
+licence.keywords = licence agpl gpl logiciel libre droits légal mentions
+third_party.label = Composants tiers
+third_party.help = Les licences des composants avec lesquels Hexway est fait.
+third_party.keywords = tiers composants bibliothèques licences mentions légales crédits
+licence.not_there = Cette copie est venue sans ses fichiers de licence.
+source.label = Code source
+source.help = Le code de Hexway et de ses modules, sur sa page publique.
+source.keywords = code source dépôt logiciel libre
 
 [settings.button]
 uninstall = Désinstaller
@@ -5155,15 +5168,19 @@ favourite_removed = {colour} retirée des favoris
 
 [settings.screen_tools]
 not_saved = Les paramètres de Hexpick n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+lost_header = Non enregistré : le fichier de Hexpick a perdu sa ligne [hexpick].
 unreadable = Le fichier de paramètres de Hexpick est illisible : il reste tel quel et rien n'est enregistré.
 in_use = Un autre programme utilise les paramètres de Hexpick : ce changement n'a pas été enregistré.
 hexspan_not_saved = Les paramètres de Hexspan n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+hexspan_lost_header = Non enregistré : le fichier de Hexspan a perdu sa ligne [hexspan].
 hexspan_unreadable = Le fichier de paramètres de Hexspan est illisible : il reste tel quel et rien n'est enregistré.
 hexspan_in_use = Un autre programme utilise les paramètres de Hexspan : ce changement n'a pas été enregistré.
 hexsnap_not_saved = Les paramètres de Hexsnap n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+hexsnap_lost_header = Non enregistré : le fichier de Hexsnap a perdu sa ligne [hexsnap].
 hexsnap_unreadable = Le fichier de paramètres de Hexsnap est illisible : il reste tel quel et rien n'est enregistré.
 hexsnap_in_use = Un autre programme utilise les paramètres de Hexsnap : ce changement n'a pas été enregistré.
 hexboard_not_saved = Les paramètres de Hexboard n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+hexboard_lost_header = Non enregistré : le fichier de Hexboard a perdu sa ligne [hexboard].
 hexboard_unreadable = Le fichier de paramètres de Hexboard est illisible : il reste tel quel et rien n'est enregistré.
 hexboard_in_use = Un autre programme utilise les paramètres de Hexboard : ce changement n'a pas été enregistré.
 
@@ -5446,8 +5463,11 @@ never = Ne jamais garder
 never_done = Hexboard ne gardera plus les copies de {app}.
 never_failed = Impossible d'enregistrer ce choix : rien n'a changé.
 never_unsaved = Non enregistré : valable jusqu'à la fermeture de Hexway.
+never_lost_header = Non enregistré : son fichier a perdu sa ligne [hexboard].
 off_unsaved = Hexboard reste arrêté jusqu'à la fermeture de Hexway : votre réponse n'a pas pu être enregistrée.
 on_unsaved = Hexboard garde les copies jusqu'à la fermeture de Hexway : votre réponse n'a pas pu être enregistrée.
+off_lost_header = Hexboard reste arrêté jusqu'à la fermeture de Hexway : son fichier a perdu sa ligne [hexboard].
+on_lost_header = Hexboard garde les copies jusqu'à la fermeture de Hexway : son fichier a perdu sa ligne [hexboard].
 clear_ask = Effacer l'historique ? Les éléments épinglés restent.
 clear_ask_all = Effacer l'historique, éléments épinglés compris ?
 clear_pins = Retirer aussi les éléments épinglés

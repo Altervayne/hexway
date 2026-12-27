@@ -5407,6 +5407,8 @@ open_taskbar_settings = Open taskbar settings
 # A fresh install in the default folder, when the installed one cannot be
 # reached.
 install_again = Install again
+# Opens the licence, at the end of the line that names it.
+read_licence = Read the licence
 # From the first page of a fresh install to the screen tools page, and back.
 next = Next
 back = Back
@@ -5419,6 +5421,8 @@ promise = It starts beside the Windows taskbar, until you choose to replace it i
 # {folder}: the folder Hexway goes in, in full; {size}: the size it takes.
 where = Installs in {folder} ({size}).
 adds = Hexway also appears in Installed apps, where you can uninstall it.
+# Before an install and an update alike, with a button that opens the licence.
+licence = Hexway is free software under the AGPL-3.0.
 # The shortcut checkboxes.
 start_menu = Add to the Windows Start menu
 desktop = Add a desktop shortcut
@@ -5700,6 +5704,7 @@ still_recording = Hexboard's recording could not be turned off in your settings.
 
 [settings.group]
 installation = Installation
+licences = Licences
 
 [settings.row]
 version.label = Version
@@ -5710,6 +5715,17 @@ uninstall.label = Uninstall Hexway
 uninstall.help = Opens the uninstaller; nothing is removed until you choose.
 uninstall.keywords = uninstall remove delete installer setup
 uninstall.not_installed = This copy was not installed by Setup.
+licence.label = Hexway licence
+licence.help = Free software under the AGPL-3.0; its names and logos are reserved.
+licence.keywords = licence license agpl gpl free software legal rights copyright notice
+third_party.label = Third-party notices
+third_party.help = The licences of the components Hexway is built with.
+third_party.keywords = third party notices licences licenses components libraries credits legal
+# Under both, dimmed, in a copy whose folder does not hold the file.
+licence.not_there = This copy came without its licence files.
+source.label = Source code
+source.help = The code of Hexway and its modules, on its public page.
+source.keywords = source code repository free software build
 
 [settings.button]
 uninstall = Uninstall
@@ -6696,20 +6712,26 @@ favourite_removed = {colour} removed from favourites
 # On the settings window's status line: a change to Hexpick's file could not
 # be saved, so it holds until Hexway quits.
 not_saved = Hexpick's settings could not be saved, so this change lasts until Hexway quits.
+# The same, when the line that names the module is gone from its file, which
+# is then never written. [hexpick] is that line as the file has it: keep it.
+lost_header = Hexpick's file lost its [hexpick] line: changes last until Hexway quits.
 # The same, when the file on disk cannot be read, so it is left as it is.
 unreadable = Hexpick's settings file cannot be read, so it is left as it is and nothing is saved.
 # The same, when another program kept the file busy through every try.
 in_use = Another program is using Hexpick's settings, so this change was not saved.
-# The status line's three messages, for Hexspan's file.
+# The status line's four messages, for Hexspan's file.
 hexspan_not_saved = Hexspan's settings could not be saved, so this change lasts until Hexway quits.
+hexspan_lost_header = Hexspan's file lost its [hexspan] line: changes last until Hexway quits.
 hexspan_unreadable = Hexspan's settings file cannot be read, so it is left as it is and nothing is saved.
 hexspan_in_use = Another program is using Hexspan's settings, so this change was not saved.
-# The status line's three messages, for Hexsnap's file.
+# The status line's four messages, for Hexsnap's file.
 hexsnap_not_saved = Hexsnap's settings could not be saved, so this change lasts until Hexway quits.
+hexsnap_lost_header = Hexsnap's file lost its [hexsnap] line: changes last until Hexway quits.
 hexsnap_unreadable = Hexsnap's settings file cannot be read, so it is left as it is and nothing is saved.
 hexsnap_in_use = Another program is using Hexsnap's settings, so this change was not saved.
-# The status line's three messages, for Hexboard's file.
+# The status line's four messages, for Hexboard's file.
 hexboard_not_saved = Hexboard's settings could not be saved, so this change lasts until Hexway quits.
+hexboard_lost_header = Hexboard's file lost its [hexboard] line: changes last until Hexway quits.
 hexboard_unreadable = Hexboard's settings file cannot be read, so it is left as it is and nothing is saved.
 hexboard_in_use = Another program is using Hexboard's settings, so this change was not saved.
 
@@ -7118,10 +7140,16 @@ never_done = No more copies kept from {app}.
 never_failed = That could not be saved. Nothing changed.
 # The settings file could not be written; nothing already kept was removed.
 never_unsaved = Not saved: it holds until Hexway closes.
+# The same, when the line [hexboard] is gone from its settings file, which is
+# then never written: keep [hexboard] as it is.
+never_lost_header = Not saved: its file has no [hexboard] line.
 # On the status line: the answer about keeping copies did not reach the file.
 off_unsaved = Hexboard stays off until Hexway closes: your answer could not be saved.
 # The same after a yes.
 on_unsaved = Hexboard keeps copies until Hexway closes: your answer could not be saved.
+# The two, when the settings file has lost its [hexboard] line.
+off_lost_header = Hexboard stays off until Hexway closes: its file has no [hexboard] line.
+on_lost_header = Hexboard keeps copies until Hexway closes: its file has no [hexboard] line.
 # The question before the history is cleared, its choice and its button.
 clear_ask = Clear the history? Pinned items stay.
 # The same question once the choice below is ticked.

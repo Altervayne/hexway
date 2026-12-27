@@ -2,7 +2,7 @@
 //! next start reads the old yes and finds itself paused, and the panel, the
 //! page or the status line says so.
 
-use super::answer_save::{OwedAnswer, answer_saved, left_for_next_start};
+use super::answer_save::{OwedAnswer, answer_saved, left_for_next_start, unsaved_answer_words, unsaved_words};
 use super::pause_run::TimedPause;
 use super::watch_host::HexboardSide;
 use crate::app::quit_bound::StopBudget;
@@ -10,8 +10,9 @@ use crate::app::state::hexpick_files::SideSaved;
 use crate::app::state::settings_window::SettingsApp;
 use crate::config::scratch::ScratchDirectory;
 use crate::config::{
-    HexboardKey, HexboardStateChange, Pause, SettingsPaths, load_hexboard_state, operations_by_file, save_hexboard_state,
+    HexboardKey, HexboardStateChange, HexpickDisk, Pause, SettingsPaths, load_hexboard_state, operations_by_file, save_hexboard_state,
 };
+use crate::locale::Catalog;
 use crate::ui::copy::{BOARD_TITLE, Phrase};
 use std::os::windows::fs::OpenOptionsExt;
 use std::time::Instant;
@@ -85,6 +86,33 @@ fn a_no_the_file_takes_after_all_leaves_no_pause() {
     assert!(!started(&scratch).hexboard.board_settings().says_yes());
 }
 
+#[test]
+fn a_file_without_its_header_takes_no_answer_and_every_place_names_the_cause() {
+    let scratch = ScratchDirectory::new("board_lost_header");
+    let folder = scratch.path.join("Hexboard");
+    std::fs::create_dir_all(&folder).expect("a folder");
+    std::fs::write(folder.join("settings.ini"), b"[history]\r\ncapture = true\r\n").expect("written");
+    let mut app = started(&scratch);
+    answered(&mut app, false);
+    assert_eq!(answer_saved(&app.hexboard, None), SideSaved::Unsaved);
+    assert!(app.hexboard.lost_header());
+    quit(&mut app);
+    assert_eq!(std::fs::read(folder.join("settings.ini")).expect("read"), b"[history]\r\ncapture = true\r\n", "left as it is");
+    // The line put back by hand, the next look at the file takes the answer.
+    std::fs::write(folder.join("settings.ini"), b"[hexboard]\r\n[history]\r\ncapture = true\r\n").expect("mended");
+    assert!(matches!(app.hexboard.read_again(), Some(HexpickDisk::Reloaded(commit)) if commit.refused.is_none() && commit.snapshot.is_some()));
+    assert!(!app.hexboard.lost_header() && !app.hexboard.board_settings().says_yes());
+    for tag in crate::locale::offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let said = unsaved_words(true).into_iter().chain([true, false].map(|yes| unsaved_answer_words(yes, true)));
+        for words in said {
+            assert!(catalog.text(words).contains("[hexboard]"), "{tag}: {}", catalog.text(words));
+        }
+        let other = unsaved_words(false).into_iter().chain([true, false].map(|yes| unsaved_answer_words(yes, false)));
+        assert!(other.into_iter().all(|words| !catalog.text(words).contains('[')), "{tag}: any other cause as before");
+    }
+}
+
 /// The body of `name` in `source`.
 fn body<'a>(source: &'a str, name: &str) -> &'a str {
     source.split_once(&format!("fn {name}(")).expect("defined").1.split_once("\n    }\n").expect("closed").0
@@ -94,7 +122,7 @@ fn body<'a>(source: &'a str, name: &str) -> &'a str {
 fn an_answer_the_file_does_not_hold_is_said_wherever_the_person_is() {
     let source = include_str!("answer_save.rs");
     let mut said = body(source, "say_answer_unsaved");
-    for place in ["if self.board_open() {", "self.say_on_board(", "self.say_on_page(", "BOARD_OFF_UNSAVED", "note_failed_line("] {
+    for place in ["if self.board_open() {", "self.say_on_board(", "self.say_on_page(", "unsaved_answer_words(yes, lost_header)", "note_failed_line("] {
         said = said.split_once(place).unwrap_or_else(|| panic!("{place} in its place")).1;
     }
     assert!(body(source, "settle_answer").contains("self.say_answer_unsaved(owed.yes);"));

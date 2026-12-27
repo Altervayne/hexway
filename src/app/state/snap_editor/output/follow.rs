@@ -9,9 +9,11 @@
 //! is let go for good. A copy the person asked for counts as the editor's
 //! image too. The document is drawn one part per turn (`follow_flight`);
 //! a close waits for the drawing, never for the copy, and uses Done's own
-//! drawing when Done closed it. Only the copy made as the editor closes goes
-//! into the clipboard history. What the copies come to is taken in
-//! `follow_land`.
+//! drawing when Done closed it, or the still itself with nothing drawn on
+//! it. Of these copies only the one made as the editor closes goes into the
+//! clipboard history: the last edit, or, with nothing to follow, the same
+//! image once more, unless a copy the person asked for put it there. What
+//! the copies come to is taken in `follow_land`.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -44,15 +46,16 @@ pub(in crate::app::state) struct CaptureFollower {
 impl CaptureFollower {
     /// The clipboard took the capture: the editor follows from its number now.
     pub(in crate::app::state) fn copied(&self) {
-        self.slot.borrow_mut().push((self.editor, Outside::Followed(FollowCopy::Copied(clipboard_sequence()), None)));
+        self.slot.borrow_mut().push((self.editor, Outside::Followed(FollowCopy::Copied(clipboard_sequence()), None, false)));
     }
 }
 
 impl SnapEditors {
-    /// The editor opened on still `capture`, whose copy is then kept out of
-    /// the clipboard history.
+    /// The editor open on still `capture`, whose copy is then kept out of the
+    /// clipboard history until it closes; none once it has closed.
     pub(in crate::app::state) fn capture_follower(&self, capture: u64) -> Option<CaptureFollower> {
         let editor = self.outputs.each.iter().find(|output| output.facts.capture == capture)?.editor;
+        self.handle_of(editor)?;
         Some(CaptureFollower { editor, slot: Rc::clone(&self.outputs.outside) })
     }
 }
@@ -109,7 +112,8 @@ impl AppState {
     }
 
     /// The editor `window` asks to close: the clipboard takes its last
-    /// edit, behind a follow of an older one on its way. Returns whether the
+    /// edit, behind a follow of an older one on its way, or lists the image
+    /// it holds when its history was kept from it. Returns whether the
     /// close waits for the drawing, which asks for it again once drawn.
     pub(in crate::app::state) fn follow_clipboard_closing(&mut self, window: WindowHandle) -> bool {
         window.stop_timer(EDITOR_FOLLOW_TIMER);
@@ -117,6 +121,9 @@ impl AppState {
             return false;
         };
         let (editor, shown, area) = (instance.serial, Shown::of(&instance.document), instance.document.output_area());
+        let bare = instance.document.marks().is_empty() && instance.document.crop().is_none();
+        let still = bare.then(|| instance.base.clone());
+        self.hear_followed(editor);
         let outputs = &mut self.snap_editors.outputs;
         let done = outputs.closed.iter().position(|(held, _, _)| *held == editor).map(|index| outputs.closed.remove(index));
         let Some(follow) = outputs.follows.iter_mut().find(|follow| follow.editor == editor) else {
@@ -129,8 +136,10 @@ impl AppState {
             (flight.listed, flight.closing) = (true, true);
             return self.step_follow(editor);
         }
+        let edited = follow.waits();
         let held = match outputs.flights.iter_mut().rev().find(|flight| flight.editor == editor) {
-            Some(flight) if flight.shown.same(&shown) => {
+            // A copy already handed to the clipboard keeps the mark it went with.
+            Some(flight) if flight.shown.same(&shown) && (flight.listed || !matches!(flight.stage, Stage::Copying)) => {
                 flight.listed = true;
                 return false;
             }
@@ -141,9 +150,12 @@ impl AppState {
             return false;
         };
         let mut flight = Flight::new(editor, held, (shown.clone(), area));
-        (flight.keep, flight.listed, flight.closing) = (self.kept_follow(editor), true, true);
-        match done.filter(|(_, _, drawn)| drawn.same(&shown)) {
-            Some((_, image, _)) => {
+        // The entry already keeps an image listed with nothing changed.
+        let keep = if edited { self.kept_follow(editor) } else { None };
+        (flight.keep, flight.listed, flight.closing) = (keep, true, true);
+        let drawn = done.filter(|(_, _, drawn)| drawn.same(&shown)).map(|(_, image, _)| image);
+        match drawn.or(still) {
+            Some(image) => {
                 flight.stage = Stage::Encoding(image);
                 self.snap_editors.outputs.flights.push(flight);
                 self.encode_follow(editor);

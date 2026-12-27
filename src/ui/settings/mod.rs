@@ -193,7 +193,7 @@ use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, targ
 pub(crate) use test_model::model as sample_settings;
 pub use capture::{ChordKey, ChordKeyEvent};
 pub use colours::{ColoursModel, GlassLook, GroundVerdict, SeedDraft};
-pub use {converter_mode::ConverterAction, dock_rows::MagnifyRest, module_rows::{BoardAction, BoardFacts}};
+pub use {converter_mode::ConverterAction, dock_rows::MagnifyRest, module_rows::{BoardAction, BoardFacts}, rows::LicenceFacts};
 pub use geometry::{CaptionLayout, RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};

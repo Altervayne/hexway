@@ -22,6 +22,8 @@ mod footer;
 mod input;
 #[cfg(test)]
 mod input_tests;
+#[cfg(test)]
+mod licence_line_tests;
 mod model;
 #[cfg(test)]
 mod modules_page_drawn_tests;
@@ -69,7 +71,7 @@ use target::{CheckId, Target};
 use tools_page::starting_modules;
 
 /// The window's client, in DIPs, before a short screen clamps its height.
-pub const INSTALLER_SIZE: LogicalSize = LogicalSize { width: 600.0, height: 440.0 };
+pub const INSTALLER_SIZE: LogicalSize = LogicalSize { width: 600.0, height: 472.0 };
 
 /// What the window keeps clear of a short work area's edges, together.
 const WORK_AREA_MARGIN: f32 = 16.0;

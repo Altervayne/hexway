@@ -187,6 +187,11 @@ impl HexpickSession {
         self.disk_unreadable
     }
 
+    /// Whether the file is not saved to because it has no header of its own.
+    pub fn lost_header(&self) -> bool {
+        matches!(self.save_refusal(), Some(HexpickRefused::MissingHeader))
+    }
+
     /// Why this session may not save: the store's own refusal, or a file on
     /// disk that does not decode, which is never saved over.
     fn save_refusal(&self) -> Option<HexpickRefused> {

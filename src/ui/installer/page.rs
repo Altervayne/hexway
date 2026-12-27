@@ -35,6 +35,8 @@ pub(in crate::ui) enum Part {
         /// Paths under the line, one each.
         paths: Vec<String>,
     },
+    /// The licence in one quiet line, with the button that opens it.
+    Licence(String),
     Row {
         /// The module it adds, before the label.
         logo: Option<ModuleLogo>,

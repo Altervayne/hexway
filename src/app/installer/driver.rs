@@ -14,6 +14,7 @@ use std::thread::JoinHandle;
 
 // -- Crate Imports --
 use super::facts::{SetupFacts, SetupPlaces, check_space};
+use super::licence_page::open_licence;
 use super::payload::{PayloadProgram, download_page};
 use super::run_start::Boxes;
 use super::setup_report::SetupReport;
@@ -185,6 +186,10 @@ impl InstallerDriver for SetupDriver {
                     let report = self.report.clone();
                     open_outside(page.to_owned(), move |line| report.note(line));
                 }
+                Reply::Nothing
+            }
+            InstallerAction::ReadLicence => {
+                open_licence(&self.report);
                 Reply::Nothing
             }
             InstallerAction::OpenFolder => {

@@ -21,6 +21,7 @@ mod folder_choice;
 mod folder_rules;
 mod install_search;
 mod job;
+mod licence_page;
 mod link_hands;
 mod link_plan;
 mod module_evidence;

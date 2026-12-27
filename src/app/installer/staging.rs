@@ -1,7 +1,7 @@
-//! The programs in the install folder, as one set: the new ones staged in
-//! `.incoming` beside the old, on the same volume, written in pieces so a
-//! stop is heard between them, read back and checked; the swap, which keeps
-//! each old one in `.previous` as a second name of the same file, then
+//! The programs and the licence files in the install folder, as one set: the
+//! new ones staged in `.incoming` beside the old, on the same volume, written
+//! in pieces so a stop is heard between them, read back and checked; the swap,
+//! which keeps each old one in `.previous` as a second name of the same file, then
 //! renames the new one over it, so the folder never holds no program, and
 //! takes away a module's program the person unticked, kept the same way; its
 //! undo, which puts the whole set back, so a swap that fails part way leaves
@@ -24,7 +24,7 @@ use super::staging_error::{
 };
 use super::steps::{StageFailure, SwapFailure};
 use crate::app::uninstall::is_link;
-use crate::config::{HEXWAY_PROGRAM, MODULE_PROGRAMS};
+use crate::config::{HEXWAY_PROGRAM, LICENCE_FILES, MODULE_PROGRAMS};
 use crate::sha256::sha256_hex;
 
 /// How much is written between two looks at a stop.
@@ -56,9 +56,11 @@ fn rolls_back(under_way: bool, staged: bool) -> bool {
     under_way && staged
 }
 
-/// Every program file a setup may stage, keep or take away.
-fn program_names() -> impl Iterator<Item = &'static str> {
-    std::iter::once(HEXWAY_PROGRAM).chain(MODULE_PROGRAMS.iter().filter_map(|module| module.file))
+/// Every file a setup may stage, keep or take away: the programs, then the
+/// licence files.
+fn file_names() -> impl Iterator<Item = &'static str> {
+    let modules = MODULE_PROGRAMS.iter().filter_map(|module| module.file);
+    std::iter::once(HEXWAY_PROGRAM).chain(modules).chain(LICENCE_FILES)
 }
 
 impl Staging {
@@ -128,7 +130,7 @@ impl Staging {
         if std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata)) {
             return;
         }
-        for name in program_names() {
+        for name in file_names() {
             let _ = std::fs::remove_file(incoming.join(name));
         }
         // Never recursive: a folder still holding anything else stays.
@@ -239,7 +241,7 @@ impl Staging {
     pub(super) fn repair(&self, under_way: bool) {
         let incoming = self.incoming();
         let staged_left = !std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata))
-            && program_names().any(|name| incoming.join(name).exists());
+            && file_names().any(|name| incoming.join(name).exists());
         self.unstage();
         let previous = self.previous();
         let Ok(metadata) = std::fs::symlink_metadata(&previous) else {
@@ -249,7 +251,7 @@ impl Staging {
             return;
         }
         if rolls_back(under_way, staged_left) {
-            for name in program_names() {
+            for name in file_names() {
                 let kept = previous.join(name);
                 if kept.exists() {
                     let _ = std::fs::rename(&kept, self.folder.join(name));
@@ -265,7 +267,7 @@ impl Staging {
         if std::fs::symlink_metadata(&previous).is_ok_and(|metadata| is_link(&metadata)) {
             return;
         }
-        for name in program_names() {
+        for name in file_names() {
             let _ = std::fs::remove_file(previous.join(name));
         }
         let _ = std::fs::remove_dir(&previous);

@@ -76,8 +76,8 @@ mod tests {
     #[test]
     fn the_window_opens_centred_at_its_size_and_a_short_screen_clamps_its_height() {
         let (client, size) = installer_client(&monitor(1920, 1032, 96));
-        assert_eq!((size.width, size.height), (600.0, 440.0));
-        assert_eq!((client.left, client.top, client.width(), client.height()), (660, 296, 600, 440));
+        assert_eq!((size.width, size.height), (600.0, 472.0));
+        assert_eq!((client.left, client.top, client.width(), client.height()), (660, 280, 600, 472));
         // 1280 x 720 at 150 percent, a 48 DIP bar: a work area 432 DIP tall.
         let (client, size) = installer_client(&monitor(1280, 648, 144));
         assert_eq!(size.height, 416.0, "the work area less 16 DIP");

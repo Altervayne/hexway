@@ -13,7 +13,12 @@ use super::panel_open::UNSAID_SHOWN;
 use super::paste_glue::LINE_SHOWN;
 use super::privacy_acts::save_state;
 use crate::config::{HexboardKey, HexboardStateChange, Pause};
-use crate::ui::copy::{BOARD_NEVER_FAILED, BOARD_NEVER_UNSAVED, BOARD_OFF_UNSAVED, BOARD_ON_UNSAVED, Phrase};
+use crate::locale::TextKey;
+use crate::ui::copy::{
+    BOARD_NEVER_FAILED, BOARD_NEVER_LOST_HEADER, BOARD_NEVER_UNSAVED, BOARD_OFF_LOST_HEADER, BOARD_OFF_UNSAVED, BOARD_ON_LOST_HEADER,
+    BOARD_ON_UNSAVED, Phrase,
+};
+use crate::ui::settings_copy::HEXBOARD_LOST_HEADER;
 
 /// An answer the file is not known to hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +39,22 @@ impl OwedAnswer {
 pub(super) fn answer_saved(file: &HexpickSide, given_up: Option<u64>) -> SideSaved {
     let parts = [HexboardKey::Capture, HexboardKey::Answered].map(|key| file.saved(key.operation("true").subject(), given_up));
     [SideSaved::Unsaved, SideSaved::OnItsWay].into_iter().find(|part| parts.contains(part)).unwrap_or(SideSaved::Saved)
+}
+
+/// What the panel, then Hexboard's page, say of a change its file does not
+/// hold, by whether the file has `lost_header`.
+pub(super) fn unsaved_words(lost_header: bool) -> [TextKey; 2] {
+    if lost_header { [BOARD_NEVER_LOST_HEADER, HEXBOARD_LOST_HEADER] } else { [BOARD_NEVER_UNSAVED; 2] }
+}
+
+/// What the status line says of the answer `yes` its file does not hold.
+pub(super) fn unsaved_answer_words(yes: bool, lost_header: bool) -> TextKey {
+    match (yes, lost_header) {
+        (true, false) => BOARD_ON_UNSAVED,
+        (false, false) => BOARD_OFF_UNSAVED,
+        (true, true) => BOARD_ON_LOST_HEADER,
+        (false, true) => BOARD_OFF_LOST_HEADER,
+    }
 }
 
 /// What the next start is to find in Hexboard's state, once the writer of
@@ -82,11 +103,13 @@ impl AppState {
     /// Say it in the panel or on Hexboard's page, else on the status line: the
     /// panel may not open again before Hexway closes.
     fn say_answer_unsaved(&mut self, yes: bool) {
+        let lost_header = self.settings_app.hexboard.lost_header();
+        let [in_panel, on_page] = unsaved_words(lost_header);
         if self.board_open() {
-            self.say_on_board(self.catalog().text(BOARD_NEVER_UNSAVED).to_owned(), UNSAID_SHOWN);
+            self.say_on_board(self.catalog().text(in_panel).to_owned(), UNSAID_SHOWN);
             self.refresh_board(true);
-        } else if !self.say_on_page(BOARD_NEVER_UNSAVED) {
-            let line = Phrase::new(if yes { BOARD_ON_UNSAVED } else { BOARD_OFF_UNSAVED });
+        } else if !self.say_on_page(on_page) {
+            let line = Phrase::new(unsaved_answer_words(yes, lost_header));
             self.runs.runner.note_failed_line(line, None, LINE_SHOWN, Instant::now());
             self.after_runner_input(Vec::new());
         }

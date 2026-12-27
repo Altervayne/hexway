@@ -59,7 +59,11 @@ fn a_fresh_install_offers_the_folder_and_three_options_in_order() {
     assert!(notes.is_empty());
     let ids: Vec<CheckId> = checks(&page).into_iter().map(|(id, _, _)| id).collect();
     assert_eq!(ids, [CheckId::StartMenu, CheckId::Desktop, CheckId::StartWithWindows]);
-    assert!(matches!(page.card.last(), Some(Part::Line { text, .. }) if text.starts_with("Hexway also appears")));
+    let [.., Part::Line { text: adds, .. }, Part::Licence(licence)] = page.card.as_slice() else {
+        panic!("where Hexway also appears, then the licence: {:?}", page.card);
+    };
+    assert!(adds.starts_with("Hexway also appears"));
+    assert_eq!(licence, "Hexway is free software under the AGPL-3.0.");
     let default = spec(InstallerFlow::Install, InstallerFacts { folder_default: true, ..facts() }, fresh_choices());
     assert!(matches!(&default.card[0], Part::Where { default: false, change: true, .. }));
 }

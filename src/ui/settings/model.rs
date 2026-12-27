@@ -198,6 +198,8 @@ pub struct SettingsModel {
     pub version: String,
     /// This copy is the one Setup installed: About's uninstall row acts.
     pub installed: bool,
+    /// What About's Licences group opens.
+    pub licences: super::LicenceFacts,
     /// A routine is running, so quitting stops it.
     pub routine_running: bool,
     /// The device names of the screens with a bar, whose monitor sections

@@ -1,7 +1,8 @@
 //! One editor's clipboard as a state, with no clipboard and no clock of its
-//! own: what the clipboard holds of the document and under which sequence
-//! number, the document as last seen and since when, and the guard that
-//! copies only while the clipboard still holds the editor's image.
+//! own: what the clipboard holds of the document, under which sequence
+//! number and whether its history has it, the document as last seen and since
+//! when, and the guard that copies only while the clipboard still holds the
+//! editor's image.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -59,6 +60,8 @@ pub(super) struct ClipboardFollow {
     /// The clipboard's sequence number once it took the editor's image;
     /// `None` while it holds none.
     held: Option<u32>,
+    /// The image it took is in the clipboard history.
+    listed: bool,
     /// The document as the clipboard holds it.
     shown: Shown,
     /// The document as last seen, and when it first was so.
@@ -73,7 +76,7 @@ pub(super) struct ClipboardFollow {
 impl ClipboardFollow {
     /// Editor `editor`'s clipboard, its document opened as `shown`.
     pub(super) fn new(editor: u32, shown: Shown) -> ClipboardFollow {
-        ClipboardFollow { editor, held: None, seen: shown.clone(), shown, changed: None, asked: false, deactivated: false }
+        ClipboardFollow { editor, held: None, listed: false, seen: shown.clone(), shown, changed: None, asked: false, deactivated: false }
     }
 
     /// The document is `document` at `now`. Returns whether it changed just
@@ -98,8 +101,10 @@ impl ClipboardFollow {
 
     /// Whether the clipboard takes the document now, for `when`, its
     /// sequence number being `sequence`: the number it held the editor's
-    /// image under, when it does. One another program took is let go; while
-    /// a follow is on its way, whose own copy moves the number, nothing is.
+    /// image under, when it does. A close takes an edit, and an image the
+    /// history was kept from though nothing changed since. One another
+    /// program took is let go; while a follow is on its way, whose own copy
+    /// moves the number, nothing is.
     pub(super) fn due(&mut self, when: FollowWhen, sequence: u32) -> Option<u32> {
         if self.asked {
             return None;
@@ -107,7 +112,8 @@ impl ClipboardFollow {
         if self.held.is_some_and(|held| held != sequence) {
             self.held = None;
         }
-        if !self.waits() {
+        let unlisted = when == FollowWhen::Closing && self.held.is_some() && !self.listed;
+        if !self.waits() && !unlisted {
             return None;
         }
         let rested = match when {
@@ -121,12 +127,13 @@ impl ClipboardFollow {
     }
 
     /// What came of a copy: the document as `shown` is on the clipboard,
-    /// or the capture when `None`.
-    pub(super) fn copied(&mut self, copy: FollowCopy, shown: Option<Shown>) {
+    /// or the capture when `None`; `listed` when the copy went into the
+    /// clipboard history.
+    pub(super) fn copied(&mut self, copy: FollowCopy, shown: Option<Shown>, listed: bool) {
         self.asked = false;
         match copy {
             FollowCopy::Copied(sequence) => {
-                self.held = Some(sequence);
+                (self.held, self.listed) = (Some(sequence), listed);
                 self.shown = shown.unwrap_or_else(|| self.shown.clone());
             }
             FollowCopy::Taken => self.held = None,
