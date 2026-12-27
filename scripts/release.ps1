@@ -6,7 +6,10 @@
 # target\release\bundle\<version>\: Setup under its download name, the
 # standalone hexway.exe, hexpick.exe, hexsnap.exe and hexspan.exe it carries,
 # and SHA256SUMS.txt with the SHA-256 of all five in upper case, as Get-FileHash
-# shows them, for the release notes and the download page.
+# shows them, for the release notes and the download page. update-keys.txt holds
+# the two public update keys these programs were built with: sign-release.ps1
+# refuses a Setup whose keys are not the source's. Without both keys nothing is
+# built, since that Hexway could never be updated.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -DownloadPage https://example.org/hexway
@@ -17,7 +20,7 @@
 # such button. A tree with changes not committed, or no -DownloadPage, is
 # warned about and still built. A version whose bundle folder already exists
 # is refused, so a published release is never overwritten by mistake; -Force
-# builds it again over that folder.
+# builds it again over that folder, whose signature (update.txt) is removed.
 
 param([string]$DownloadPage = '', [switch]$Force)
 
@@ -25,13 +28,25 @@ $ErrorActionPreference = 'Stop'
 if ($DownloadPage -and -not $DownloadPage.StartsWith('https://')) {
     throw "-DownloadPage must be an https:// address, not '$DownloadPage'"
 }
+. (Join-Path $PSScriptRoot 'sealed-key.ps1')
 $root = Split-Path -Parent $PSScriptRoot
+$publicKeys = (Get-KeyPlaces $root '').PublicKeys
+$keys = Read-PublicKeys $publicKeys
+if (-not $keys.IN_USE -or -not $keys.SPARE) {
+    throw "$publicKeys has no update keys: run scripts\make-update-keys.ps1 first"
+}
 Push-Location $root
 try {
     $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
     $bundle = Join-Path $root "target\release\bundle\$version"
     if ((Test-Path $bundle) -and -not $Force) {
         throw "$bundle already exists: bump the version, or pass -Force to build $version again over it"
+    }
+
+    # Neither is true of the Setup about to be built.
+    foreach ($name in 'update.txt', 'update-keys.txt') {
+        $stale = Join-Path $bundle $name
+        if (Test-Path -LiteralPath $stale) { Remove-Item -LiteralPath $stale -Force }
     }
 
     # Read only: the status is only looked at.
@@ -51,6 +66,10 @@ try {
     }
 
     Remove-Item Env:HEXWAY_SETUP_PAYLOAD -ErrorAction SilentlyContinue
+    # A release trusts Hexway's own update keys, never a practice one.
+    Remove-Item Env:HEXWAY_REHEARSAL_KEY -ErrorAction SilentlyContinue
+    # And looks at Hexway's own page, never at a test server.
+    Remove-Item Env:HEXWAY_REHEARSAL_SOURCE -ErrorAction SilentlyContinue
     if ($DownloadPage) {
         $env:HEXWAY_DOWNLOAD_PAGE = $DownloadPage
     } else {
@@ -88,6 +107,14 @@ try {
     $sumsFile = Join-Path $bundle 'SHA256SUMS.txt'
     [System.IO.File]::WriteAllText($sumsFile, (($sums -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
     "written: $sumsFile"
+
+    $after = Read-PublicKeys $publicKeys
+    if ($after.IN_USE -cne $keys.IN_USE -or $after.SPARE -cne $keys.SPARE) {
+        throw 'the update keys changed during the build: build again with -Force'
+    }
+    $keysFile = Join-Path $bundle 'update-keys.txt'
+    [System.IO.File]::WriteAllText($keysFile, (Format-PublicKeys $keys.IN_USE $keys.SPARE), [System.Text.Encoding]::ASCII)
+    "written: $keysFile"
 } finally {
     Remove-Item Env:HEXWAY_SETUP_PAYLOAD -ErrorAction SilentlyContinue
     Remove-Item Env:HEXWAY_DOWNLOAD_PAGE -ErrorAction SilentlyContinue
