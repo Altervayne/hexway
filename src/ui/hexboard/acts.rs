@@ -10,6 +10,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::win_v_line::{WelcomeStop, WinVLine};
 use super::confirms::{Ask, AskWhat};
 use super::item_menu::{BoardMenu, MenuOf};
 use super::lines::{Line, item_of};
@@ -93,8 +94,10 @@ pub(super) struct Acts {
     pub(super) passing: Option<Instant>,
     /// The welcome that took a list's place says yes only once this armed.
     pub(super) welcome: Option<Arming>,
-    /// The keyboard is on the welcome's "Not now".
-    pub(super) refusing: bool,
+    /// What the keyboard is on in the welcome.
+    pub(super) welcome_at: WelcomeStop,
+    /// The welcome's choice about Win+V, where it is offered.
+    pub(super) win_v: Option<WinVLine>,
     pub(super) double_click: Duration,
     copied: Option<String>,
     /// The program to keep nothing more from, and the app's name.

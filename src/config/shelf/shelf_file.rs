@@ -11,12 +11,15 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::change::{ShelfChange, Taken};
+use super::copies::LeftCopy;
 use super::record::ShelfRecord;
 use crate::config::decode::decode;
 use crate::config::paths::hexway_folder;
 use crate::config::settings::{SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_without_save_points};
+use crate::config::write_lock::{LockRefused, WriteLock};
 
 const SHELF_FILE_NAME: &str = "shelf.ini";
+const COPIES_FOLDER_NAME: &str = "shelf";
 const HEADER: &str = "; Hexway's shelf: links to the files you put on it. Deleting this file empties the shelf and \
                       touches none of them.";
 /// How many damaged copies are kept beside the file before no more is made.
@@ -25,6 +28,26 @@ const MOST_ASIDE: u32 = 20;
 /// `%LOCALAPPDATA%\Hexway\shelf.ini`.
 pub fn default_shelf_path() -> Option<PathBuf> {
     Some(hexway_folder("LOCALAPPDATA")?.join(SHELF_FILE_NAME))
+}
+
+/// `%LOCALAPPDATA%\Hexway\shelf`, where Hexway's own copies lie.
+pub fn default_shelf_copies_folder() -> Option<PathBuf> {
+    Some(hexway_folder("LOCALAPPDATA")?.join(COPIES_FOLDER_NAME))
+}
+
+/// The right to clear away the copies in a folder, given up when it drops:
+/// one Hexway has it at a time.
+#[derive(Debug)]
+pub struct ShelfCopiesLock {
+    _lock: WriteLock,
+}
+
+impl ShelfCopiesLock {
+    /// Take the lock beside `folder`, or refuse at once when another process
+    /// has it.
+    pub fn take(folder: &Path) -> Result<ShelfCopiesLock, LockRefused> {
+        WriteLock::take(folder).map(|lock| ShelfCopiesLock { _lock: lock })
+    }
 }
 
 /// The shelf's record and the file it is kept in.
@@ -40,6 +63,9 @@ pub struct ShelfStore {
     unread: bool,
     /// The changes still to be saved, the first one made first.
     waiting: Vec<ShelfChange>,
+    /// Tells which file one is, for a copy that leaves the shelf; `None` where
+    /// that cannot be told.
+    marker: Option<fn(&Path) -> Option<String>>,
 }
 
 impl ShelfStore {
@@ -53,6 +79,11 @@ impl ShelfStore {
         (store, fault)
     }
 
+    /// The same shelf, a copy that leaves it marked by `marker`.
+    pub fn marking(self, marker: fn(&Path) -> Option<String>) -> ShelfStore {
+        ShelfStore { marker: Some(marker), ..self }
+    }
+
     /// What is on the shelf: what the file holds, with every change that
     /// waits to be saved.
     pub fn record(&self) -> ShelfRecord {
@@ -62,7 +93,16 @@ impl ShelfStore {
     /// Make `change` and save it, with every change that still waits. It waits
     /// too when that fails.
     pub fn change(&mut self, change: ShelfChange) -> Result<Taken, String> {
+        let before = self.record();
         self.waiting.push(change);
+        if let Some(marker) = self.marker {
+            let record = self.record();
+            let leave = record.left_copies().filter(|left| left.mark.is_none() && !before.left_copies().any(|old| old == *left));
+            let marks: Vec<_> = leave.filter_map(|left| Some((left.path.clone(), marker(&left.path)?))).collect();
+            if !marks.is_empty() {
+                self.waiting.push(ShelfChange::MarkLeft(marks));
+            }
+        }
         self.save_waiting()
     }
 
@@ -97,6 +137,25 @@ impl ShelfStore {
         self.unread
     }
 
+    /// Those of `copies` that the file, read afresh, says left the shelf. None
+    /// while a change waits to be saved, nor from a file that is gone or does
+    /// not read whole: what it no longer says may be that one came back.
+    pub fn copies_that_left(&self, copies: &[PathBuf]) -> Vec<LeftCopy> {
+        let Some(path) = self.path.as_ref().filter(|_| !self.waits() && !self.unread) else {
+            return Vec::new();
+        };
+        let text = read_settings_bytes(path).ok().flatten().and_then(|bytes| decode(&bytes).ok());
+        let Some((record, true)) = text.map(|text| ShelfRecord::read(&text)) else {
+            return Vec::new();
+        };
+        copies.iter().filter_map(|copy| record.has_let_go(copy).cloned()).collect()
+    }
+
+    /// Whether a copy, there or not, has the name `path` would give one.
+    pub fn names_copy(&self, path: &Path) -> bool {
+        self.record().names(path)
+    }
+
     fn with_waiting(&self) -> (ShelfRecord, Taken) {
         let mut record = self.record.clone();
         let taken = self.waiting.iter().map(|change| change.apply(&mut record)).last();
@@ -114,8 +173,10 @@ impl ShelfStore {
             (self.record, self.baseline, self.unread) = (ShelfRecord::default(), None, false);
             return Ok(());
         };
-        let (record, whole) = decode(&bytes).map_or((ShelfRecord::default(), false), |text| ShelfRecord::read(&text));
+        let (mut record, whole) = decode(&bytes).map_or((ShelfRecord::default(), false), |text| ShelfRecord::read(&text));
         if !whole {
+            // Nothing goes on the word of a damaged file.
+            record.forget_left();
             set_aside(&path)?;
             (self.record, self.baseline, self.unread) = (record, None, false);
             if let Err(error) = self.save(&self.record.clone()) {

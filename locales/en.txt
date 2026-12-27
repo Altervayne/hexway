@@ -5682,6 +5682,9 @@ remove_settings = Also remove my settings
 remove_settings_help_tools = Your bars, Start pages, routines, hives, pictures and Hexpick's colours go to the Recycle Bin.
 # The same when Hexboard's clipboard history is on this PC.
 remove_settings_help_history = Your bars, Start pages, routines, hives, pictures, Hexpick's colours and clipboard history go to the Recycle Bin.
+# Added to either, and to the sheet, when Hexway made copies of files on its
+# shelf that would not have stayed.
+remove_copies = The copies Hexway made for your file shelf go there too.
 sheet_title = What "remove my settings" removes
 # The first words of the sheet's first paragraph, in bold.
 sheet_goes_lead = Goes to the Recycle Bin:
@@ -7100,6 +7103,9 @@ skipped_files[other] = {count} are gone and were skipped.
 # The first opening, before anything is kept: what it does, then the two
 # answers.
 welcome = Hexboard keeps what you copy so you can paste it again. It stays on this PC, encrypted for your Windows account. Copies your password manager marks as private are not kept.
+# Its choice, ticked at first; under it, "Instead of Windows' own clipboard
+# history." or when it will work.
+welcome_win_v = Open with Win+V
 start_keeping = Start keeping
 not_now = Not now
 # Said once, at the first copy kept.
@@ -7384,8 +7390,15 @@ not_kept = It cannot be kept here
 not_dropped = Could not read the files
 not_read = Could not read the clipboard
 not_saved = Could not save the shelf
-# A dropped file lies in the temp folder, where programs delete their files later.
-temporary = Temporary file: it may disappear
+# A dropped folder lies in the temp folder, where programs delete their files
+# later.
+temporary = Temporary folder: it may disappear
+# A file from there is copied, so that it stays; this one could not be.
+# {count}: how many files no copy could be kept of.
+not_copied[one] = Could not keep a copy
+not_copied[other] = Could not copy {count} files
+# {limit}: the largest file that is copied, such as 1 GB. This one was larger.
+too_large = Over {limit}: it may disappear
 # The shelf's own list could not be read; also said on the notch at rest.
 unread = Could not read the shelf
 # {limit}: the most files the shelf holds.

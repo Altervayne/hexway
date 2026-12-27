@@ -132,11 +132,12 @@ impl AppState {
             let listed = self.hexboard.model.as_ref().map(|model| Arc::clone(&model.listed));
             return listed.map_or_else(PanelOutcome::default, |listed| panel.set_listed(listed));
         }
-        if panel.phase() == BoardPhase::Welcome {
-            return PanelOutcome::default();
+        let shows = panel.phase() != BoardPhase::Welcome;
+        if shows {
+            panel.show_welcome();
         }
-        panel.show_welcome();
-        PanelOutcome { redraw: true, ..PanelOutcome::default() }
+        let redraw = panel.offer_win_v(self.win_v_offer()) | shows;
+        PanelOutcome { redraw, ..PanelOutcome::default() }
     }
 
     /// The list, the settings or what was read changed, or the panel moved

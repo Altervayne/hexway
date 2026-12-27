@@ -39,7 +39,7 @@ pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, ca
     card.push(Part::Row {
         logo: None,
         label: text(copy::REMOVE_SETTINGS),
-        help: if choices.remove_settings { vec![text(help)] } else { Vec::new() },
+        help: if choices.remove_settings { std::iter::once(help).chain(facts.copies_there.then_some(copy::REMOVE_COPIES)).map(text).collect() } else { Vec::new() },
         check: CheckId::RemoveSettings,
         on: choices.remove_settings,
         disabled: false,
@@ -78,11 +78,13 @@ pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, ca
 }
 
 /// The sheet's paragraphs: the first with its bold lead, then the others.
-pub(in crate::ui) fn sheet_paragraphs(catalog: &Catalog) -> (String, [String; 4]) {
+/// Hexway's copies of files are named when there are any (`copies`).
+pub(in crate::ui) fn sheet_paragraphs(copies: bool, catalog: &Catalog) -> (String, [String; 4]) {
     let text = |key| catalog.text(key).to_owned();
+    let goes = if copies { format!("{} {}", text(copy::SHEET_GOES), text(copy::REMOVE_COPIES)) } else { text(copy::SHEET_GOES) };
     (
         text(copy::SHEET_GOES_LEAD),
-        [text(copy::SHEET_GOES), text(copy::SHEET_FOLDERS), text(copy::SHEET_EXPORTS), text(copy::SHEET_NEVER)],
+        [goes, text(copy::SHEET_FOLDERS), text(copy::SHEET_EXPORTS), text(copy::SHEET_NEVER)],
     )
 }
 

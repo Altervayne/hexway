@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 // -- Crate Imports --
-use super::{BoardClock, BoardFile, BoardPanel, BoardPhase, BoardPreview};
+use super::{BoardClock, BoardFile, BoardPanel, BoardPhase, BoardPreview, WinVOffer};
 use crate::config::{BarStyle, PanelFilter};
 use crate::hexboard::{Item, Kind, Listed};
 use crate::locale::Catalog;
@@ -70,6 +70,7 @@ pub(in crate::ui) fn sample_welcome(style: BarStyle, catalog: &'static Catalog) 
     let mut panel = sample_panel(style, catalog);
     panel.show_welcome();
     panel.acts.welcome = None;
+    panel.offer_win_v(Some(WinVOffer::default()));
     panel
 }
 

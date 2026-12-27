@@ -76,6 +76,7 @@ impl AppState {
             self.note_render_failure("notch resize failed", &error);
         }
         self.show_shelf();
+        self.sweep_shelf_copies();
         self.keep_notch_under_its_bar();
     }
 

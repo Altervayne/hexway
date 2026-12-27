@@ -9,7 +9,7 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::act_states_harness::act_states;
 use super::board_harness::{CLOCK, COLOUR, FILES, IMAGE, LINK, MISSING, RICH, TEXT, sample_panel};
-use super::{BOARD_SIZE, BoardFile, BoardPanel, BoardPhase, BoardPreview, board_preview_key, board_thumb_key};
+use super::{BOARD_SIZE, BoardFile, BoardPanel, BoardPhase, BoardPreview, WinVOffer, board_preview_key, board_thumb_key};
 use crate::config::{BarStyle, DockEdge, PanelFilter};
 use crate::hexboard::Listed;
 use crate::locale::Catalog;
@@ -18,6 +18,7 @@ use crate::render::RenderDevice;
 use crate::render::LogicalSize;
 use crate::render::theme::Palette;
 use crate::ui::bar::{png, wallpaper};
+use crate::ui::settings_copy::WORKS_WHILE_REPLACING;
 use crate::ui::glass_frame_tests::{Frame, every_glass, sheet};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 use crate::ui::status::PanelFrame;
@@ -54,6 +55,11 @@ fn states(style: BarStyle, catalog: &'static Catalog) -> Vec<(&'static str, Boar
     let file = |name: &str, gone| BoardFile { name: name.to_owned(), gone };
     let mut welcome = bare();
     welcome.show_welcome();
+    welcome.offer_win_v(Some(WinVOffer::default()));
+    let mut waits = bare();
+    waits.show_welcome();
+    waits.offer_win_v(Some(WinVOffer { chosen: None, waits: Some(WORKS_WHILE_REPLACING) }));
+    waits.step_welcome(false);
     let mut empty = bare();
     empty.set_listed(Arc::new(Listed::default()));
     let mut found = typed("ridge");
@@ -76,6 +82,7 @@ fn states(style: BarStyle, catalog: &'static Catalog) -> Vec<(&'static str, Boar
     corner.scroll = last.top - corner.layout().list().0.bottom + 26.0;
     let mut all = vec![
         ("welcome", welcome),
+        ("welcome-waits", waits),
         ("waiting", bare()),
         ("late", late),
         ("corner", corner),

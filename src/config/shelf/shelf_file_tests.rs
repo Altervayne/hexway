@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
-use super::{ShelfChange, ShelfStore};
+use super::{ShelfChange, ShelfStore, default_shelf_copies_folder, default_shelf_path};
 use crate::config::scratch::ScratchDirectory;
 
 const NOON: i64 = 1_794_560_400;
@@ -129,4 +129,14 @@ fn a_shelf_file_that_cannot_be_read_is_never_written_over() {
     assert!(fault.is_some());
     assert!(put(&mut store, r"C:\a.txt").is_err());
     assert!(path.is_dir() && paths(&store).len() == 1, "kept in memory");
+}
+
+/// Uninstalling with the settings sends the folder they are both in to the
+/// Recycle Bin whole, and keeping the settings keeps it.
+#[test]
+fn hexway_s_copies_lie_beside_the_shelf_s_file_and_go_or_stay_with_it() {
+    let (file, folder) = (default_shelf_path().expect("a path"), default_shelf_copies_folder().expect("a folder"));
+    assert_eq!((file.parent(), folder.file_name()), (folder.parent(), Some("shelf".as_ref())));
+    let uninstall = include_str!("../../app/uninstall/system_hands.rs");
+    assert!(uninstall.contains("const SPARING_FOLDERS: [&str; 2] = [HEXSPAN_FILE.folder, HEXBOARD_FILE.folder];"));
 }

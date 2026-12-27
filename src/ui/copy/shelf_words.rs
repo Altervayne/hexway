@@ -32,6 +32,10 @@ pub const SHELF_NOT_READ: TextKey = TextKey::new("shelf.not_read");
 pub const SHELF_NOT_SAVED: TextKey = TextKey::new("shelf.not_saved");
 /// A dropped file lies in the temp folder.
 pub const SHELF_TEMPORARY: TextKey = TextKey::new("shelf.temporary");
+/// Dropped files that would not stay, and of which no copy was kept.
+pub const SHELF_NOT_COPIED: PluralKey<0> = PluralKey::new("shelf.not_copied", []);
+/// {limit}: the largest file that is copied.
+pub const SHELF_TOO_LARGE: TemplateKey<1> = TemplateKey::new("shelf.too_large", ["limit"]);
 /// In the place of what the shelf holds while its own list cannot be read.
 pub const SHELF_UNREAD: TextKey = TextKey::new("shelf.unread");
 /// {limit}: the most files the shelf holds.

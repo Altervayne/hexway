@@ -35,7 +35,7 @@ const SCREEN_SIDES: f32 = 40.0;
 /// How much past a size its spring may go, of the way there.
 pub(super) const OVERSHOOT: f32 = 0.05;
 /// As deep as nothing hanging from the line.
-const FLAT_HEIGHT: f32 = 31.0;
+pub(super) const FLAT_HEIGHT: f32 = 31.0;
 
 /// What one frame is drawn with.
 #[derive(Clone, Copy)]

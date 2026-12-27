@@ -24,7 +24,7 @@ use crate::platform::OleSession;
 use crate::platform::clipboard::{ClipboardBlock, PastedFiles};
 
 const CF_UNICODETEXT: u16 = 13;
-const NO_KEYS: MODIFIERKEYS_FLAGS = MODIFIERKEYS_FLAGS(0);
+pub(super) const NO_KEYS: MODIFIERKEYS_FLAGS = MODIFIERKEYS_FLAGS(0);
 const AT: POINTL = POINTL { x: 40, y: 7 };
 
 /// A data object of one format, and the calls that reached it.
@@ -78,24 +78,24 @@ impl IDataObject_Impl for OneFormat_Impl {
     }
 }
 
-type Calls = Rc<RefCell<Vec<&'static str>>>;
+pub(super) type Calls = Rc<RefCell<Vec<&'static str>>>;
 
-fn data(format: u16, bytes: Option<Vec<u8>>) -> (IDataObject, Calls) {
+pub(super) fn data(format: u16, bytes: Option<Vec<u8>>) -> (IDataObject, Calls) {
     let calls = Calls::default();
     (OneFormat { format, bytes, picture: RefCell::default(), calls: Rc::clone(&calls) }.into(), calls)
 }
 
-fn list(paths: &[&str]) -> Vec<u8> {
+pub(super) fn list(paths: &[&str]) -> Vec<u8> {
     drop_files::build(&paths.iter().map(|path| path.encode_utf16().collect()).collect::<Vec<_>>()).expect("a list")
 }
 
 /// A target with none of the shell's pictures.
-fn target() -> IDropTarget {
+pub(super) fn target() -> IDropTarget {
     FileDropTarget { window: HWND::default(), picture: None, files: Default::default() }.into()
 }
 
 /// What `target` answers `step` of a drag of `data` that offers `offered`.
-fn answered(target: &IDropTarget, step: &str, data: &IDataObject, (offered, keys): (DROPEFFECT, MODIFIERKEYS_FLAGS)) -> DROPEFFECT {
+pub(super) fn answered(target: &IDropTarget, step: &str, data: &IDataObject, (offered, keys): (DROPEFFECT, MODIFIERKEYS_FLAGS)) -> DROPEFFECT {
     let mut effect = offered;
     // SAFETY: the effect is a live local the callback writes.
     unsafe {

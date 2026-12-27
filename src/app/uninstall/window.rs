@@ -28,7 +28,7 @@ use super::system_hands::SystemHands;
 use super::taskbar_stops::TaskbarStops;
 use super::taskbar_words::{taskbar_end, taskbar_failure};
 use crate::app::busy_marks::BusyMarks;
-use crate::config::{hexboard_store_path, history_left};
+use crate::config::{default_shelf_copies_folder, hexboard_store_path, history_left};
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
 use crate::app::start_with_windows::{SignInReadings, SystemSignIn};
 use crate::platform::{ComApartment, WorkerPoster, running_hexways, windows_taskbar_hidden};
@@ -98,6 +98,7 @@ fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
         holding: marks.holds_taskbar || windows_taskbar_hidden(),
         sign_in_this,
         history_there: hexboard_store_path().is_some_and(|store| history_left(&store)),
+        copies_there: default_shelf_copies_folder().is_some_and(|copies| std::fs::read_dir(copies).is_ok_and(|mut files| files.next().is_some())),
         shortcuts_there,
         busy: marks.busy(),
         bluetooth_guard: marks.bluetooth,

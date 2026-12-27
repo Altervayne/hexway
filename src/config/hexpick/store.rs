@@ -17,7 +17,7 @@ use super::refused::{HeaderFault, HexpickRefused, SUPPORTED_SCHEMA, header_fault
 use super::side_file::{HEXBOARD_FILE, HEXSNAP_FILE, SideFile};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, UndecodableFile, decode};
 use crate::config::diagnostic::Diagnostic;
-use crate::config::hexboard::{Exclusion, HexboardSettings, read_board_settings, read_exclusions};
+use crate::config::hexboard::{Exclusion, HexboardSettings, read_board_settings, read_exclusions, read_win_v};
 use crate::config::hexsnap::{HexsnapSettings, read_snap_settings};
 use crate::config::ini::parse;
 use crate::config::line_kind::{LineKind, classify_line};
@@ -54,6 +54,8 @@ pub struct HexpickStore {
     snap: HexsnapSettings,
     /// Hexboard's settings and exclusions, read only from Hexboard's file.
     board: HexboardSettings,
+    /// Win+V's switch where Hexboard's file has it.
+    win_v: Option<bool>,
     exclusions: Vec<Exclusion>,
     palettes: Vec<Palette>,
     header_fault: Option<HeaderFault>,
@@ -90,12 +92,14 @@ impl HexpickStore {
         let mut settings = HexpickSettings::default();
         let mut snap = HexsnapSettings::default();
         let mut board = HexboardSettings::default();
+        let mut win_v = None;
         let (mut palettes, mut exclusions) = (Vec::new(), Vec::new());
         // Hexsnap's and Hexboard's files have their own keys and no favourites.
         if file == HEXSNAP_FILE {
             snap = read_snap_settings(&document, diagnostics);
         } else if file == HEXBOARD_FILE {
             board = read_board_settings(&document, diagnostics);
+            win_v = read_win_v(&document);
             exclusions = read_exclusions(&document, diagnostics);
         } else {
             settings = read_settings(&document, file.header, is_favourite_record, diagnostics);
@@ -109,6 +113,7 @@ impl HexpickStore {
             settings,
             snap,
             board,
+            win_v,
             exclusions,
             palettes,
             header_fault: if fresh { None } else { header_fault(&document, file.header) },
@@ -140,6 +145,11 @@ impl HexpickStore {
     /// file.
     pub fn board_settings(&self) -> &HexboardSettings {
         &self.board
+    }
+
+    /// Win+V's switch as Hexboard's file has it; `None` while it does not.
+    pub fn win_v_chosen(&self) -> Option<bool> {
+        self.win_v
     }
 
     /// The apps Hexboard's file never keeps, in order.

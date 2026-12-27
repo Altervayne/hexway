@@ -151,6 +151,7 @@ impl AppState {
         self.shelf.unfocused = false;
         self.shelf.endings.forget();
         self.shelf.close_notice();
+        self.clear_away_copies();
         if give_back && handle.is_foreground() {
             if by_step { give_front_exactly(return_to) } else { self.give_front_back(return_to); }
         }

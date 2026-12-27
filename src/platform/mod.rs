@@ -156,7 +156,7 @@ pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsRefused
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use {file_dialog::{PickKind, PickerWords, pick_files, pick_path, pick_path_in, pick_picture}, file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, volume_serial}};
-pub use {file_drag::{DragStop, FileDrag, drag_distance, drag_file_out, file_id_list, register_file_drop_target, take_dropped_files, take_file_drag}, file_move::{MoveRefused, rename_keeping_others, rename_never_replacing}};
+pub use {file_drag::{DragStop, FileDrag, HeldFile, ZONE_STREAM, any_lies_in, drag_distance, drag_file_out, file_id_list, hold_files_in, register_file_drop_target, take_dropped_files, take_file_drag, take_held_files, temporary_folders}, file_move::{MoveRefused, rename_keeping_others, rename_never_replacing}};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 pub use guardian::{GuardWake, GuardianHost, GuardianMutex, GuardianProcess, HangAnswer, HangQuestion, HangTestThread, QuestionWords, ShellWorkMark, WatchedHexway, hang_ask_forced, hang_for_test, look_at_threads};

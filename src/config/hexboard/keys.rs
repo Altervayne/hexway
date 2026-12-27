@@ -218,6 +218,13 @@ pub(in crate::config) fn read_settings(document: &IniDocument, diagnostics: &mut
     settings
 }
 
+/// Win+V's switch as `document` spells it; `None` where it does not, so the
+/// default is no one's choice.
+pub(in crate::config) fn read_win_v(document: &IniDocument) -> Option<bool> {
+    let section = document.section(SECTION_HOTKEY)?;
+    read_value(section, "win_v", parse_bool, false, &mut Vec::new()).map(|(on, _)| on)
+}
+
 fn read_history(section: &IniSection, settings: &mut HexboardSettings, diagnostics: &mut Vec<Diagnostic>) {
     report_unknown_keys(section, &names_in(SECTION_HISTORY), diagnostics);
     read_switch(section, "capture", &mut settings.capture, diagnostics);

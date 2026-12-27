@@ -74,6 +74,7 @@ impl Drop for AppState {
         self.hexboard.finish_store(&mut budget);
         self.workers.finish_by(&mut budget);
         let deadline = budget.deadline();
+        self.link_last_copies(deadline);
         self.hexboard.finish_by(deadline);
         if let Some(reader) = &mut self.entry_edits.reader {
             reader.finish_by(deadline);

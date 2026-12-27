@@ -69,6 +69,9 @@ impl WorkerSupervisor {
         if let Some(indicators) = &self.indicators {
             indicators.signal_stop();
         }
+        if let Some(shelf_copies) = &self.shelf_copies {
+            shelf_copies.signal_stop();
+        }
     }
 
     /// Wait for every worker told to stop, against `budget`: the settings
@@ -130,6 +133,9 @@ impl WorkerSupervisor {
         }
         if let Some(indicators) = &mut self.indicators {
             indicators.finish_by(deadline);
+        }
+        if let Some(shelf_copies) = &mut self.shelf_copies {
+            shelf_copies.finish_by(deadline);
         }
     }
 }

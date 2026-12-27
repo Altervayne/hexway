@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use super::quit_bound::StopBudget;
 use super::request_worker::{STOP_DEADLINE, finish_thread_by};
 use super::settings_writer::SettingsWriter;
+use super::shelf_copies::ShelfCopier;
 use super::state::{
     AgendaWorker, AppMenusWorker, AppsWorker, Arranger, IconCacheWorker, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
     NetworkWorker, SetupIoWorker, SignInWorker, SoundWorker, WindowFactsWorker,
@@ -161,6 +162,8 @@ pub struct WorkerSupervisor {
     pub network: Option<NetworkWorker>,
     /// The consent store, while a bar shows the status cluster.
     pub indicators: Option<IndicatorsWorker>,
+    /// Copies files for the shelf, started with the first that needs it.
+    pub shelf_copies: Option<ShelfCopier>,
 }
 
 impl WorkerSupervisor {
@@ -185,6 +188,7 @@ impl WorkerSupervisor {
             media: None,
             network: None,
             indicators: None,
+            shelf_copies: None,
         }
     }
 }

@@ -25,6 +25,7 @@ use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
 use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+use super::pages::Page;
 use super::row_rule::Reason;
 use super::rows::{Control, RowId, RowSpec, row, spec_of};
 use super::snap_rows::HEXSNAP;
@@ -40,12 +41,12 @@ pub(super) const MODULES: &[RowSpec] = &[
     row(RowId::ManageHistory, copy::CLEAR_HISTORY, None, Control::Button(copy::MANAGE_HISTORY_BUTTON)),
 ];
 
-/// Hexboard's row on the Windows taskbar page.
+/// Hexboard's row that the Windows taskbar page has too.
 const WIN_V: RowId = RowId::Board(BoardRow::WinV);
 
 /// Whether `id` is a row whose key is in a module's own file.
 fn is_module_row(id: RowId) -> bool {
-    id == WIN_V || [MODULES, HEXPICK, HEXSNAP, HEXSPAN, HEXBOARD].into_iter().flatten().any(|spec| spec.id == id)
+    [MODULES, HEXPICK, HEXSNAP, HEXSPAN, HEXBOARD].into_iter().flatten().any(|spec| spec.id == id)
 }
 
 /// The option chosen in `id`'s segmented control.
@@ -108,10 +109,10 @@ pub(super) fn revealed_by(model: &SettingsModel, id: RowId) -> Option<RowId> {
     }
 }
 
-/// Why `id` waits.
-pub(super) fn reason(model: &SettingsModel, id: RowId) -> Option<Reason> {
+/// Why `id` waits on `page`.
+pub(super) fn reason(model: &SettingsModel, page: Page, id: RowId) -> Option<Reason> {
     match id {
-        WIN_V => super::taskbar_page::win_v_waits(model),
+        WIN_V => super::taskbar_page::win_v_waits(model, page),
         RowId::Board(row) => board_rows::reason(model, row),
         _ => super::snap_rows::reason(model, id),
     }
@@ -227,7 +228,7 @@ mod tests {
         const PAGES: [Page; 5] = [Page::Modules, Page::Hexpick, Page::Hexsnap, Page::Hexspan, Page::Hexboard];
         let rows = [MODULES, HEXPICK, HEXSNAP, HEXSPAN, HEXBOARD];
         assert_eq!(PAGES.map(page_rows), rows);
-        assert_eq!(rows.map(<[_]>::len), [2, 2, 17, 3, 18], "each on one page");
+        assert_eq!(rows.map(<[_]>::len), [2, 2, 17, 3, 19], "each on one page");
         let ids: Vec<RowId> = rows.into_iter().flatten().map(|spec| spec.id).collect();
         for (index, id) in ids.iter().enumerate() {
             assert!(!ids[..index].contains(id), "{id:?} once");

@@ -25,6 +25,7 @@ const fn board(id: BoardRow, words: copy::RowCopy, control: Control) -> RowSpec 
 pub(in crate::ui::settings) const HEXBOARD: &[RowSpec] = &[
     board(BoardRow::Keep, copy::BOARD_KEEP, ON_OFF),
     board(BoardRow::Hotkey, copy::BOARD_HOTKEY, Control::Hotkey),
+    board(BoardRow::WinV, copy::BOARD_WIN_V, ON_OFF),
     board(BoardRow::Opens, copy::BOARD_OPENS, Control::Segmented(copy::BOARD_OPENS_CHOICES)),
     board(BoardRow::Images, copy::BOARD_KEEP_IMAGES, ON_OFF),
     board(BoardRow::Files, copy::BOARD_KEEP_FILES, ON_OFF),

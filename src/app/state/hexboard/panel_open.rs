@@ -151,7 +151,7 @@ impl AppState {
             return self.pin_on_board();
         }
         // A choice turns once for each press of the space bar.
-        if event == KeyEvent::Character(' ') && typed_key_is_held() && self.open_board_panel().is_some_and(|panel| panel.is_asking()) {
+        if event == KeyEvent::Character(' ') && typed_key_is_held() && self.open_board_panel().is_some_and(|panel| panel.is_asking() || panel.is_on_win_v()) {
             return;
         }
         let Some(event) = start_key_event(event) else {
@@ -203,9 +203,10 @@ impl AppState {
     }
 
     /// The person agreed: what is copied is kept from now on, in a copy that is
-    /// no install until it closes.
-    pub(in crate::app::state) fn start_keeping(&mut self) {
-        self.answer_keeping(true);
+    /// no install until it closes. `win_v` is their choice about Win+V, where
+    /// it was offered.
+    pub(in crate::app::state) fn start_keeping(&mut self, win_v: Option<bool>) {
+        self.answer_keeping(true, win_v);
         self.hexboard.board.first_copy_due = self.hexboard.records(&self.settings_app.hexboard.board_settings());
         self.refresh_board(true);
     }
@@ -213,14 +214,15 @@ impl AppState {
     /// The person wants nothing kept, in a copy that is no install until it
     /// closes: what is kept already stays.
     pub(in crate::app::state) fn stop_keeping(&mut self) {
-        self.answer_keeping(false);
+        self.answer_keeping(false, None);
         self.hexboard.board.first_copy_due = false;
         self.refresh_board(true);
     }
 
-    fn answer_keeping(&mut self, yes: bool) {
-        let said = self.hexboard.answer(yes);
+    fn answer_keeping(&mut self, yes: bool, win_v: Option<bool>) {
+        let mut said = self.hexboard.answer(yes);
         if !said.is_empty() {
+            said.extend(self.with_win_v(win_v));
             let label = Phrase::new(if yes { STEP_ON } else { STEP_OFF }).with_copy("setting", BOARD_TITLE);
             self.commit_hexpick_change(label, said, None);
             self.settle_new_answer();

@@ -24,13 +24,15 @@ use crate::ui::settings_copy::HEXBOARD_LOST_HEADER;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct OwedAnswer {
     yes: bool,
+    /// Win+V becomes Hexboard's once the file holds the answer.
+    pub(super) takes_win_v: bool,
     /// The person was told that it is not saved.
     said: bool,
 }
 
 impl OwedAnswer {
     pub(super) fn new(yes: bool) -> OwedAnswer {
-        OwedAnswer { yes, said: false }
+        OwedAnswer { yes, takes_win_v: false, said: false }
     }
 }
 
@@ -90,7 +92,12 @@ impl AppState {
             return;
         };
         match answer_saved(&self.settings_app.hexboard, given_up) {
-            SideSaved::Saved => self.hexboard.answer_owed = None,
+            SideSaved::Saved => {
+                self.hexboard.answer_owed = None;
+                if owed.takes_win_v {
+                    self.hand_over_win_v();
+                }
+            }
             SideSaved::OnItsWay => {}
             SideSaved::Unsaved if owed.said => {}
             SideSaved::Unsaved => {

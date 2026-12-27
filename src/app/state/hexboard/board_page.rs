@@ -120,7 +120,7 @@ impl AppState {
     /// Carry out what the page asks for.
     pub(in crate::app::state) fn act_on_board_action(&mut self, action: BoardAction) {
         match action {
-            BoardAction::Keep(true) => self.start_keeping(),
+            BoardAction::Keep(true) => self.start_keeping(None),
             BoardAction::Keep(false) => self.stop_keeping(),
             BoardAction::Pause(Some(pause)) => self.pause_board(pause),
             BoardAction::Pause(None) => self.resume_board(),

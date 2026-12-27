@@ -58,6 +58,8 @@ pub(super) enum Target {
     Tick,
     Cancel,
     Accept,
+    /// The welcome's choice, then its buttons.
+    WinV,
     NotNow,
     StartKeeping,
 }
@@ -231,6 +233,8 @@ impl BoardPanel {
             Target::Tick => self.tick_ask(),
             Target::Cancel => self.cancel_ask(),
             Target::Accept => self.click_ask(self.acts.pressed_at),
+            Target::WinV if self.is_armed(self.acts.pressed_at) => self.turn_win_v(),
+            Target::WinV => PanelOutcome::redraw(true),
             Target::NotNow => asking(BoardAct::NotNow),
             Target::StartKeeping => self.agree(self.acts.pressed_at),
         }
@@ -244,6 +248,7 @@ impl BoardPanel {
             return match () {
                 () if not_now.contains(point) => Some(Target::NotNow),
                 () if start.contains(point) => Some(Target::StartKeeping),
+                () if self.win_v_row().is_some_and(|row| row.contains(point)) => Some(Target::WinV),
                 () => None,
             };
         }

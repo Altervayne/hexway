@@ -17,7 +17,7 @@ use super::super::AppState;
 use super::super::picture_words::{DIALOG_ALL_FILES, DIALOG_PICTURES};
 use super::content::Notice;
 use crate::hexboard::drop_files;
-use crate::platform::{PastedFiles, PickerWords, SystemEvent, paste_files, pick_files};
+use crate::platform::{HeldFile, PastedFiles, PickerWords, SystemEvent, hold_files_in, paste_files, pick_files, temporary_folders};
 use crate::ui::copy::SHELF_ADD_TITLE;
 
 /// What a paste brings: the paths of its files, or why there are none.
@@ -82,27 +82,39 @@ impl AppState {
         }
     }
 
-    /// Put on the shelf what was pasted or dropped, or say why nothing was.
-    /// Returns how many files the shelf keeps of it.
-    pub(super) fn bring_to_shelf(&mut self, brought: Result<Vec<PathBuf>, Notice>) -> usize {
+    /// Put on the shelf what was picked, pasted or dropped, or say why nothing was.
+    /// Those that lie where their programs delete them are copied, read from
+    /// `held`.
+    pub(super) fn bring_to_shelf(&mut self, brought: Result<Vec<PathBuf>, Notice>, held: Vec<HeldFile>) {
         match brought {
-            Ok(paths) => self.put_on_shelf(paths),
+            Ok(paths) => {
+                let kept = self.put_on_shelf(paths);
+                self.copy_temporary_files(kept, held);
+            }
             Err(notice) => {
-                (self.shelf.taken_off, self.shelf.notice) = (None, Some(notice));
+                self.shelf.end_undo();
+                self.shelf.notice = Some(notice);
                 self.show_shelf();
-                0
+                self.clear_away_copies();
             }
         }
     }
 
-    /// Take what the dialog, the clipboard, the writer and a drag left for the
-    /// shelf.
+    fn hold_and_bring(&mut self, brought: Result<Vec<PathBuf>, Notice>) {
+        let held = brought.as_ref().map(|paths| hold_files_in(paths, &temporary_folders())).unwrap_or_default();
+        self.bring_to_shelf(brought, held);
+    }
+
+    /// Take what the dialog, the clipboard, the writer, a drag and the copies
+    /// left for the shelf.
     pub(in crate::app::state) fn drain_shelf_files(&mut self) {
         self.drain_shelf_saves();
         self.drain_shelf_drag();
+        self.drain_shelf_copies();
         let pasted = self.shelf.pasted.borrow_mut().take();
         if let Some(pasted) = pasted {
-            self.bring_to_shelf(pasted_paths(pasted));
+            let pasted = pasted_paths(pasted);
+            self.hold_and_bring(pasted);
         }
         let picked = self.shelf.picked.borrow_mut().take();
         let Some(picked) = picked else {
@@ -110,9 +122,7 @@ impl AppState {
         };
         self.shelf.asking = false;
         match picked {
-            Ok(paths) => {
-                self.put_on_shelf(paths.unwrap_or_default());
-            }
+            Ok(paths) => self.hold_and_bring(Ok(paths.unwrap_or_default())),
             Err(error) => eprintln!("hexway: {error}"),
         }
         // What the dialog held back: a card that lost the front, and a bar

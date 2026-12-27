@@ -1,12 +1,16 @@
 //! Files dragged between Hexway and other programs by OLE: a window that takes
 //! links to the files dropped on it (`incoming`), and a file of Hexway's shelf
-//! dragged out of it (`outgoing`). Nothing here opens, moves or deletes a file.
+//! dragged out of it (`outgoing`). What lies where its program deletes it later
+//! is held open meanwhile (`held`). Nothing here writes, moves or deletes a
+//! file.
 
 // Submodules.
+mod held;
 mod incoming;
 mod outgoing;
 
-pub use incoming::{FileDrag, register_file_drop_target, take_dropped_files, take_file_drag};
+pub use held::{HeldFile, ZONE_STREAM, any_lies_in, hold_files_in, temporary_folders};
+pub use incoming::{FileDrag, register_file_drop_target, take_dropped_files, take_file_drag, take_held_files};
 pub use outgoing::{DragStop, drag_file_out, file_id_list};
 
 // -- Std Imports --

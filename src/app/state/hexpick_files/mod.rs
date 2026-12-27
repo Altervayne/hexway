@@ -190,6 +190,11 @@ impl HexpickSide {
         self.session.as_ref().map(|session| *session.board_settings()).unwrap_or_default()
     }
 
+    /// Win+V's switch as Hexboard's file has it; `None` while it does not.
+    pub(in crate::app::state) fn win_v_chosen(&self) -> Option<bool> {
+        self.session.as_ref().and_then(HexpickSession::win_v_chosen)
+    }
+
     /// The apps Hexboard's file never keeps.
     pub(in crate::app::state) fn exclusions(&self) -> &[Exclusion] {
         self.session.as_ref().map(HexpickSession::exclusions).unwrap_or_default()

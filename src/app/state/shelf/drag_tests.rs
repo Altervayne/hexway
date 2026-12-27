@@ -8,11 +8,11 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 use super::content::Notice;
 use super::dragging::{DragStage, DraggedFile};
-use super::receiving::{any_lies_in, dropped_paths};
+use super::receiving::dropped_paths;
 use super::stand_tests::{body, in_order};
 use crate::config::{MOST_SHELF_FILES, ShelfChange, ShelfRecord};
 use crate::hexboard::drop_files;
-use crate::platform::PastedFiles;
+use crate::platform::{PastedFiles, any_lies_in};
 
 const RECEIVING: &str = include_str!("receiving.rs");
 const DRAGGING: &str = include_str!("dragging.rs");
@@ -92,7 +92,7 @@ fn what_a_drop_opens_never_takes_the_front_from_the_program_it_came_from() {
             assert!(!body.contains(front), "{name} {front}");
         }
     }
-    in_order(body(RECEIVING, "fn take_drop("), &["end_drag(", "self.bring_to_shelf(dropped_paths(dropped));", "self.shelf.notice.is_none() && any_lies_in(&self.shelf.first_paths(kept), &temporary_folders())", "self.open_unfocused_card();"]);
+    in_order(body(RECEIVING, "fn take_drop("), &["end_drag(", "self.bring_to_shelf(dropped_paths(dropped), take_held_files());", "self.open_unfocused_card();"]);
     in_order(body(CARD, "fn on_shelf_activation("), &["if in_front {", "} else if !self.shelf.unfocused {", "self.close_shelf_card(false);"]);
     in_order(body(CARD, "fn close_shelf_card("), &["self.shelf.unfocused = false;"]);
     in_order(body(RECEIVING, "fn follow_unfocused_card("), &["MouseEvent::Exited =>", "LEFT_TIMER", "MouseEvent::Pressed", "self.bring_card_to_front(return_to)"]);
@@ -132,16 +132,6 @@ fn what_takes_the_notch_the_screens_or_the_session_away_ends_a_drag_off() {
     assert!(!body(include_str!("../shell_restart.rs"), "fn renew_after_shell_restart(").contains("shelf_drag"), "nor does a restarted Explorer end it");
     // The end of a drag is heard after a quit asked meanwhile.
     in_order(body(include_str!("../work_drain.rs"), "fn drain_work_results("), &["if self.runs.quit_asked", "return self.exit_after_recordings();", "self.drain_shelf_files();"]);
-}
-
-#[test]
-fn a_file_in_the_temp_folder_is_told_apart_by_its_name_in_either_case() {
-    let folders = ["C:\\Users\\LONGNA~1\\AppData\\Local\\Temp\\", "C:\\Users\\long name\\AppData\\Local\\Temp"].map(PathBuf::from);
-    let lies = |path: &str| any_lies_in(&[PathBuf::from(path)], &folders);
-    assert!(lies("C:\\Users\\LONGNA~1\\AppData\\Local\\Temp\\7zO1\\plan.pdf") && lies("c:\\users\\Long Name\\appdata\\local\\temp\\a"));
-    for elsewhere in ["C:\\Users\\long name\\AppData\\Local\\Temp", "C:\\Users\\long name\\AppData\\Local\\Temporary\\a", "D:\\Temp\\a.txt"] {
-        assert!(!lies(elsewhere), "{elsewhere}");
-    }
 }
 
 #[test]

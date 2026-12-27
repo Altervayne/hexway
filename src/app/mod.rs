@@ -32,6 +32,7 @@ mod quit_bound;
 mod request_worker;
 mod routine;
 mod session_end;
+mod shelf_copies;
 mod settings_watch;
 mod settings_writer;
 mod slow_start;

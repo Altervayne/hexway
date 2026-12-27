@@ -167,8 +167,8 @@ fn a_welcome_in_place_of_a_list_wants_a_new_press_once_it_armed() {
     // Down well before the button armed.
     panel.armed.as_mut().expect("down").at -= Duration::from_millis(200);
     assert_eq!(panel.on_board_key(StartKeyEvent::Released(StartKey::Enter)).action, None, "that Enter began too early");
-    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping));
-    assert_eq!(press_across(&mut panel, start, |_| {}).action, Some(PanelAction::StartKeeping));
+    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping { win_v: None }));
+    assert_eq!(press_across(&mut panel, start, |_| {}).action, Some(PanelAction::StartKeeping { win_v: None }));
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn the_keyboard_reaches_not_now_and_enter_answers_what_it_is_on() {
     press(&mut panel, StartKey::Tab, BARE);
     assert_eq!(enter(&mut panel, BARE), Some(PanelAction::Board(BoardAct::NotNow)));
     press(&mut panel, StartKey::Left, BARE);
-    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping));
+    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping { win_v: None }));
 }
 
 #[test]

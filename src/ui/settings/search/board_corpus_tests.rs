@@ -13,6 +13,8 @@ pub(super) const BOARD_CORPUS: &[(&str, &str, RowId)] = &[
     ("password manager", "en", RowId::Board(BoardRow::Apps)),
     ("sync", "en", RowId::Board(BoardRow::WindowsOn)),
     ("erase", "en", RowId::Board(BoardRow::Clear)),
+    ("win+v", "en", RowId::Board(BoardRow::WinV)),
+    ("win+v", "fr", RowId::Board(BoardRow::WinV)),
     ("presse-papiers", "fr", RowId::Board(BoardRow::Keep)),
     ("captures", "fr", RowId::Board(BoardRow::Images)),
     ("expirer", "fr", RowId::Board(BoardRow::Age)),

@@ -30,6 +30,11 @@ pub const BOARD_HOTKEY: RowCopy = copy(
 )
 .with_step(super::hotkey_copy::BOARD_HOTKEY_STEP);
 
+/// What Win+V opens Hexboard in place of, on the panel's welcome too.
+pub const WIN_V_INSTEAD: TextKey = TextKey::new("settings.row.win_key_clipboard.help");
+/// Win+V's own switch, as on the Windows taskbar page, in this page's group.
+pub const BOARD_WIN_V: RowCopy = RowCopy { group: GROUP_KEEPING, ..super::WIN_KEY_CLIPBOARD };
+
 pub const BOARD_OPENS: RowCopy = copy(
     GROUP_KEEPING,
     TextKey::new("settings.row.board_opens.label"),

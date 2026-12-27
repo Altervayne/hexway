@@ -210,7 +210,7 @@ pub use ring_page::{RingAction, RingKind, RingLine, RingOffer, RingPageModel};
 pub use screen_values::edge_name;
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine};
-pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
+pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch, win_v_needs};
 pub use terminal_row::{ShellLine, TerminalModel};
 
 /// The settings window's state.

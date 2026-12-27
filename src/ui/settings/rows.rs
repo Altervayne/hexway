@@ -11,6 +11,7 @@ mod row_id;
 use super::copy::{self, RowCopy};
 use super::look_rows::{APPEARANCE, BAR};
 use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP};
+use super::module_rows::BoardRow;
 use super::start_rows::START;
 use super::pages::Page;
 use super::screen_rows::SCREENS;
@@ -192,6 +193,7 @@ pub(in crate::ui) fn home_of(id: RowId) -> Option<Page> {
         RowId::StartWithWindows => Page::About,
         RowId::Handover => Page::Setup,
         RowId::WinKeyStart | RowId::WinKeyShortcuts | RowId::LeaveWinKeyTo => Page::Taskbar,
+        RowId::Board(BoardRow::WinV) => Page::Hexboard,
         _ => return None,
     })
 }

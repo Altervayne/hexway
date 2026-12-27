@@ -2,14 +2,17 @@
 //! in the middle at every scale, whatever they are drawn in and on.
 
 // -- Crate Imports --
+use super::notch_moves_tests::flat;
 use super::notch_tests::{drawn, looks, notch};
 use super::on_glass_tests::WIDTH;
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalRect, RenderDevice, ink_middle, without_text};
 use crate::ui::NotchFrame;
 
-/// The hexagon in the notch, in DIPs.
-const HEXAGON: LogicalRect = LogicalRect { left: WIDTH as f32 / 2.0 - 12.0, top: 9.0, right: WIDTH as f32 / 2.0 + 12.0, bottom: 29.0 };
+/// The hexagon in the notch, in DIPs, about `down`.
+const fn hexagon(down: f32) -> LogicalRect {
+    LogicalRect { left: WIDTH as f32 / 2.0 - 12.0, top: down - 10.0, right: WIDTH as f32 / 2.0 + 12.0, bottom: down + 10.0 }
+}
 /// How far from the middle the digits may lie, in device pixels.
 const NEAR: f32 = 0.75;
 
@@ -19,12 +22,13 @@ fn the_count_stands_in_the_middle_of_the_notch_s_hexagon_in_every_look() {
     let mut far = Vec::new();
     for (name, style, palette, glass) in looks() {
         let frame = NotchFrame { palette: &palette, glass: glass.as_deref(), tint: &[] };
-        for (dpi, files) in [96, 120, 144, 168, 192].into_iter().flat_map(|dpi| [5, 99].map(|files| (dpi, files))) {
+        for (dpi, (files, lies)) in [96, 120, 144, 168, 192].into_iter().flat_map(|dpi| [(5, false), (99, false), (5, true), (99, true)].map(|held| (dpi, held))) {
             let notch = notch(&device, style, Catalog::english(), files);
+            let (notch, down) = if lies { (flat(notch, None), 16.0) } else { (notch, 19.0) };
             let (with, [width, _]) = drawn(&device, &notch, &frame, dpi);
             let (bare, _) = without_text(|| drawn(&device, &notch, &frame, dpi));
             let zoom = dpi as f32 / 96.0;
-            let shape = DpiScale::from_dots_per_inch(dpi).snap_rect(HEXAGON);
+            let shape = DpiScale::from_dots_per_inch(dpi).snap_rect(hexagon(down));
             let [left, top, right, bottom] = [shape.left, shape.top, shape.right, shape.bottom].map(|side| (side * zoom).round() as u32);
             let across = right - left;
             let changes: Vec<f32> = (0..across * (bottom - top))
@@ -36,7 +40,7 @@ fn the_count_stands_in_the_middle_of_the_notch_s_hexagon_in_every_look() {
             let ink = ink_middle(&coverage, across as usize).expect("digits");
             let (x, y) = (ink.x - across as f32 / 2.0, ink.y - (bottom - top) as f32 / 2.0);
             if x.abs() > NEAR || y.abs() > NEAR {
-                far.push(format!("{name}, {files} at {dpi}: {x:.2}, {y:.2}"));
+                far.push(format!("{name}, {files} at {dpi}, flat {lies}: {x:.2}, {y:.2}"));
             }
         }
     }

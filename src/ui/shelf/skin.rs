@@ -7,7 +7,7 @@
 use super::cells::CellInks;
 use super::outline::smooth;
 use crate::render::theme::{GlassBar, Palette};
-use crate::render::{Color, Error as RenderError, Hanging, LogicalPoint, LogicalRect, RenderContext, ShapeAxis, Stop};
+use crate::render::{Color, Error as RenderError, Hanging, LogicalPoint, LogicalRect, OwnedPath, RenderContext, ShapeAxis, Stop};
 
 /// How far down the solid ground runs from its raised colour to its base.
 const SHADED: f32 = 44.0;
@@ -21,8 +21,8 @@ const POURS: f32 = 30.0;
 const POURED: f32 = 0.97;
 /// How many stops a smooth change is drawn with.
 const SMOOTH_STEPS: usize = 8;
-/// How far the light beside the line reaches, in strokes one over the other,
-/// each this much wider.
+/// How far the light over the line reaches, in strokes one over the other, each
+/// this much wider.
 const GLOW_STROKES: usize = 7;
 const GLOW_STEP: f32 = 3.4;
 /// How far on each side of the middle the line stays bright, of what lies
@@ -122,7 +122,7 @@ impl Skin<'_> {
                 context.fill_path_through(&ground, ShapeAxis::Vertical, (line, line + POURS), &smooth_stops(glass.core, 0.0, POURED))?;
             }
         }
-        self.draw_line(context, outline, width)
+        self.draw_line(context, (outline, &ground), width)
     }
 
     /// The console's dots, down to the line and in each row under it as far as
@@ -142,7 +142,9 @@ impl Skin<'_> {
         Ok(())
     }
 
-    fn draw_line(&self, context: &mut RenderContext<'_>, outline: &Hanging, width: f32) -> Result<(), RenderError> {
+    /// The line, and its light on the `ground` it bounds: none falls outside,
+    /// where the window may be cut to a size the outline has not come to.
+    fn draw_line(&self, context: &mut RenderContext<'_>, (outline, ground): (&Hanging, &OwnedPath), width: f32) -> Result<(), RenderError> {
         let line = self.line();
         let path = outline.line_path(width);
         let half = BRIGHT_HALF / width.max(1.0);
@@ -154,12 +156,15 @@ impl Skin<'_> {
             vec![(0.0, far(line.low)), (dim, far(line.dim)), (edge, near), (1.0 - edge, near), (1.0 - dim, far(line.dim)), (1.0, far(line.low))]
         };
         if line.glow > 0.0 {
-            // Each stroke adds to the light of those inside it; under the
-            // line the window ends, so half of it shows.
+            // Each stroke adds to the light of those inside it, and half of it
+            // is on the ground.
             let strength = 1.0 - (1.0 - line.glow).powf(1.0 / (GLOW_STROKES as f32 / 2.0));
-            for stroke in 1..=GLOW_STROKES {
-                context.stroke_path_through(&path, line.width + GLOW_STEP * stroke as f32, (0.0, width), &stops(strength * (1.0 - stroke as f32 / (GLOW_STROKES + 1) as f32), 0.0))?;
-            }
+            context.with_path_clip(ground, |context| {
+                (1..=GLOW_STROKES).try_for_each(|stroke| {
+                    let share = strength * (1.0 - stroke as f32 / (GLOW_STROKES + 1) as f32);
+                    context.stroke_path_through(&path, line.width + GLOW_STEP * stroke as f32, (0.0, width), &stops(share, 0.0))
+                })
+            })?;
         }
         context.stroke_path_through(&path, line.width, (0.0, width), &stops(1.0, 1.0))
     }

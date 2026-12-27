@@ -4,17 +4,25 @@
 
 // -- Crate Imports --
 use super::card_ink::CardInk;
-use super::cells::{CellMark, draw_cells};
-use super::notch::{NotchFrame, OVERSHOOT, ShelfNotch, Stage};
-use super::outline::hanging;
+use super::cells::{CellMark, HANGING_ROW, draw_cells};
+use super::notch::{FLAT_HEIGHT, NotchFrame, OVERSHOOT, ShelfNotch, Stage};
+use super::outline::{REST_HEIGHT, hanging};
 use super::skin::Skin;
 use super::spring::Spring;
-use crate::render::{DpiScale, Error as RenderError, GlassCorners, GlassPlate, Hanging, LogicalRect, RenderContext};
+use crate::render::{DpiScale, Error as RenderError, GlassCorners, GlassPlate, Hanging, LogicalPoint, LogicalRect, RenderContext};
 
 impl ShelfNotch {
     fn outline(&self, (width, height): (f32, f32), skin: &Skin<'_>) -> Hanging {
         let line = skin.line_at(self.band.height);
         hanging(width, height.max(line), (line, self.band.width / 2.0), self.console)
+    }
+
+    /// The middle of its row of cells: that of the band while it lies flat,
+    /// lower as it comes to hang, and there however deep it goes.
+    fn row(&self, middle: f32) -> LogicalPoint {
+        let flat = self.band.height / 2.0;
+        let hangs = ((self.height.value - FLAT_HEIGHT) / (REST_HEIGHT - FLAT_HEIGHT)).clamp(0.0, 1.0);
+        LogicalPoint { x: middle, y: flat + (HANGING_ROW - flat) * hangs }
     }
 
     /// The farthest its size goes on its way, or the one it has.
@@ -70,21 +78,27 @@ impl ShelfNotch {
         skin.draw(context, &outline)?;
         let mark = if self.files == 0 { CellMark::Nothing } else { CellMark::Count(self.files) };
         if !self.stage.receives() {
-            draw_cells(context, (&[mark], (self.pointed || self.is_open()).then_some(0)), outline.middle, &skin.cells())?;
+            draw_cells(context, (&[mark], (self.pointed || self.is_open()).then_some(0)), self.row(outline.middle), &skin.cells())?;
         }
-        // Shown only as far down as the notch has come.
+        // Shown only as far as the notch has come: down to its foot, and to its
+        // sides where they lean in.
         let (middle, half) = (outline.middle, self.width.value / 2.0);
         let shown = LogicalRect { left: middle - half, top: 0.0, right: middle + half, bottom: self.height.value - 2.0 };
-        if self.said > 0.0 {
-            let width = self.size_of(Stage::Says).0;
-            context.with_clip(shown, |context| self.words.draw(context, (middle, width), skin.words(), self.said))?;
+        let card = self.card.as_ref().filter(|_| self.opened > 0.0);
+        if self.said == 0.0 && self.received == 0.0 && card.is_none() {
+            return Ok(());
         }
-        if self.received > 0.0 {
-            context.with_clip(shown, |context| self.tile.draw(context, middle, &CardInk::of(&skin, self.received)))?;
-        }
-        match &self.card {
-            Some(card) if self.opened > 0.0 => context.with_clip(shown, |context| card.draw(context, &CardInk::of(&skin, self.opened))),
-            _ => Ok(()),
-        }
+        let ground = outline.ground_path(self.band.width);
+        context.with_path_clip(&ground, |context| {
+            context.with_clip(shown, |context| {
+                if self.said > 0.0 {
+                    self.words.draw(context, (middle, self.size_of(Stage::Says).0), skin.words(), self.said)?;
+                }
+                if self.received > 0.0 {
+                    self.tile.draw(context, middle, &CardInk::of(&skin, self.received))?;
+                }
+                card.map_or(Ok(()), |card| card.draw(context, &CardInk::of(&skin, self.opened)))
+            })
+        })
     }
 }

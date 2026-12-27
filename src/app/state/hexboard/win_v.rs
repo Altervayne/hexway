@@ -2,22 +2,41 @@
 //! turned it on in Hexboard's file, Hexboard is added and there is a folder to
 //! keep its history in. The hook adds its own conditions, Hexway holding the
 //! taskbar's place and the Windows key shortcuts. In every other case the
-//! chord is Windows'. It opens the panel, which asks first until the person
+//! chord is Windows'. The welcome offers it too, and its yes turns it on in the
+//! one save with the answer: the chord changes hands once the file holds both.
+//! It opens the panel, which asks first until the person
 //! has answered; nothing here records.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::paste_glue::LINE_SHOWN;
 use super::watch_host::HexboardSide;
-use crate::config::{HexboardKey, HexboardSettings, StoreOperation, hexboard_store_path};
+use crate::config::{HexboardKey, HexboardSettings, StoreOperation, WinKeyOwner, hexboard_store_path};
 use crate::platform::windows_history_is_on;
+use crate::ui::{WinVOffer, win_v_needs};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::WIN_V_WINDOWS_HISTORY;
 
 impl HexboardSide {
     /// Whether Win+V is Hexboard's under `settings`, with `folder` when there
     /// is one to keep the history in.
-    fn wants_win_v(&self, settings: &HexboardSettings, folder: bool) -> bool {
-        self.is_added() && settings.win_v && folder
+    pub(super) fn wants_win_v(&self, settings: &HexboardSettings, folder: bool) -> bool {
+        self.is_added() && settings.win_v && folder && !self.answer_owed.is_some_and(|owed| owed.takes_win_v)
+    }
+
+    /// What the welcome's yes writes for `ticked`, where the file has
+    /// `chosen`; nothing where that is so already.
+    pub(super) fn choose_win_v(&mut self, ticked: bool, chosen: Option<bool>) -> Option<StoreOperation> {
+        if chosen == Some(ticked) {
+            return None;
+        }
+        if let Some(owed) = self.answer_owed.as_mut() {
+            owed.takes_win_v = ticked;
+        }
+        Some(HexboardKey::WinV.operation(if ticked { "true" } else { "false" }))
     }
 
     /// Take `wanted` as what the hook was last told. Returns whether it is news.
@@ -42,6 +61,30 @@ impl AppState {
         let wanted = self.board_wants_win_v();
         if self.hexboard.win_v_changed(wanted) {
             self.sync_win_key_hook();
+        }
+    }
+
+    /// What the welcome offers of Win+V: nothing in a copy, whose answer is
+    /// written nowhere.
+    pub(super) fn win_v_offer(&self) -> Option<WinVOffer> {
+        let shortcuts = self.effective_win_keys().shortcuts == WinKeyOwner::Hexway;
+        let waits = win_v_needs(self.takeover.phase.holds(), shortcuts);
+        self.hexboard.answers_in_file().then(|| WinVOffer { chosen: self.settings_app.hexboard.win_v_chosen(), waits })
+    }
+
+    /// The change the welcome's choice `win_v` adds to its yes.
+    pub(super) fn with_win_v(&mut self, win_v: Option<bool>) -> Option<StoreOperation> {
+        self.hexboard.choose_win_v(win_v?, self.settings_app.hexboard.win_v_chosen())
+    }
+
+    /// The file holds the welcome's yes with Win+V: the chord changes hands,
+    /// and a history Windows keeps of its own is said to go on.
+    pub(super) fn hand_over_win_v(&mut self) {
+        self.follow_win_v();
+        self.refresh_settings_window();
+        if self.hexboard.win_v && windows_history_is_on() {
+            self.runs.runner.note_line(Phrase::new(WIN_V_WINDOWS_HISTORY), None, LINE_SHOWN, Instant::now());
+            self.after_runner_input(Vec::new());
         }
     }
 

@@ -3,7 +3,7 @@
 //! typed; Tab goes through the filters; Ctrl+Space shows one hidden item; Esc
 //! clears the search, then closes. What acts on an item is in `acts`, and an
 //! open menu or ask takes every key. In the welcome Tab and the arrows move
-//! between its two answers. Enter acts as it comes up, and only when
+//! between its answers and Space turns its choice. Enter acts as it comes up, and only when
 //! it went down here: the Enter that opened the panel from Start is let go,
 //! and nothing is pasted with it still held.
 
@@ -13,6 +13,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::lines::{FILTERS, Line, item_of};
 use super::acts::{BoardAct, asking};
+use super::win_v_line::WelcomeStop;
 use super::{Armed, BoardPanel, BoardPhase};
 use crate::config::PanelFilter;
 use crate::hexboard::Kind;
@@ -35,6 +36,7 @@ impl BoardPanel {
         }
         match event {
             StartKeyEvent::Character(' ') if spent => PanelOutcome::redraw(false),
+            StartKeyEvent::Character(' ') if self.is_on_win_v() => self.turn_win_v(),
             StartKeyEvent::Character(character) => self.type_character(character),
             StartKeyEvent::Pressed { key: StartKey::Enter, modifiers, repeat } => {
                 if !repeat && !modifiers.control && !modifiers.alt {
@@ -50,8 +52,8 @@ impl BoardPanel {
             StartKeyEvent::Pressed { key, modifiers, repeat } if self.phase != BoardPhase::Welcome => {
                 self.act_key(key, modifiers, repeat).unwrap_or_else(|| self.command(key, modifiers))
             }
-            StartKeyEvent::Pressed { key: StartKey::Tab | StartKey::Left | StartKey::Right, .. } => {
-                self.acts.refusing = !self.acts.refusing;
+            StartKeyEvent::Pressed { key: key @ (StartKey::Tab | StartKey::Left | StartKey::Right), modifiers, .. } => {
+                self.step_welcome(key == StartKey::Left || (key == StartKey::Tab && modifiers.shift));
                 PanelOutcome::redraw(true)
             }
             StartKeyEvent::Pressed { .. } | StartKeyEvent::Released(_) => PanelOutcome::redraw(false),
@@ -61,7 +63,7 @@ impl BoardPanel {
     fn enter(&mut self, armed: Armed) -> PanelOutcome {
         match self.phase {
             BoardPhase::Welcome if armed.plain => PanelOutcome::redraw(false),
-            BoardPhase::Welcome if self.acts.refusing => asking(BoardAct::NotNow),
+            BoardPhase::Welcome if self.acts.welcome_at == WelcomeStop::NotNow => asking(BoardAct::NotNow),
             BoardPhase::Welcome => self.agree(Some(armed.at)),
             BoardPhase::Waiting => {
                 self.waiting = Some(armed.plain);

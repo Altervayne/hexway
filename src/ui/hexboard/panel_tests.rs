@@ -15,7 +15,7 @@ use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 use crate::ui::status::{PanelAction, PanelOutcome, PanelPointer};
 
 pub(super) const BARE: StartModifiers = StartModifiers { shift: false, control: false, alt: false };
-const SHIFT: StartModifiers = StartModifiers { shift: true, ..BARE };
+pub(super) const SHIFT: StartModifiers = StartModifiers { shift: true, ..BARE };
 pub(super) const CONTROL: StartModifiers = StartModifiers { control: true, ..BARE };
 
 pub(super) fn panel() -> BoardPanel {
@@ -164,7 +164,7 @@ fn the_welcome_starts_nothing_by_itself() {
     assert!(panel.query.is_empty());
     assert_eq!(panel.on_board_key(StartKeyEvent::Released(StartKey::Enter)).action, None, "Start's own Enter agrees to nothing");
     assert_eq!(enter(&mut panel, SHIFT), None);
-    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping));
+    assert_eq!(enter(&mut panel, BARE), Some(PanelAction::StartKeeping { win_v: None }));
     let left = press(&mut panel, StartKey::Escape, BARE);
     assert!(left.dismiss && left.action.is_none());
     let [not_now, start] = panel.welcome_buttons();
@@ -175,7 +175,7 @@ fn the_welcome_starts_nothing_by_itself() {
         panel.on_pointer(PanelPointer::Released(at))
     };
     assert_eq!(click(not_now).action, Some(PanelAction::Board(BoardAct::NotNow)));
-    assert_eq!(click(start).action, Some(PanelAction::StartKeeping));
+    assert_eq!(click(start).action, Some(PanelAction::StartKeeping { win_v: None }));
 }
 
 // ###############

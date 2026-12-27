@@ -101,12 +101,12 @@ fn a_list_that_could_not_be_read_is_read_again_as_the_card_opens_and_shows_once_
     assert_eq!(kept.hear(answer(&file, false)), Some(Heard { found: true, turned: true, saved: true, notice: None }));
     assert!(!kept.unread && kept.record == file);
     in_order(body(CARD, "fn open_shelf_card("), &["if !self.bring_card_to_front(return_to) {", "return;", "self.look_at_shelf();", "self.read_shelf_again();"]);
-    assert!(body(include_str!("content.rs"), "fn content(").contains("self.notice.or(unread)"));
+    assert!(body(include_str!("content.rs"), "fn content(").contains("self.notice.or(self.copying.notice()).or(unread)"));
 }
 
 #[test]
 fn a_look_dims_only_what_is_certainly_gone_and_asks_for_no_icon_where_nothing_answers() {
-    let file = ShelfFile { path: PathBuf::from("C:\\a\\Plan.pdf"), added: Some(0) };
+    let file = ShelfFile { path: PathBuf::from("C:\\a\\Plan.pdf"), added: Some(0), own_copy: false };
     let slot = |presence, bytes| slot_of(&file, Some(SeenFile { presence, bytes }), (120, 0), Catalog::english());
     let there = slot(PathPresence::Present, Some(2048));
     assert_eq!((there.gone, there.detail[0].as_str()), (false, "2 KB, 2 min ago"));

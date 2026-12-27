@@ -115,7 +115,7 @@ pub use settings::{
     HotkeyTarget, LicenceFacts, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     MagnifyRest, PresetLook, ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
     RingAction, RingKind, RingLine, RingOffer, RingPageModel,
-    ModulesModel, SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
+    ModulesModel, SnapFacts, StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number, win_v_needs,
 };
 pub use settings::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
 pub use converter::{
@@ -129,8 +129,8 @@ pub use module_history::{
 };
 pub use glyphs::{LogoState, ModuleLogo, paint_own_icon};
 pub use hexboard::{
-    BOARD_SIZE, BoardAct, BoardClock, BoardFile, BoardNotes, BoardPanel, BoardPause, BoardPaused, BoardPhase, BoardPreview, PREVIEW_WELL, THUMB_SIDES, board_preview_key,
-    board_thumb_key,
+    BOARD_SIZE, BoardAct, BoardClock, BoardFile, BoardNotes, BoardPanel, BoardPause, BoardPaused, BoardPhase, BoardPreview, PREVIEW_WELL, THUMB_SIDES, WinVOffer,
+    board_preview_key, board_thumb_key,
 };
 pub use hexpick::{
     HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control, pick_shortcut,

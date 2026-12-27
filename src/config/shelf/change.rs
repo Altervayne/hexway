@@ -21,6 +21,17 @@ pub enum ShelfChange {
     Remove(Vec<PathBuf>),
     /// These links are where they were: what an undo asks for.
     PutBack(TakenOff),
+    /// The copy Hexway made of the file at `from` stands for it, which keeps a
+    /// link of its own where another drop of it is still being copied.
+    LinkCopy { from: PathBuf, copy: PathBuf, again: bool },
+    /// This copy came once the person had taken its file off the shelf.
+    LeaveCopy(PathBuf),
+    /// Which files these copies were as they left.
+    MarkLeft(Vec<(PathBuf, String)>),
+    /// These copies left the shelf and its folder.
+    Forget(Vec<PathBuf>),
+    /// All of these, in this order.
+    Several(Vec<ShelfChange>),
 }
 
 /// What became of the paths a change puts on the shelf.
@@ -48,6 +59,27 @@ impl ShelfChange {
             }
             ShelfChange::PutBack(links) => {
                 record.put_back(links);
+                Taken::default()
+            }
+            ShelfChange::LinkCopy { from, copy, again } => {
+                record.link_copy(from, copy, *again);
+                Taken::default()
+            }
+            ShelfChange::LeaveCopy(copy) => {
+                record.note_left(copy);
+                Taken::default()
+            }
+            ShelfChange::MarkLeft(marks) => {
+                for (copy, mark) in marks {
+                    record.mark_left(copy, mark);
+                }
+                Taken::default()
+            }
+            ShelfChange::Several(changes) => changes.iter().map(|change| change.apply(record)).last().unwrap_or_default(),
+            ShelfChange::Forget(copies) => {
+                for copy in copies {
+                    record.forget(copy);
+                }
                 Taken::default()
             }
         }

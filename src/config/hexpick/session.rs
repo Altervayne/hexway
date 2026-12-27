@@ -99,6 +99,11 @@ impl HexpickSession {
         self.store.board_settings()
     }
 
+    /// Win+V's switch as Hexboard's file has it; `None` while it does not.
+    pub fn win_v_chosen(&self) -> Option<bool> {
+        self.store.win_v_chosen()
+    }
+
     /// The apps Hexboard's file never keeps.
     pub fn exclusions(&self) -> &[Exclusion] {
         self.store.exclusions()

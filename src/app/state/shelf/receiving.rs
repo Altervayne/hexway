@@ -1,12 +1,12 @@
 //! Files dragged onto the notch from another program: while the drag rests on
 //! it, it hangs the place they land in, and a drop puts links to them on the
-//! shelf as a paste does. The program they come from keeps the front all
+//! shelf as a paste does, to copies of those that would not stay (`copying`). The program they come from keeps the front all
 //! along, so the card that then shows them is opened without it: it closes
 //! once the pointer has left it, and a press on it makes it a card like any
 //! other.
 
 // -- Std Imports --
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -14,7 +14,7 @@ use super::super::AppState;
 use super::NotchInstance;
 use super::bring::pasted_paths;
 use super::content::Notice;
-use crate::platform::{FileDrag, MouseButton, MouseEvent, PastedFiles, TimerId, cursor_position, drag_distance, take_dropped_files, take_file_drag};
+use crate::platform::{FileDrag, MouseButton, MouseEvent, PastedFiles, TimerId, cursor_position, drag_distance, take_dropped_files, take_file_drag, take_held_files};
 use crate::render::DpiScale;
 
 /// The end of the wait after the pointer left a card a drop opened: a one-shot
@@ -25,21 +25,6 @@ const LEFT_WAIT: Duration = Duration::from_millis(220);
 /// What a drop brings: the paths of its files, or why there are none.
 pub(super) fn dropped_paths(dropped: PastedFiles) -> Result<Vec<PathBuf>, Notice> {
     pasted_paths(dropped).map_err(|notice| if notice == Notice::NotRead { Notice::NotDropped } else { notice })
-}
-
-/// Where programs put files they delete later, as archive and mail programs do
-/// with what is dragged out of them: the temp folder by the name programs are
-/// given for it, which may be a short one, and by its whole one.
-fn temporary_folders() -> Vec<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA").map(|folder| PathBuf::from(folder).join("temp"));
-    std::iter::once(std::env::temp_dir()).chain(local).collect()
-}
-
-/// Whether one of `paths` lies in one of `folders`, by its name alone.
-pub(super) fn any_lies_in(paths: &[PathBuf], folders: &[PathBuf]) -> bool {
-    let parts = |path: &Path| path.components().map(|part| part.as_os_str().to_string_lossy().to_lowercase()).collect::<Vec<_>>();
-    let folders: Vec<_> = folders.iter().map(|folder| parts(folder)).filter(|folder| !folder.is_empty()).collect();
-    paths.iter().map(|path| parts(path)).any(|path| folders.iter().any(|folder| path.len() > folder.len() && path.starts_with(folder)))
 }
 
 impl NotchInstance {
@@ -81,12 +66,7 @@ impl AppState {
         if let Some(instance) = self.shelf.notch.as_mut() {
             instance.notch.end_drag(Instant::now());
         }
-        let kept = self.bring_to_shelf(dropped_paths(dropped));
-        // Those kept are the first on the shelf.
-        if self.shelf.notice.is_none() && any_lies_in(&self.shelf.first_paths(kept), &temporary_folders()) {
-            self.shelf.notice = Some(Notice::Temporary);
-            self.show_shelf();
-        }
+        self.bring_to_shelf(dropped_paths(dropped), take_held_files());
         self.open_unfocused_card();
     }
 

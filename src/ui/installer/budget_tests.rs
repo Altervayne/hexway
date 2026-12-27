@@ -79,6 +79,7 @@ fn every_model() -> Vec<InstallerModel> {
         run_other: true,
         sign_in_this: true,
         history_there: true,
+        copies_there: true,
         busy: Some(Busy::KeepOrRevert),
         bluetooth_guard: true,
         download_page: true,

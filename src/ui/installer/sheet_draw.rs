@@ -48,7 +48,7 @@ impl InstallerView {
     /// The sheet's height, under a row of a card `width` wide.
     pub(super) fn sheet_height(&self, context: &RenderContext<'_>, width: f32) -> f32 {
         let room = width - SHEET_INSET * 2.0 - SHEET_PADDING * 2.0;
-        let (lead, paragraphs) = sheet_paragraphs(self.catalog);
+        let (lead, paragraphs) = sheet_paragraphs(self.model.facts.copies_there, self.catalog);
         let first = format!("{lead} {}", paragraphs[0]);
         let texts = std::iter::once(first.as_str()).chain(paragraphs[1..].iter().map(String::as_str));
         let lines: f32 = texts.map(|text| lines_of(context, text, TextStyle::Caption, room - 12.0).len() as f32).sum();
@@ -69,7 +69,7 @@ impl InstallerView {
         let title = LogicalRect { left, top: bounds.top + SHEET_PADDING, right, bottom: bounds.top + SHEET_PADDING + BODY_LINE };
         let words = self.catalog.text(super::copy::SHEET_TITLE);
         context.draw_text(words, TextStyle::Body, title, palette.text_primary, TextAlignment::Leading)?;
-        let (lead, paragraphs) = sheet_paragraphs(self.catalog);
+        let (lead, paragraphs) = sheet_paragraphs(self.model.facts.copies_there, self.catalog);
         let mut top = title.bottom + 8.0;
         for (index, paragraph) in paragraphs.iter().enumerate() {
             let text = if index == 0 { format!("{lead} {paragraph}") } else { paragraph.clone() };

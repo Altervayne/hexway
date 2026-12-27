@@ -40,12 +40,16 @@ mod press_tests;
 mod rows;
 mod sheets;
 mod toast;
+#[cfg(test)]
+mod welcome_win_v_tests;
+mod win_v_line;
 mod words;
 
 pub use acts::{BoardAct, BoardPause};
 pub use feed::{BoardClock, BoardFile, BoardPhase, BoardPreview, board_preview_key, board_thumb_key};
 pub use head_lines::{BoardNotes, BoardPaused};
 pub use layout::{BOARD_SIZE, PREVIEW_WELL, THUMB_SIDES};
+pub use win_v_line::WinVOffer;
 
 // -- Std Imports --
 use std::cell::RefCell;

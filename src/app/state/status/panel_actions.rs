@@ -70,7 +70,7 @@ impl AppState {
             PanelAction::StarHistoryEntry(key) => self.star_history_entry(key),
             PanelAction::OpenHistoryWindow => self.open_modules_history(),
             PanelAction::PasteHistoryItem { id, plain } => self.paste_from_board(id, plain),
-            PanelAction::StartKeeping => self.start_keeping(),
+            PanelAction::StartKeeping { win_v } => self.start_keeping(win_v),
             PanelAction::Board(act) => self.run_board_act(act),
         }
     }

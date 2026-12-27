@@ -10,6 +10,7 @@ use super::model::{
 use super::page::{Choices, LineLook, Part};
 use super::page_tests::{facts, lines, setup, spec};
 use super::target::ButtonId;
+use super::uninstall_page::sheet_paragraphs;
 use crate::config::product_folder_names;
 use crate::locale::Catalog;
 
@@ -49,6 +50,22 @@ fn a_recording_still_on_in_the_settings_is_said_at_the_end_and_where_the_uninsta
         assert!(matches!(&stopped.failure[0], Part::Line { text, .. } if text.contains("run the uninstaller again")));
         let also = stopped.failure.iter().any(|part| matches!(part, Part::Line { text, .. } if text == words));
         assert_eq!(also, said, "{failure:?}");
+    }
+}
+
+#[test]
+fn the_copies_hexway_made_for_its_shelf_are_named_only_where_there_are_any() {
+    let mut model = setup(InstallerFlow::Uninstall, InstallerPage::First, facts());
+    model.program = InstallerProgram::Uninstaller;
+    for catalog in crate::locale::offered_languages().filter_map(Catalog::bundled) {
+        let words = catalog.text(copy::REMOVE_COPIES);
+        for there in [false, true] {
+            model.facts.copies_there = there;
+            let page = super::uninstall_page::uninstall_page(&model.facts, Choices { remove_settings: true, ..Choices::default() }, catalog);
+            let help = page.card.iter().any(|part| matches!(part, Part::Row { help, .. } if help.iter().any(|line| line == words)));
+            let sheet = sheet_paragraphs(there, catalog).1[0].contains(words);
+            assert_eq!((help, sheet), (there, there), "{}", catalog.tag());
+        }
     }
 }
 

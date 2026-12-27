@@ -65,6 +65,8 @@ mod store_worker;
 #[cfg(test)]
 mod test_captures;
 mod watch_host;
+#[cfg(test)]
+mod welcome_win_v_tests;
 mod win_v;
 
 pub(super) use watch_host::HexboardSide;
@@ -299,9 +301,9 @@ mod tests {
             ("open_board", &["self.hexboard.board.start.take()", "self.remember_paste_target(", "self.show_status_panel("][..]),
             ("paste_from_board", &["self.paste_history_item(id, plain);", "self.close_status_flyout(!given);"]),
             ("on_board_key", &["typed_key_is_held()", "return;", "start_key_event(event)", "if outcome.dismiss {", "escape_down = true;", "self.leave_keeping_focus();"]),
-            ("start_keeping", &["self.answer_keeping(true);", "self.refresh_board(true);"]),
-            ("stop_keeping", &["self.answer_keeping(false);", "self.refresh_board(true);"]),
-            ("answer_keeping", &["self.hexboard.answer(yes);", "self.commit_hexpick_change(", "self.sync_hexboard();"]),
+            ("start_keeping", &["self.answer_keeping(true, win_v);", "self.refresh_board(true);"]),
+            ("stop_keeping", &["self.answer_keeping(false, None);", "self.refresh_board(true);"]),
+            ("answer_keeping", &["self.hexboard.answer(yes);", "self.with_win_v(win_v)", "self.commit_hexpick_change(", "self.sync_hexboard();"]),
         ] {
             let mut rest = body(open, name);
             for step in steps {

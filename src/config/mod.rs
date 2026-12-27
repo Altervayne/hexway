@@ -201,8 +201,8 @@ pub use state_file::{
     save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
 };
 pub use shelf::{
-    MOST_SHELF_FILES, ShelfChange, ShelfFile, ShelfRecord, ShelfStore, Taken, TakenOff, default_shelf_path, is_shelf_record, name_ending,
-    runs_something, shelf_record, untrusted_shelf_file,
+    LeftCopy, MOST_SHELF_FILES, ShelfChange, ShelfCopiesLock, ShelfFile, ShelfRecord, ShelfStore, Taken, TakenOff, default_shelf_copies_folder, default_shelf_path,
+    is_shelf_record, name_ending, runs_something, shelf_record, untrusted_shelf_file,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{

@@ -2,9 +2,10 @@
 //! the bar over it, a part of the window its region cuts away left chequered.
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // -- Crate Imports --
+use super::notch_moves_tests::{flat, folding};
 use super::notch_tests::{drawn, lent_bar, looks, notch, opened, receiving, visited};
 use super::picture_tests::{composed, png, wallpaper};
 use crate::config::BarStyle;
@@ -16,8 +17,8 @@ use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY};
 use crate::ui::{CardKey, CardNotice, CardPointer, IconOf, NotchFrame, ShelfContent, ShelfFacts, ShelfNotch, ShelfSlot, shelf_detail};
 
 /// What a sheet shows, and how much of the window's height it needs.
-const STAGES: [(&str, f32); 9] =
-    [("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0)];
+const STAGES: [(&str, f32); 11] =
+    [("growing", 90.0), ("folding", 90.0), ("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0)];
 
 /// An icon as a shell gives one: a coloured disc on nothing.
 fn icon(side: u32, key: u64) -> ImagePixels {
@@ -61,17 +62,10 @@ fn staged(device: &RenderDevice, (style, catalog): (BarStyle, &Catalog), stage: 
     let said = |key, undo| Some(CardNotice { text: catalog.text(key).to_owned(), undo });
     match stage {
         "rest" => own(3),
-        "flat" => {
-            let mut notch = own(3);
-            notch.lie_flat(true, Instant::now());
-            let mut now = Instant::now();
-            while let Some(wait) = notch.wait(now, false) {
-                now += wait;
-                notch.step(now);
-            }
-            notch
-        }
+        "flat" => flat(own(3), None),
         "hover" => visited(own(3), Duration::from_millis(2000)),
+        "growing" => visited(own(3), Duration::from_millis(200)),
+        "folding" => folding(own(3), Duration::from_millis(60)),
         "receive" => receiving(device, own(3), catalog),
         "dragged" => {
             let mut slots = files(catalog);

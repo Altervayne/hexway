@@ -14,14 +14,16 @@ use super::super::calendar::local_moment;
 use super::super::imagery::Priority;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::saving::Kept;
+use crate::app::shelf_copies::LARGEST_COPY;
 use crate::config::{MOST_SHELF_FILES, ShelfFile, Taken, default_shelf_path};
 use crate::locale::Catalog;
 use crate::platform::{PathPresence, SeenFile};
 use crate::render::DpiScale;
 use crate::ui::copy::{
-    SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_DROPPED, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_REMOVED,
-    SHELF_TEMPORARY, SHELF_UNREAD, without_marks,
+    SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_COPIED, SHELF_NOT_DROPPED, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED,
+    SHELF_REMOVED, SHELF_TEMPORARY, SHELF_TOO_LARGE, SHELF_UNREAD, without_marks,
 };
+use crate::ui::file_size_words;
 use crate::ui::{CardNotice, IconOf, ShelfContent, ShelfFacts, ShelfSlot, ShelfSummary, shelf_detail};
 
 /// The imagery job key the looks at the shelf's files travel under.
@@ -38,8 +40,12 @@ pub(super) enum Notice {
     NotDropped,
     NotRead,
     NotSaved,
-    /// A file that was dropped lies where files are deleted later.
+    /// A folder that was dropped lies where files are deleted later.
     Temporary,
+    /// No copy of so many such files was kept: it could not be made, or the
+    /// file is larger than any that is copied.
+    NotCopied(usize),
+    TooLarge,
     /// The shelf's file could not be read yet.
     Unread,
 }
@@ -65,6 +71,8 @@ impl Notice {
             Notice::NotSaved => catalog.text(SHELF_NOT_SAVED),
             Notice::Temporary => catalog.text(SHELF_TEMPORARY),
             Notice::Unread => catalog.text(SHELF_UNREAD),
+            Notice::NotCopied(files) => return CardNotice { text: catalog.count(SHELF_NOT_COPIED, files, []), undo: false },
+            Notice::TooLarge => return CardNotice { text: catalog.fill(SHELF_TOO_LARGE, [&file_size_words(LARGEST_COPY, catalog)]), undo: false },
             Notice::Full => return CardNotice { text: catalog.fill(SHELF_FULL, [&MOST_SHELF_FILES.to_string()]), undo: false },
         };
         CardNotice { text: text.to_owned(), undo: undo && matches!(self, Notice::Cleared | Notice::Removed | Notice::NotSaved) }
@@ -126,10 +134,10 @@ impl super::ShelfSide {
 
     fn content(&mut self, clock: (i64, i64), catalog: &Catalog) -> ShelfContent {
         let unread = self.kept().unread.then_some(Notice::Unread);
-        let notice = self.notice.or(unread).map(|notice| notice.words(self.taken_off.is_some(), catalog));
+        let notice = self.notice.or(self.copying.notice()).or(unread).map(|notice| notice.words(self.taken_off.is_some(), catalog));
         let record = &self.kept().record;
         let files: Vec<ShelfFile> = record.files().cloned().collect();
-        let seen = |path: &Path| self.seen.iter().find(|(looked, _)| looked == path).map(|(_, seen)| *seen);
+        let seen = |path: &Path| self.seen.iter().filter(|_| !self.copying.is(path)).find(|(looked, _)| looked == path).map(|(_, seen)| *seen);
         let slot = |file: &ShelfFile| ShelfSlot { away: self.dragged.is(&file.path), ..slot_of(file, seen(&file.path), clock, catalog) };
         ShelfContent { slots: files.iter().map(slot).collect(), notice }
     }
@@ -138,9 +146,18 @@ impl super::ShelfSide {
     /// shelf is left with nothing but that.
     pub(super) fn close_notice(&mut self) {
         let empty = self.kept().record.files().next().is_none();
-        if !(empty && self.taken_off.is_some()) {
-            (self.notice, self.taken_off) = (None, None);
+        if self.notice.is_none() {
+            self.copying.notice().into_iter().for_each(|said| self.copying.said(said));
         }
+        if !(empty && self.taken_off.is_some()) {
+            self.notice = None;
+            self.end_undo();
+        }
+    }
+
+    /// What was taken off last cannot be brought back any more.
+    pub(super) fn end_undo(&mut self) {
+        self.copying.let_go(self.taken_off.take());
     }
 }
 

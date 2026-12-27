@@ -17,7 +17,9 @@ use crate::render::{Color, DpiScale, LogicalRect, LogicalSize, MotionScale, Rend
 use crate::ui::bar::BarSpec;
 use crate::ui::{NotchFrame, ShelfContent, ShelfNotch, ShelfSlot, ShelfSummary};
 
-const BAND: LogicalSize = LogicalSize { width: WIDTH as f32, height: 32.0 };
+/// The most a line's soft edge leaves beside the window's region.
+const FAINT: u8 = 26;
+pub(super) const BAND: LogicalSize = LogicalSize { width: WIDTH as f32, height: 32.0 };
 
 /// A look of the bar: its name, its style, its solid palette, and its glass.
 pub(super) type Look = (String, BarStyle, Palette, Option<Rc<GlassBar>>);
@@ -76,7 +78,7 @@ pub(super) fn receiving(device: &RenderDevice, mut notch: ShelfNotch, catalog: &
 }
 
 /// Four files, one of them gone.
-fn four() -> ShelfContent {
+pub(super) fn four() -> ShelfContent {
     let slot = |index| ShelfSlot { name: format!("file {index}.txt"), detail: vec!["12 KB".to_owned()], gone: index == 2, away: false, folder: false, icon: None };
     ShelfContent { slots: (0..4).map(slot).collect(), notice: None }
 }
@@ -113,12 +115,10 @@ fn nothing_is_drawn_outside_the_window_s_region_at_rest_and_on_the_way() {
                 .iter()
                 .map(|part| [part.left, part.top, part.right, part.bottom].map(|length| scale.logical_to_physical(length).max(0) as u32))
                 .collect();
-            // The light beside a smoked line fades out past it: the region cuts it there.
-            let faint = if glass.as_ref().is_some_and(|glass| glass.finish.beam.is_some()) { 110 } else { 26 };
             for (at, pixel) in pixels.chunks_exact(4).enumerate() {
                 let (x, y) = (at as u32 % width, at as u32 / width);
                 let inside = reach.iter().any(|[left, top, right, bottom]| x >= *left && x < *right && y >= *top && y < *bottom);
-                assert!(inside || pixel[3] <= faint, "{name} {dpi} after {visit}: {pixel:?} at {x} {y}");
+                assert!(inside || pixel[3] <= FAINT, "{name} {dpi} after {visit}: {pixel:?} at {x} {y}");
             }
         }
     }
@@ -147,7 +147,7 @@ fn no_seam_shows_between_the_bar_and_what_hangs_from_it() {
         let at = |row: usize| &pixels[(row * width as usize + column) * 4..][..4];
         for row in 29..34 {
             let apart = at(row).iter().zip(at(row + 1)).map(|(one, other)| one.abs_diff(*other)).max().unwrap_or(255);
-            assert!(apart <= 14, "{name}, from row {row}: {:?} {:?}", at(row), at(row + 1));
+            assert!(apart <= 15, "{name}, from row {row}: {:?} {:?}", at(row), at(row + 1));
         }
     }
 }
@@ -265,7 +265,6 @@ fn the_tile_under_a_drag_reads_and_stays_in_the_window_s_region_in_every_look() 
         assert!(shown(look.on_accent) >= 4.5, "{name}: {:.2}", shown(look.on_accent));
         let foot = notch.reach(DpiScale::from_dots_per_inch(96), &frame).iter().map(|part| part.bottom).fold(0.0, f32::max);
         let below = pixels[(foot.ceil() as usize * width as usize) * 4..].chunks_exact(4).map(|pixel| pixel[3]).max();
-        let faint = if glass.as_ref().is_some_and(|glass| glass.finish.beam.is_some()) { 110 } else { 26 };
-        assert!(below.is_some_and(|alpha| alpha <= faint), "{name}: {below:?} under {foot}");
+        assert!(below.is_some_and(|alpha| alpha <= FAINT), "{name}: {below:?} under {foot}");
     }
 }

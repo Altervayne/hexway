@@ -115,6 +115,11 @@ impl HexboardSide {
         self.consent.0 == Standing::NotAsked
     }
 
+    /// Whether an answer goes to Hexboard's file.
+    pub(super) fn answers_in_file(&self) -> bool {
+        self.consent.0 == Standing::File
+    }
+
     /// Whether nothing is kept until Setup has finished.
     pub(super) fn waits_for_setup(&self) -> bool {
         self.consent.0 == Standing::SetupUnfinished
@@ -147,7 +152,10 @@ impl HexboardSide {
         self.board.asking = false;
         match self.consent.0 {
             Standing::File => {
-                self.answer_owed = Some(OwedAnswer::new(yes));
+                // Win+V still waits for a save the answer before did not get.
+                let mut owed = OwedAnswer::new(yes);
+                owed.takes_win_v = self.answer_owed.is_some_and(|before| before.takes_win_v);
+                self.answer_owed = Some(owed);
                 vec![HexboardKey::Capture.operation(if yes { "true" } else { "false" }), HexboardKey::Answered.operation("true")]
             }
             Standing::NotAsked | Standing::Here { .. } => {

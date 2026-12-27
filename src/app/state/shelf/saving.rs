@@ -13,13 +13,14 @@ use super::content::{Notice, clock_now};
 use crate::app::request_worker::{OutcomeQueue, outcome_queue, take_outcomes};
 use crate::app::settings_writer::change_shelf;
 use crate::app::settings_writer::shelf_save::ShelfSaved;
+use crate::app::shelf_copies::copy_mark;
 use crate::config::{ShelfChange, ShelfRecord, ShelfStore, Taken};
 use crate::platform::SystemEvent;
 
 /// The record that shows, and the store the writer changes after it.
 pub(super) struct Kept {
     pub(super) record: ShelfRecord,
-    store: Arc<Mutex<ShelfStore>>,
+    pub(super) store: Arc<Mutex<ShelfStore>>,
     /// The file was there and could not be read, as last heard.
     pub(super) unread: bool,
     /// How many changes the writer has not answered for yet.
@@ -45,7 +46,12 @@ impl Kept {
         if let Some(fault) = &fault {
             eprintln!("hexway: the shelf's file could not be read, and is read again when the shelf opens or changes: {fault}");
         }
-        Kept { record: store.record(), store: Arc::new(Mutex::new(store)), unread: fault.is_some(), sent: 0, answers: outcome_queue() }
+        Kept { record: store.record(), store: Arc::new(Mutex::new(store.marking(copy_mark))), unread: fault.is_some(), sent: 0, answers: outcome_queue() }
+    }
+
+    /// Whether a change is still on its way into the file.
+    pub(super) fn is_sending(&self) -> bool {
+        self.sent > 0
     }
 
     /// Make `change`, if there is one, to the record that shows, and count it
@@ -105,7 +111,8 @@ impl AppState {
             return 0;
         }
         let taken = self.change_shelf(ShelfChange::Put { paths, now: clock_now().0 });
-        (self.shelf.taken_off, self.shelf.notice) = (None, Notice::of(taken));
+        self.shelf.end_undo();
+        self.shelf.notice = Notice::of(taken);
         if let Some(instance) = self.shelf.notch.as_mut() {
             instance.notch.show_first();
         }
@@ -116,7 +123,9 @@ impl AppState {
 
     /// Take the links to `paths` off the shelf, and offer to undo it.
     pub(super) fn take_off_shelf(&mut self, paths: Vec<PathBuf>, notice: Notice) {
+        self.shelf.end_undo();
         self.shelf.taken_off = Some(self.shelf.kept().record.links_to(&paths));
+        self.shelf.copying.take_off(&paths);
         self.shelf.notice = Some(notice);
         self.change_shelf(ShelfChange::Remove(paths));
         self.show_shelf();
@@ -128,6 +137,7 @@ impl AppState {
             return;
         };
         self.shelf.notice = None;
+        self.shelf.copying.put_back();
         self.change_shelf(ShelfChange::PutBack(links));
         self.show_shelf();
         self.look_at_shelf();
@@ -153,5 +163,7 @@ impl AppState {
         if heard.found {
             self.look_at_shelf();
         }
+        self.clear_away_copies();
+        self.sweep_shelf_copies();
     }
 }

@@ -22,6 +22,8 @@ mod key_focus_picture_tests;
 #[cfg(test)]
 mod notch_count_tests;
 #[cfg(test)]
+mod notch_moves_tests;
+#[cfg(test)]
 mod notch_picture_tests;
 #[cfg(test)]
 mod notch_tests;

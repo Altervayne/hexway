@@ -15,7 +15,7 @@ use crate::locale::{Catalog, offered_languages};
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, MotionScale, RenderDevice, TextStyle};
 use crate::ui::IconOf;
-use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_NOT_DROPPED, SHELF_REMOVED, SHELF_TEMPORARY, SHELF_UNREAD};
+use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY, SHELF_FULL, SHELF_NOT_COPIED, SHELF_NOT_KEPT, SHELF_NOT_READ, SHELF_NOT_SAVED, SHELF_NOT_DROPPED, SHELF_REMOVED, SHELF_TEMPORARY, SHELF_TOO_LARGE, SHELF_UNREAD};
 
 const FRAME: NotchFrame<'static> = NotchFrame { palette: &Palette::CORRIDOR, glass: None, tint: &[] };
 
@@ -76,7 +76,7 @@ fn add_files_and_paste_stand_whole_in_every_language_whatever_the_card_says() {
         let catalog = Catalog::bundled(language).expect("bundled");
         let said = |key| catalog.text(key).to_owned();
         let full = catalog.fill(SHELF_FULL, ["50"]);
-        let notices = [said(SHELF_FILES_ONLY), full, said(SHELF_NOT_KEPT), said(SHELF_NOT_READ), said(SHELF_NOT_SAVED), said(SHELF_UNREAD), said(SHELF_NOT_DROPPED), said(SHELF_TEMPORARY)].map(|text| CardNotice { text, undo: false });
+        let notices = [said(SHELF_FILES_ONLY), full, said(SHELF_NOT_KEPT), said(SHELF_NOT_READ), said(SHELF_NOT_SAVED), said(SHELF_UNREAD), said(SHELF_NOT_DROPPED), said(SHELF_TEMPORARY), catalog.count(SHELF_NOT_COPIED, 1, []), catalog.count(SHELF_NOT_COPIED, 50, []), catalog.fill(SHELF_TOO_LARGE, ["1.0 GB"])].map(|text| CardNotice { text, undo: false });
         let undone = [said(SHELF_CLEARED), said(SHELF_REMOVED), said(SHELF_NOT_SAVED)].map(|text| CardNotice { text, undo: true });
         let all: Vec<_> = std::iter::once(None).chain(notices.into_iter().chain(undone).map(Some)).collect();
         for (width, files) in [(1024.0, 0), (1024.0, 1), (1024.0, 50), (1365.0, 5), (2560.0, 50)] {

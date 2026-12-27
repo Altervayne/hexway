@@ -87,6 +87,8 @@ pub struct InstallerFacts {
     pub sign_in_this: bool,
     /// Hexboard's clipboard history is on this PC.
     pub history_there: bool,
+    /// Hexway's own copies of files on its shelf are on this PC.
+    pub copies_there: bool,
     pub busy: Option<Busy>,
     /// A running Hexway's Bluetooth guard counts down: ending it may leave
     /// Bluetooth off, whatever line `busy` says.

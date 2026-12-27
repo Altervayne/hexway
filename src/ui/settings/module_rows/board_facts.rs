@@ -34,8 +34,8 @@ pub(in crate::ui) enum BoardRow {
     OpenApps,
     Browse,
     Clear,
-    /// Whether Win+V opens Hexboard: on the Windows taskbar page, beside the
-    /// Windows key switches it needs.
+    /// Whether Win+V opens Hexboard: under the shortcut, and on the Windows
+    /// taskbar page beside the Windows key switches it needs.
     WinV,
 }
 

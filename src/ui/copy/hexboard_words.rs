@@ -66,6 +66,8 @@ pub const BOARD_PASTED_FILES: PluralKey<1> = PluralKey::new("hexboard.pasted_fil
 pub const BOARD_SKIPPED_FILES: PluralKey<0> = PluralKey::new("hexboard.skipped_files", []);
 /// The first opening, and the line at the first copy kept after it.
 pub const BOARD_WELCOME: TextKey = TextKey::new("hexboard.welcome");
+/// The welcome's choice about Win+V.
+pub const BOARD_WELCOME_WIN_V: TextKey = TextKey::new("hexboard.welcome_win_v");
 pub const BOARD_START_KEEPING: TextKey = TextKey::new("hexboard.start_keeping");
 pub const BOARD_NOT_NOW: TextKey = TextKey::new("hexboard.not_now");
 pub const BOARD_FIRST_COPY: TextKey = TextKey::new("hexboard.first_copy");

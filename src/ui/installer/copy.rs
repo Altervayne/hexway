@@ -214,6 +214,8 @@ pub(in crate::ui) const KEEPS: TextKey = TextKey::new("installer.uninstall.keeps
 pub(in crate::ui) const REMOVE_SETTINGS: TextKey = TextKey::new("installer.uninstall.remove_settings");
 pub(in crate::ui) const REMOVE_SETTINGS_HELP: TextKey = TextKey::new("installer.uninstall.remove_settings_help_tools");
 pub(in crate::ui) const REMOVE_SETTINGS_HELP_HISTORY: TextKey = TextKey::new("installer.uninstall.remove_settings_help_history");
+/// That the copies Hexway made for its shelf go too, when there are any.
+pub(in crate::ui) const REMOVE_COPIES: TextKey = TextKey::new("installer.uninstall.remove_copies");
 pub(in crate::ui) const SHEET_TITLE: TextKey = TextKey::new("installer.uninstall.sheet_title");
 pub(in crate::ui) const SHEET_GOES_LEAD: TextKey = TextKey::new("installer.uninstall.sheet_goes_lead");
 pub(in crate::ui) const SHEET_GOES: TextKey = TextKey::new("installer.uninstall.sheet_goes");

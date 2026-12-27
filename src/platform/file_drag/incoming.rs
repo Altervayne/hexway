@@ -3,7 +3,8 @@
 //! one answer has the source delete its file. Anything but files on a disk is
 //! refused. The callbacks run on the UI thread from OLE's own messages, only
 //! note the drag and wake the handler; a drop's file list is read at once, as
-//! the source's data is gone once it returns. That read has no time limit: a
+//! the source's data is gone once it returns, and the files among them that lie
+//! where programs delete theirs later are held open before it does. That read has no time limit: a
 //! source that stops answering in the middle of its own drop holds this thread
 //! until it does or dies. `IDataObjectAsyncCapability` is not used for it: a
 //! source need not offer it, and it asks for the data object to be marshalled to a
@@ -14,6 +15,9 @@ mod silence;
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, POINT, POINTL, S_OK};
@@ -25,6 +29,7 @@ use windows::core::{Ref, implement};
 
 // -- Crate Imports --
 use self::silence::HeardDrag;
+use super::held::{HeldFile, hold_files_in, temporary_folders};
 use super::{OwnDrag, block_bytes, in_memory};
 use crate::hexboard::drop_files;
 use crate::platform::clipboard::PastedFiles;
@@ -45,6 +50,7 @@ pub enum FileDrag {
 thread_local! {
     static DRAG: Cell<Option<FileDrag>> = const { Cell::new(None) };
     static DROPPED: RefCell<Option<PastedFiles>> = const { RefCell::new(None) };
+    static HELD: RefCell<Vec<HeldFile>> = const { RefCell::new(Vec::new()) };
 }
 
 /// What a drag of files did since the last call, if anything.
@@ -55,6 +61,11 @@ pub fn take_file_drag() -> Option<FileDrag> {
 /// The files dropped since the last call.
 pub fn take_dropped_files() -> Option<PastedFiles> {
     DROPPED.take()
+}
+
+/// Those of them that were held open, as their program may delete them.
+pub fn take_held_files() -> Vec<HeldFile> {
+    HELD.take()
 }
 
 /// Wake the handler, now when none is on the stack, else at the next one.
@@ -203,11 +214,16 @@ impl IDropTarget_Impl for FileDropTarget_Impl {
             return Ok(());
         };
         let files = listed_files(data);
-        let took = matches!(&files, PastedFiles::List(bytes) if drop_files::parse(bytes).is_ok_and(|paths| !paths.is_empty()));
-        if !took {
+        let paths = match &files {
+            PastedFiles::List(bytes) => drop_files::parse(bytes).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        if paths.is_empty() {
             // SAFETY: answered through above, so not null.
             unsafe { *effect = DROPEFFECT_NONE };
         }
+        let paths: Vec<PathBuf> = paths.iter().map(|path| OsString::from_wide(path).into()).collect();
+        HELD.set(hold_files_in(&paths, &temporary_folders()));
         self.files.set(false);
         DRAG.set(None);
         DROPPED.set(Some(files));
@@ -232,5 +248,7 @@ pub fn register_file_drop_target(window: WindowHandle) -> Option<DropTargetRegis
 // # Tests #
 // #########
 
+#[cfg(test)]
+mod held_tests;
 #[cfg(test)]
 mod incoming_tests;

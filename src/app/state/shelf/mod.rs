@@ -13,6 +13,9 @@ mod card;
 #[cfg(test)]
 mod card_tests;
 mod content;
+mod copying;
+#[cfg(test)]
+mod copying_tests;
 mod dragging;
 #[cfg(test)]
 mod drag_tests;
@@ -41,6 +44,7 @@ use crate::platform::{
 use crate::render::{LogicalRect, LogicalSize, RenderDevice, Stop, SurfaceOpacity, WindowSurface};
 use crate::ui::ShelfNotch;
 use content::Notice;
+use copying::Copying;
 use dragging::DraggedFile;
 use opening::Endings;
 use saving::Kept;
@@ -63,6 +67,7 @@ pub(super) struct ShelfSide {
     kept: Option<Kept>,
     /// What a look at each file found, the last time.
     seen: Vec<(PathBuf, SeenFile)>,
+    copying: Copying,
     endings: Endings,
     pub(super) notch: Option<NotchInstance>,
     /// The notch's window could not be made, and that was said.

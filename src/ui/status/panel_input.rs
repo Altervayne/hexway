@@ -123,8 +123,9 @@ pub enum PanelAction {
     /// Paste an item of the clipboard history, or its text alone when `plain`,
     /// then close.
     PasteHistoryItem { id: u64, plain: bool },
-    /// Start keeping what is copied; the panel stays, for its list.
-    StartKeeping,
+    /// Start keeping what is copied; the panel stays, for its list. `win_v` is
+    /// the choice about Win+V, where it was offered.
+    StartKeeping { win_v: Option<bool> },
     /// Do something with an item of the clipboard history, or with all of it.
     Board(BoardAct),
 }

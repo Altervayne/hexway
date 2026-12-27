@@ -28,7 +28,7 @@ pub use history::{
 };
 pub use keys::{HexboardKey, HexboardSettings};
 pub(in crate::config) use keys::is_hexboard_key;
-pub(in crate::config) use keys::read_settings as read_board_settings;
+pub(in crate::config) use keys::{read_settings as read_board_settings, read_win_v};
 pub use paths::{hexboard_state_path, hexboard_store_path};
 pub use state::{HexboardState, HexboardStateChange, load_hexboard_state, save_hexboard_state};
 pub use tokens::{HidePreviews, HistoryOpens, PanelFilter, Pause};

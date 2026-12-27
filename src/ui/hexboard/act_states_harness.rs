@@ -9,7 +9,8 @@ use std::time::Duration;
 use super::board_harness::{CLOCK, COLOUR, FILE, FILES, IMAGE, LINK, MISSING, TEXT, sample_items, sample_panel};
 use super::confirms::AskWhat;
 use super::item_menu::MenuOf;
-use super::{BoardNotes, BoardPanel, BoardPaused};
+use super::win_v_line::WelcomeStop;
+use super::{BoardNotes, BoardPanel, BoardPaused, WinVOffer};
 use crate::config::BarStyle;
 use crate::hexboard::{Item, Listed};
 use crate::locale::Catalog;
@@ -69,6 +70,7 @@ pub(in crate::ui) fn act_states(style: BarStyle, catalog: &'static Catalog) -> V
     let mut replaced = panel();
     replaced.set_double_click(Duration::from_secs(120));
     replaced.show_welcome();
+    replaced.offer_win_v(Some(WinVOffer::default()));
     if let Some(arming) = replaced.acts.welcome.as_mut() {
         *arming = arming.aged(Duration::from_secs(60));
     }
@@ -77,7 +79,8 @@ pub(in crate::ui) fn act_states(style: BarStyle, catalog: &'static Catalog) -> V
     empty_off.set_listed(Arc::default());
     let mut refusing = panel();
     refusing.show_welcome();
-    (refusing.acts.welcome, refusing.acts.refusing) = (None, true);
+    refusing.offer_win_v(Some(WinVOffer { chosen: Some(false), waits: None }));
+    (refusing.acts.welcome, refusing.acts.welcome_at) = (None, WelcomeStop::NotNow);
     let mut tool = panel();
     let named = |item: Item| if item.id == FILE { Item { names: vec!["setup.exe".to_owned()], ..item } } else { item };
     tool.set_listed(Arc::new(Listed::following(&Listed::default(), sample_items().into_iter().map(named).collect())));

@@ -20,11 +20,12 @@ use super::copy;
 use super::model::SettingsModel;
 use super::module_rows::BoardRow;
 use super::outcome::{SettingsAction, SettingsOutcome};
+use super::pages::Page;
 use super::row_rule::Reason;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use super::target::Target;
 use crate::config::SettingKey;
-use crate::locale::Catalog;
+use crate::locale::{Catalog, TextKey};
 
 /// Where the takeover stands, as the page shows it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -139,14 +140,21 @@ pub(in crate::ui) fn taskbar_held(model: &SettingsModel, id: RowId) -> bool {
 }
 
 /// Why Win+V cannot open Hexboard now: it goes with the Windows key shortcuts,
-/// while Hexway holds the taskbar's place.
-pub(in crate::ui) fn win_v_waits(model: &SettingsModel) -> Option<Reason> {
-    let text = match (replaces(model), model.taskbar.shortcuts.is_on()) {
-        (false, _) => copy::WORKS_WHILE_REPLACING,
-        (true, false) => copy::WORKS_WITH_WIN_SHORTCUTS,
-        (true, true) => return None,
-    };
-    Some(Reason { text, link: None, holds: true })
+/// while Hexway holds the taskbar's place. On another page than theirs it links
+/// to them.
+pub(in crate::ui) fn win_v_waits(model: &SettingsModel, page: Page) -> Option<Reason> {
+    let text = win_v_needs(replaces(model), model.taskbar.shortcuts.is_on())?;
+    Some(Reason { text, link: (page != Page::Taskbar).then_some(Page::Taskbar), holds: true })
+}
+
+/// When Win+V will work, where it does not now: Hexway `replaces` the Windows
+/// taskbar, and takes the Windows key `shortcuts`.
+pub fn win_v_needs(replaces: bool, shortcuts: bool) -> Option<TextKey> {
+    match (replaces, shortcuts) {
+        (false, _) => Some(copy::WORKS_WHILE_REPLACING),
+        (true, false) => Some(copy::WORKS_WITH_WIN_SHORTCUTS),
+        (true, true) => None,
+    }
 }
 
 /// The help the page's row `id` says now, over its own; `None` to keep it.

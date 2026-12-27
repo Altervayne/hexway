@@ -5,15 +5,18 @@
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
+use super::copies::{KEY_MARK, KIND_LEFT, LeftCopy};
 use crate::config::decode::DecodedText;
 use crate::config::ini::{IniSection, parse};
 use crate::config::record_span::RecordHealth;
 use crate::config::state_file::{format_instant, parse_instant};
 
 const ITEM_PREFIX: &str = "item.";
-const KEY_KIND: &str = "kind";
-const KEY_PATH: &str = "path";
+pub(super) const KEY_KIND: &str = "kind";
+pub(super) const KEY_PATH: &str = "path";
 const KEY_ADDED: &str = "added";
+const KEY_OWN_COPY: &str = "own_copy";
+const OWN_COPY: &str = "yes";
 const KIND_FILE: &str = "file";
 
 /// A link to a file or a folder.
@@ -22,12 +25,16 @@ pub struct ShelfFile {
     pub path: PathBuf,
     /// When it was put on the shelf, in seconds since 1970 UTC, when known.
     pub added: Option<i64>,
+    /// It is a copy Hexway made in its own folder, and Hexway's to clear away.
+    pub own_copy: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum ShelfItem {
+pub(super) enum ShelfItem {
     /// `others` are the lines of its section this version does not know.
     File { link: ShelfFile, others: Vec<String> },
+    /// A copy that left the shelf, with every line under its header.
+    Left { copy: LeftCopy, lines: Vec<String> },
     /// An item of a kind this version does not know, as the lines under its
     /// header were read.
     Unknown(Vec<String>),
@@ -36,19 +43,19 @@ enum ShelfItem {
 /// Everything on the shelf.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShelfRecord {
-    items: Vec<ShelfItem>,
+    pub(super) items: Vec<ShelfItem>,
 }
 
 /// Links taken off the shelf, each with the place it had.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TakenOff(Vec<(usize, ShelfItem)>);
+pub struct TakenOff(pub(super) Vec<(usize, ShelfItem)>);
 
 impl ShelfRecord {
     /// The files on the shelf, the one put on it last first.
     pub fn files(&self) -> impl Iterator<Item = &ShelfFile> {
         self.items.iter().filter_map(|item| match item {
             ShelfItem::File { link, .. } => Some(link),
-            ShelfItem::Unknown(_) => None,
+            _ => None,
         })
     }
 
@@ -63,15 +70,17 @@ impl ShelfRecord {
     }
 
     /// Put `path` first, `now` being the instant. A path already on the shelf
-    /// moves there with all that was kept of it. Returns whether the shelf
-    /// holds it.
+    /// moves there with all that was kept of it, and a copy that had left it is
+    /// its own again. Returns whether the shelf holds it.
     pub fn put(&mut self, path: &Path, now: i64) -> bool {
         if !ShelfRecord::holds(path) {
             return false;
         }
         let mut others = Vec::new();
+        let mut own_copy = self.forget(path);
         self.items.retain_mut(|item| match item {
             ShelfItem::File { link, others: kept } if same_path(&link.path, path) => {
+                own_copy |= link.own_copy;
                 if others.is_empty() {
                     others = std::mem::take(kept);
                 }
@@ -79,15 +88,26 @@ impl ShelfRecord {
             }
             _ => true,
         });
-        self.items.insert(0, ShelfItem::File { link: ShelfFile { path: path.to_path_buf(), added: Some(now) }, others });
+        self.items.insert(0, ShelfItem::File { link: ShelfFile { path: path.to_path_buf(), added: Some(now), own_copy }, others });
         true
     }
 
-    /// Take the link to `path` off the shelf. Returns whether it was there.
+    /// Take the link to `path` off the shelf; a copy of Hexway's own is noted
+    /// as one that left. Returns whether it was there.
     pub fn remove(&mut self, path: &Path) -> bool {
-        let before = self.items.len();
-        self.items.retain(|item| !matches!(item, ShelfItem::File { link, .. } if same_path(&link.path, path)));
-        self.items.len() != before
+        let (before, mut own_copy) = (self.items.len(), false);
+        self.items.retain(|item| match item {
+            ShelfItem::File { link, .. } if same_path(&link.path, path) => {
+                own_copy |= link.own_copy;
+                false
+            }
+            _ => true,
+        });
+        let was_there = self.items.len() < before;
+        if own_copy {
+            self.note_left(path);
+        }
+        was_there
     }
 
     /// The links to `paths` as they are on the shelf now, for `put_back`.
@@ -102,6 +122,9 @@ impl ShelfRecord {
     /// it is.
     pub fn put_back(&mut self, links: &TakenOff) {
         for (place, item) in &links.0 {
+            if let ShelfItem::File { link, .. } = item {
+                self.forget(&link.path);
+            }
             if !matches!(item, ShelfItem::File { link, .. } if self.has(&link.path)) {
                 self.items.insert((*place).min(self.items.len()), item.clone());
             }
@@ -147,9 +170,10 @@ impl ShelfRecord {
                 ShelfItem::File { link, others } => {
                     lines.extend([format!("{KEY_KIND} = {KIND_FILE}"), format!("{KEY_PATH} = {}", link.path.display())]);
                     lines.extend(link.added.and_then(format_instant).map(|added| format!("{KEY_ADDED} = {added}")));
+                    lines.extend(link.own_copy.then(|| format!("{KEY_OWN_COPY} = {OWN_COPY}")));
                     others
                 }
-                ShelfItem::Unknown(kept) => kept,
+                ShelfItem::Left { lines: kept, .. } | ShelfItem::Unknown(kept) => kept,
             };
             lines.extend(kept.iter().cloned());
         }
@@ -164,15 +188,36 @@ fn read_item(section: &IniSection, mut lines: Vec<(usize, String)>) -> Option<Sh
     if !prefix.eq_ignore_ascii_case(ITEM_PREFIX) {
         return None;
     }
-    if !section.entry(KEY_KIND)?.value.eq_ignore_ascii_case(KIND_FILE) {
-        return Some(ShelfItem::Unknown(lines.into_iter().map(|(_, line)| line).collect()));
+    let kind = &section.entry(KEY_KIND)?.value;
+    let path = section.entry(KEY_PATH).map(|entry| PathBuf::from(&entry.value));
+    if !kind.eq_ignore_ascii_case(KIND_FILE) {
+        let lines = lines.into_iter().map(|(_, line)| line).collect();
+        return Some(match path.filter(|_| kind.eq_ignore_ascii_case(KIND_LEFT)) {
+            Some(path) => ShelfItem::Left { copy: LeftCopy { path, mark: section.entry(KEY_MARK).map(|entry| entry.value.clone()) }, lines },
+            None => ShelfItem::Unknown(lines),
+        });
     }
-    let path = PathBuf::from(&section.entry(KEY_PATH)?.value);
+    let path = path?;
     let added = section.entry(KEY_ADDED).and_then(|entry| parse_instant(&entry.value));
-    let known = [KEY_KIND, KEY_PATH, KEY_ADDED].map(|key| section.entry(key).map(|entry| entry.line_number));
+    let own = section.entry(KEY_OWN_COPY).filter(|entry| entry.value.eq_ignore_ascii_case(OWN_COPY)).map(|entry| entry.line_number);
+    let [kind, place, since] = [KEY_KIND, KEY_PATH, KEY_ADDED].map(|key| section.entry(key).map(|entry| entry.line_number));
+    let known = [kind, place, since, own];
     lines.retain(|(number, line)| !known.contains(&Some(*number)) && !line.trim().is_empty());
     let others = lines.into_iter().map(|(_, line)| line).collect();
-    path.is_absolute().then_some(ShelfItem::File { link: ShelfFile { path, added }, others })
+    path.is_absolute().then_some(ShelfItem::File { link: ShelfFile { path, added, own_copy: own.is_some() }, others })
+}
+
+impl ShelfItem {
+    pub(super) fn links_to(&self, path: &Path) -> bool {
+        matches!(self, ShelfItem::File { link, .. } if same_path(&link.path, path))
+    }
+
+    /// Have it link to `copy`, one of Hexway's own.
+    pub(super) fn link_to(&mut self, copy: &Path) {
+        if let ShelfItem::File { link, .. } = self {
+            (link.path, link.own_copy) = (copy.to_path_buf(), true);
+        }
+    }
 }
 
 /// Whether two paths name the same file, as Windows compares names.
@@ -224,7 +269,7 @@ mod tests {
         }
         let text = record.lines("; header").join("\r\n");
         assert_eq!(read(&text), (record.clone(), true), "{text}");
-        assert_eq!(record.files().next(), Some(&ShelfFile { path: PathBuf::from(r"\\server\share\#1.csv"), added: Some(NOON) }));
+        assert_eq!(record.files().next(), Some(&ShelfFile { path: PathBuf::from(r"\\server\share\#1.csv"), added: Some(NOON), own_copy: false }));
     }
 
     #[test]

@@ -171,7 +171,7 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
     if let Some(reason) = glass_reason(model, id) {
         return Some(reason);
     }
-    if let Some(reason) = super::module_rows::reason(model, id) {
+    if let Some(reason) = super::module_rows::reason(model, page, id) {
         return Some(reason);
     }
     // The history is kept for the modules that make something.
