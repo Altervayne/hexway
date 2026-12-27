@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::super::ground::Ground;
-use super::colour::{WHITE, levels, nudged, over, rounded};
+use super::colour::{WHITE, levels, luminance, nudged, over, rounded};
 use super::palettes::runs_dark;
 use super::solver::{GlassMaterial, GlassSurface};
 use crate::render::color::Color;
@@ -12,6 +12,11 @@ use crate::render::color::Color;
 /// How wide a line of light and a plain one are, in DIPs.
 const LIT: f32 = 1.5;
 const PLAIN: f32 = 1.0;
+
+/// How bright a lens is once its rim takes the full light. A darker one takes
+/// less, down to a rim as faint as the frosted glass's: a white line round a
+/// near black plate reads as a frame, not as an edge of glass.
+const LIT_LENS: f64 = 0.10;
 
 /// How the light falls on one material.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,9 +71,10 @@ pub(super) fn glass_finish(material: GlassMaterial, ground: Ground, bar: &GlassS
         },
         GlassMaterial::Lens(_) => {
             let tint = levels(bar.tint);
-            let rim = |share: f64, alpha: f32| rounded(over(WHITE, share, tint)).to_color().with_alpha(alpha);
+            let lit = (luminance(tint) / LIT_LENS).min(1.0) as f32;
+            let rim = |share: f64, [faint, full]: [f32; 2]| rounded(over(WHITE, share, tint)).to_color().with_alpha(faint + (full - faint) * lit);
             GlassFinish {
-                rim: [rim(0.7, 0.95), rim(0.35, 0.6), rim(0.5, 0.7)],
+                rim: [rim(0.7, [0.46, 0.95]), rim(0.35, [0.30, 0.6]), rim(0.5, [0.30, 0.7])],
                 plate_sheen: white(0.16),
                 line: [bar.ink.to_color().with_alpha(0.0), bar.ink.to_color().with_alpha(0.9)],
                 line_width: PLAIN,
@@ -93,4 +99,26 @@ pub(super) fn thin_lens(material: GlassMaterial, bar: &GlassSurface) -> Option<C
     const CLEARER: f32 = 0.62;
     matches!(material, GlassMaterial::Lens(_))
         .then(|| rounded(nudged(levels(bar.tint), DEEPER)).to_color().with_alpha(bar.strength * CLEARER))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::solver::GlassMaterial;
+    use super::super::bar::glass_bar;
+    use crate::render::theme::{AccentChoice, AccentPreset, Ground, Rgb8};
+
+    fn rim_of(lens: Rgb8) -> [f32; 3] {
+        glass_bar(GlassMaterial::Lens(lens), Ground::Dark, AccentChoice::Preset(AccentPreset::Corridor)).finish.rim.map(|part| part.alpha)
+    }
+
+    #[test]
+    fn a_near_black_lens_has_a_faint_rim_and_a_bright_one_the_full_light() {
+        let dark = rim_of(Rgb8::new(0x15, 0x02, 0x24));
+        assert!(dark[0] < 0.5 && dark[1] < 0.35 && dark[2] < 0.35, "{dark:?}");
+        assert_eq!(rim_of(Rgb8::new(0x15, 0x46, 0xFF)), [0.95, 0.6, 0.7]);
+    }
 }
