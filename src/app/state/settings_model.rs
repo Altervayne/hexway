@@ -69,6 +69,7 @@ impl AppState {
             routine_running: self.runs.runner.is_running(),
             installed: is_installed_copy(),
             licences: licence_facts(),
+            updates: self.update_facts(),
             bar_screens: bar_screens(&self.bars),
             windows_language: self.language.windows_choice_name(),
             screens,

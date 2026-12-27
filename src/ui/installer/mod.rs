@@ -36,25 +36,38 @@ mod page;
 #[cfg(test)]
 mod page_tests;
 mod part_draw;
+mod no_update_page;
 mod progress_page;
+mod progress_stops;
 mod row_draw;
 mod sheet_draw;
+mod stop_copy;
+#[cfg(test)]
+mod stop_pages_tests;
 mod target;
 mod tools_page;
 #[cfg(test)]
 mod tools_page_tests;
+mod unasked;
+mod uninstall_end;
 mod uninstall_page;
 #[cfg(test)]
+mod picture_tests;
+#[cfg(test)]
 mod uninstall_words_tests;
+#[cfg(test)]
+mod updates_line_tests;
 mod where_line;
 
 pub use input::InstallerOutcome;
 pub use model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NotOpened, RunProgress,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NoUpdate, NotOpened,
+    RunProgress,
     ProgressStep, RunFailure, SettingsEnd, TaskbarEnd,
 };
 pub use target::InstallerAction;
+pub use unasked::begin_unasked;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -69,6 +82,7 @@ use confirm::ConfirmId;
 use page::{Choices, PageSpec, page_spec};
 use target::{CheckId, Target};
 use tools_page::starting_modules;
+use unasked::starting_choices;
 
 /// The window's client, in DIPs, before a short screen clamps its height.
 pub const INSTALLER_SIZE: LogicalSize = LogicalSize { width: 600.0, height: 472.0 };
@@ -122,18 +136,7 @@ impl InstallerView {
     /// A view of `model` in `catalog`'s language, drawn in `style`; a
     /// confirm a click opens arms after `double_click` and a frame.
     pub fn new(model: InstallerModel, catalog: &'static Catalog, style: BarStyle, double_click: Duration) -> Self {
-        let mut choices = Choices {
-            start_menu: true,
-            desktop: false,
-            start_with_windows: model.facts.run_other,
-            open_now: true,
-            remove_settings: false,
-            sheet: false,
-            fresh_links: None,
-            modules: starting_modules(model.flow, &model.facts),
-            delete_history: false,
-            tools: false,
-        };
+        let mut choices = starting_choices(model.flow, &model.facts);
         choices.follow_flow(None, &model);
         InstallerView {
             model,

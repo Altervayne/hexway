@@ -98,6 +98,7 @@ impl AppState {
             || self.on_move_bar_chip_mouse(window, event)
             || self.on_takeover_chip_mouse(window, event)
             || self.on_banner_mouse(window, event)
+            || self.on_update_mouse(window, event)
         {
             return true;
         }
@@ -133,7 +134,8 @@ impl AppState {
     /// Draw a notice again where it is, if `window` is one. Returns whether
     /// it was.
     pub(in crate::app::state) fn redraw_notice(&mut self, window: WindowHandle) -> bool {
-        if self.redraw_guard_chip(window) || self.redraw_move_bar_chip(window) || self.redraw_takeover_chip(window) {
+        let redrawn = self.redraw_guard_chip(window) || self.redraw_move_bar_chip(window) || self.redraw_takeover_chip(window);
+        if redrawn || self.redraw_update_window(window) {
             return true;
         }
         let Some(notice) = self

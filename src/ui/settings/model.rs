@@ -200,6 +200,8 @@ pub struct SettingsModel {
     pub installed: bool,
     /// What About's Licences group opens.
     pub licences: super::LicenceFacts,
+    /// What About says of updates; `None` while nothing looks for them.
+    pub updates: Option<super::UpdatesFacts>,
     /// A routine is running, so quitting stops it.
     pub routine_running: bool,
     /// The device names of the screens with a bar, whose monitor sections

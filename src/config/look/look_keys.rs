@@ -124,8 +124,7 @@ pub struct LookLayer {
     pub calendar: CalendarLayer,
     /// The places the world clocks show.
     pub world_clocks: WorldClockLayer,
-    /// The status cluster's icons, the volume's gestures, the per-app mixer,
-    /// the network's name and the Bluetooth guard.
+    /// The cluster's icons, the volume's gestures and mixer, the network's name, the Bluetooth guard.
     pub quick_settings: QuickSettingsLayer,
     /// The bar's media controls.
     pub media: MediaLayer,
@@ -137,6 +136,7 @@ pub struct LookLayer {
     pub tray: crate::config::tray::TrayLayer,
     /// The shortcut that opens the modules' history.
     pub history: crate::config::history_hotkey::HistoryLayer,
+    pub updates: crate::config::update::UpdatesLayer,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::KeysLayer,
     /// The name and picture Start shows for the person.
@@ -159,8 +159,7 @@ pub struct LookLayer {
     pub start_button: StartButtonLayer,
     /// The surfaces, text and object colour seeds.
     pub colour_seeds: ColourSeeds,
-    /// The person's preset `[look] preset` chooses, by id; `preset` is then
-    /// unset.
+    /// The id of the person's preset `[look] preset` chooses; `preset` is then unset.
     pub user_preset: Option<String>,
     /// The person's presets: only `settings.ini` holds them.
     pub user_presets: Vec<UserPreset>,
@@ -222,6 +221,7 @@ impl LookLayer {
             SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
             SettingKey::TrayHotkey => self.tray.hotkey.is_some(),
             SettingKey::HistoryHotkey => self.history.hotkey.is_some(),
+            SettingKey::LookForUpdates => self.updates.check.is_some(),
             SettingKey::LeaveWinKeyTo => self.keys.leave_win_key_to.is_some(),
             SettingKey::AccountAlias => {
                 matches!(self.account.alias, Some(crate::config::account::Held::Usable(_)))

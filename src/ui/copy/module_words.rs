@@ -13,6 +13,9 @@ const MODULE_NOT_ADDED_REASON: TemplateKey<1> = TemplateKey::new("modules.not_ad
 /// The history, with no module whose captures it keeps.
 pub const HISTORY_NEEDS_A_MODULE: TextKey = TextKey::new("modules.history_needs");
 
+/// What is refused while Setup is about to take Hexway's place.
+pub const WHILE_UPDATING: TextKey = TextKey::new("modules.while_updating");
+
 /// The same where there is room for two words, a tip naming the module.
 pub const NOT_ADDED_SHORT: TextKey = TextKey::new("modules.not_added_short");
 /// The way to a module's card on Settings' Modules page.

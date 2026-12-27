@@ -161,8 +161,8 @@ impl AppState {
         let [minimize, maximize, close] = layout.buttons;
         instance.handle.set_caption_hit_map(CaptionHitMap {
             caption_bottom: scale.logical_to_physical(layout.height),
-            // The colour history window has no top band that sizes it.
-            resize_band: if instance.view.is_colour_history() { 0 } else { scale.logical_to_physical(4.0) },
+            // A window of a fixed size has no top band that sizes it.
+            resize_band: if instance.view.is_colour_history() || instance.view.is_update_window() { 0 } else { scale.logical_to_physical(4.0) },
             buttons: vec![
                 (CaptionButton::Minimize, physical(minimize)),
                 (CaptionButton::Maximize, physical(maximize)),

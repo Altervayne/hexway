@@ -49,6 +49,20 @@ impl BeforeRun {
         saved
     }
 
+    /// The bytes of the record before the run, when it wrote one over it.
+    pub(super) fn bytes(&self) -> Option<&[u8]> {
+        self.record.as_ref()?.as_deref()
+    }
+
+    /// Put `bytes`, the record of a kept version, at `path`, then Hexboard's
+    /// yes when this run held it.
+    pub(super) fn restore_kept(&mut self, path: &Path, bytes: &[u8], report: &SetupReport) -> std::io::Result<()> {
+        put_back(path, Some(bytes.to_vec()))?;
+        self.record = None;
+        self.give_back(report);
+        Ok(())
+    }
+
     /// Put the record at `path` back, then Hexboard's yes.
     pub(super) fn restore(&mut self, path: &Path, report: &SetupReport) {
         let restored = self.record.take().map_or(Ok(()), |before| put_back(path, before));

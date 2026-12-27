@@ -102,7 +102,7 @@ fn next_opens_the_page_back_returns_and_the_run_begins_with_the_module_s_box() {
     view.choices.modules ^= 1;
     let later = now + Duration::from_secs(1);
     let begun = view.on_key(enter(), later);
-    let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1, delete_history: false };
+    let expected = InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false, modules: 1, delete_history: false, look_for_updates: Some(true) };
     assert_eq!(begun.action, expected);
 }
 

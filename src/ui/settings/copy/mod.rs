@@ -48,6 +48,7 @@ mod step_hotkey_copy;
 mod taskbar_copy;
 mod terminal_copy;
 mod tray_copy;
+mod update_copy;
 mod visibility_copy;
 
 pub use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN};
@@ -94,4 +95,5 @@ pub use start_button_copy::*;
 pub use taskbar_copy::*;
 pub use terminal_copy::*;
 pub use tray_copy::*;
+pub use update_copy::*;
 pub use visibility_copy::*;

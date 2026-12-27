@@ -7,8 +7,10 @@
 //! version, whose primary button is Close, and an install whose folder
 //! cannot be reached. Each says first when an install was left half done,
 //! and a Setup run as administrator says so and installs nothing. The quiet
-//! line a choice leaves sits under the last option, so no checkbox moves. An
-//! install and an update name the licence last, with the button that opens it.
+//! line a choice leaves sits under the last option, so no checkbox moves. A
+//! fresh install, and once an update of an install that never answered, asks
+//! whether Hexway looks for updates. An install and an update name the licence
+//! last, with the button that opens it.
 //! When the flow meets the modules page, Next takes the place of the button that
 //! begins; an update and a repair that do not meet it offer Change modules, so
 //! running Setup again adds or removes one.
@@ -19,6 +21,7 @@ use super::model::{InstallerFacts, InstallerFlow};
 use super::page::{Choices, FooterButton, FooterStart, LineLook, PageSpec, Part, busy_line, line};
 use super::target::{ButtonId, CheckId};
 use super::tools_page::meets_modules;
+use super::unasked::asks_updates;
 use super::where_line::where_line;
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
@@ -82,6 +85,9 @@ pub(in crate::ui) fn first_page(
             (catalog.fill(copy::INSTALL_TITLE, [version]), copy::INSTALL, leads)
         }
     };
+    if asks_updates(flow, facts) {
+        card.push(updates_check(choices.look_for_updates, catalog));
+    }
     if matches!(flow, InstallerFlow::Install | InstallerFlow::Update) && !facts.elevated {
         card.push(Part::Licence(catalog.text(copy::LICENCE).to_owned()));
     }
@@ -115,8 +121,8 @@ fn plain(id: ButtonId, label: &str, escape: bool) -> FooterButton {
     FooterButton { id, label: label.to_owned(), kind: ButtonKind::Plain, disabled: false, primary: false, escape }
 }
 
-/// The fresh install's facts: where it goes, a copy running elsewhere, the
-/// three options, and where Hexway also appears.
+/// The fresh install's facts: where it goes, a copy running elsewhere, and the
+/// three options.
 fn install_card(facts: &InstallerFacts, choices: Choices, card: &mut Vec<Part>, catalog: &Catalog) {
     card.push(where_line(facts, true, facts.elevated, catalog));
     if let Some(folder) = &facts.other_folder {
@@ -130,7 +136,21 @@ fn install_card(facts: &InstallerFacts, choices: Choices, card: &mut Vec<Part>, 
             below.insert(0, catalog.text(copy::RUN_REPOINTED).to_owned());
         }
     }
-    card.push(line(catalog.text(copy::INSTALL_ADDS).to_owned(), LineLook::Quiet));
+}
+
+/// Whether Hexway looks for updates: ticked, what that asks of GitHub, and
+/// unticked, where to turn it on later.
+fn updates_check(on: bool, catalog: &Catalog) -> Part {
+    let aside = if on { copy::LOOK_FOR_UPDATES_ON } else { copy::LOOK_FOR_UPDATES_OFF };
+    Part::Check {
+        label: catalog.text(copy::LOOK_FOR_UPDATES).to_owned(),
+        aside: Some(catalog.text(aside).to_owned()),
+        below: Vec::new(),
+        check: CheckId::LookForUpdates,
+        on,
+        disabled: false,
+        under_logo: false,
+    }
 }
 
 /// The shortcut lines, then Start with Windows on a fresh install, the quiet

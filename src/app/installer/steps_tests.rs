@@ -30,13 +30,13 @@ fn an_update_stages_while_hexway_runs_pins_after_it_quits_and_writes_the_entry_l
         ("apps entry", "settle modules"),
         ("settle modules", "sign in Leave"),
         ("sign in Leave", "start new"),
-        ("start new", "clean up"),
+        ("start new", "keep previous"),
     ] {
         assert!(hands.before(first, then), "{first} before {then}: {:?}", hands.calls);
     }
     let waits: Vec<usize> = hands.calls.iter().enumerate().filter(|(_, call)| *call == "wait").map(|(at, _)| at).collect();
     let pinned = hands.calls.iter().position(|call| call == "pin Upgrade");
-    assert!(waits.len() == 2 && pinned < Some(waits[1]), "a stop is answered before the quit and at the commit point");
+    assert!(waits.len() == 3 && pinned < Some(waits[1]), "a stop is answered before the quit, once all quit, and at the commit point");
     assert!(!hands.had("unstage") && !hands.had("reopen old"));
 }
 
@@ -61,7 +61,8 @@ fn a_hexway_that_will_not_quit_waits_on_the_person_and_ending_it_settles_the_tas
     assert_eq!(end, RunEnd::Finished(FinishCase { reopened: true, ended: true, ..FinishCase::default() }));
     assert_eq!(hands.calls.iter().filter(|call| *call == "ask NotQuitting").count(), 2);
     assert!(hands.before("end", "settle") && hands.before("settle", "swap"));
-    let mut gave_up = Recorder { quits: vec![QuitAnswer::StillRunning], answers: vec![Answer::Stop], ..Recorder::default() };
+    let mut gave_up =
+        Recorder { quits: vec![QuitAnswer::StillRunning], answers: vec![Answer::Stop], late_hexway: true, ..Recorder::default() };
     assert_eq!(run_install(&mut gave_up, &update()), RunEnd::Stopped);
     assert!(gave_up.had("unstage") && !gave_up.had("reopen old"), "it never quit: nothing to reopen");
     assert!(!gave_up.had("swap") && !gave_up.had("settle"), "a stop waits for nothing");
@@ -165,7 +166,7 @@ fn a_stop_confirmed_after_hexway_quit_opens_it_again_and_swaps_nothing() {
     let mut early = Recorder { cancelled: true, ..Recorder::default() };
     assert_eq!(run_install(&mut early, &update()), RunEnd::Cancelled);
     assert!(early.had("unstage") && !early.had("quit"), "stopped while staging");
-    let mut late = Recorder { quits: vec![QuitAnswer::Cancelled], ..Recorder::default() };
+    let mut late = Recorder { quits: vec![QuitAnswer::Cancelled], late_hexway: true, ..Recorder::default() };
     assert_eq!(run_install(&mut late, &update()), RunEnd::Cancelled);
     assert!(late.had("unstage") && !late.had("reopen old"), "it never quit");
 }
@@ -176,7 +177,7 @@ fn a_start_windows_refuses_shows_on_the_finish_page() {
     let end = run_install(&mut hands, &update());
     let problem = Some(FinishProblem::NotOpened(NotOpened::Blocked));
     assert_eq!(end, RunEnd::Finished(FinishCase { problem, ..FinishCase::default() }));
-    assert!(hands.had("clean up"));
+    assert!(hands.had("keep previous") && !hands.had("clean up"), "it never ran: the one before stays");
 }
 
 #[test]

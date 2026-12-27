@@ -86,6 +86,9 @@ pub(super) fn read_view(document: &IniDocument, source: StoreSource, diagnostics
                 &mut look.history,
                 diagnostics,
             ),
+            SettingsSection::Updates => {
+                crate::config::update::read_updates_section(section, LayerSource::SettingsFile, &mut look.updates, diagnostics);
+            }
             SettingsSection::Account => read_account_section(section, &mut look.account, diagnostics),
             SettingsSection::Keys => {
                 crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);

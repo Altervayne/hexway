@@ -1,8 +1,9 @@
-//! Where Hexway's source code is, for About's row that opens it.
+//! Where Hexway's source code is, for About's row that opens it, and where its
+//! releases are looked for.
 
 /// The page of the source code, an `https://` address; empty while there is
 /// none, and then nothing mentions one.
-const SOURCE_ADDRESS: &str = "";
+const SOURCE_ADDRESS: &str = "https://github.com/Altervayne/hexway";
 
 /// The page of the source code, when there is one.
 pub fn source_address() -> Option<&'static str> {

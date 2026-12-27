@@ -7,7 +7,8 @@
 use super::steps::{RunEnd, SetupHands, run_install};
 use super::system_hexboard_tests::{BOARD_ONLY, hands, record_bytes, recorded, unanswered, used_before};
 use super::system_module_tests::{NEITHER, install, setting_and_folder};
-use super::system_run_harness::{SCRATCH_ROOT, ScratchKey, hexboard_places, job_for, names_in};
+use super::scratch_key_harness::{SCRATCH_ROOT, ScratchKey};
+use super::system_run_harness::{hexboard_places, job_for, names_in};
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::config::{HEXBOARD_PROGRAM, save_install_record};
 use crate::platform::ComApartment;

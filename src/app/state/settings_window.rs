@@ -4,6 +4,10 @@
 //! alive until Hexway restarts), and the last step, which a quick second
 //! change from the same row joins.
 
+// Submodules.
+#[cfg(test)]
+mod step_tests;
+
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
@@ -27,7 +31,8 @@ pub(super) struct LastStep {
 
 /// One of the windows built from the settings window's parts: the settings
 /// window, the editor window holding one record, Hexpick's colour history
-/// window, the converter window, or the modules history window.
+/// window, the converter window, the modules history window, or the window
+/// with an update's notes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Pane {
     #[default]
@@ -36,12 +41,13 @@ pub(super) enum Pane {
     ColourHistory,
     Converter,
     ModulesHistory,
+    Update,
 }
 
 impl Pane {
     /// Every window, whether it is open or not.
-    pub(super) const ALL: [Pane; 5] =
-        [Pane::Settings, Pane::Record, Pane::ColourHistory, Pane::Converter, Pane::ModulesHistory];
+    pub(super) const ALL: [Pane; 6] =
+        [Pane::Settings, Pane::Record, Pane::ColourHistory, Pane::Converter, Pane::ModulesHistory, Pane::Update];
 }
 
 /// The settings app's part of the application state.
@@ -62,6 +68,8 @@ pub(super) struct SettingsApp {
     /// once it closes.
     pub(super) modules_window: Option<SettingsInstance>,
     pub(super) modules_memory: crate::ui::HistoryMemory,
+    /// The window with an update's notes, while it is open.
+    pub(super) update_window: Option<SettingsInstance>,
     pub(super) acting: Pane,
     /// The editor window's title as last given.
     pub(super) record_title: String,
@@ -103,6 +111,7 @@ impl Default for SettingsApp {
             converter_tip: Default::default(),
             modules_window: None,
             modules_memory: Default::default(),
+            update_window: None,
             acting: Pane::default(),
             record_title: String::new(),
             editor_seen: false,
@@ -130,6 +139,7 @@ impl SettingsApp {
             Pane::ColourHistory => self.colour_window.as_mut(),
             Pane::Converter => self.converter_window.as_mut(),
             Pane::ModulesHistory => self.modules_window.as_mut(),
+            Pane::Update => self.update_window.as_mut(),
         }
     }
 
@@ -140,6 +150,7 @@ impl SettingsApp {
             Pane::ColourHistory => self.colour_window.as_ref(),
             Pane::Converter => self.converter_window.as_ref(),
             Pane::ModulesHistory => self.modules_window.as_ref(),
+            Pane::Update => self.update_window.as_ref(),
         }
     }
 
@@ -197,54 +208,4 @@ pub(super) fn joins(
 /// that would walk back something else.
 pub(super) fn offered_undo(recorded: Option<u64>, announce: bool) -> Option<u64> {
     recorded.filter(|_| announce)
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::{COALESCE_WITHIN, LastStep, joins, offered_undo};
-    use crate::ui::StepRow;
-    use std::time::Instant;
-
-    #[test]
-    fn a_change_from_the_same_row_within_a_moment_joins_the_step_before() {
-        let now = Instant::now();
-        let (thickness, width) = StepRow::two();
-        let last = LastStep {
-            row: thickness,
-            at: now,
-            serial: 7,
-        };
-        let newest = Some(7);
-        assert_eq!(joins(Some(&last), thickness, now, newest), Some(7));
-        assert_eq!(joins(Some(&last), width, now, newest), None);
-        assert_eq!(
-            joins(Some(&last), thickness, now + COALESCE_WITHIN, newest),
-            None
-        );
-        assert_eq!(joins(None, thickness, now, newest), None);
-    }
-
-    #[test]
-    fn only_a_recorded_announced_step_offers_an_undo() {
-        assert_eq!(offered_undo(Some(3), true), Some(3));
-        assert_eq!(offered_undo(Some(3), false), None);
-        assert_eq!(offered_undo(None, true), None, "refused or changed nothing");
-    }
-
-    #[test]
-    fn a_change_never_joins_a_step_that_is_no_longer_the_newest() {
-        let now = Instant::now();
-        let (thickness, _) = StepRow::two();
-        let last = LastStep {
-            row: thickness,
-            at: now,
-            serial: 7,
-        };
-        assert_eq!(joins(Some(&last), thickness, now, Some(8)), None);
-        assert_eq!(joins(Some(&last), thickness, now, None), None);
-    }
 }

@@ -195,6 +195,7 @@ impl InstallerView {
                     CheckId::Desktop => choices.desktop = !choices.desktop,
                     CheckId::StartWithWindows => choices.start_with_windows = !choices.start_with_windows,
                     CheckId::OpenNow => choices.open_now = !choices.open_now,
+                    CheckId::LookForUpdates => choices.look_for_updates = !choices.look_for_updates,
                     CheckId::RemoveSettings => {
                         choices.remove_settings = !choices.remove_settings;
                         choices.sheet &= choices.remove_settings;

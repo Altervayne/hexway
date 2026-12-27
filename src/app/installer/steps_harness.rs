@@ -5,9 +5,11 @@
 // -- Crate Imports --
 use super::link_plan::link_plan;
 use super::sign_in::SignIn;
-use super::steps::{Answer, InstallJob, LinksWritten, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
+use super::steps::{
+    Answer, InstallJob, LeftRunning, LinksWritten, Opening, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure,
+};
 use crate::config::VersionChange;
-use crate::ui::{FinishProblem, FolderRefusal, InstallerFlow, LinkMissing, LinksMissing, ModulesUndone, ProgressStep, RunFailure};
+use crate::ui::{Busy, FinishProblem, FolderRefusal, InstallerFlow, LinkMissing, LinksMissing, ModulesUndone, ProgressStep, RunFailure};
 
 /// Hands that record each call and answer as told.
 #[derive(Default)]
@@ -34,6 +36,20 @@ pub(super) struct Recorder {
     pub(super) module_open: bool,
     /// What settling the modules could not do.
     pub(super) modules_undone: ModulesUndone,
+    /// What the running Hexway is busy with.
+    pub(super) busy: Option<Busy>,
+    /// What still runs from the folder at each look, then nothing.
+    pub(super) left: Vec<LeftRunning>,
+    /// The Hexway asked to quit ends only once it is waited for again.
+    pub(super) ends_late: bool,
+    /// The person's stop lands during the look before the swap.
+    pub(super) stop_at_the_look: bool,
+    /// The person's stop lands just after the last look at it.
+    pub(super) stop_at_the_commit: bool,
+    /// How far each opened Hexway comes, then started.
+    pub(super) openings: Vec<Opening>,
+    /// The old programs cannot be put back.
+    pub(super) put_back_fails: bool,
 }
 
 impl Recorder {
@@ -54,12 +70,16 @@ impl Recorder {
 impl SetupHands for Recorder {
     fn report(&mut self, step: ProgressStep) {
         self.note(format!("report {step:?}"));
+        self.cancelled |= self.stop_at_the_commit && step.commits();
     }
     fn cancelled(&self) -> bool {
         self.cancelled
     }
     fn wait_while_asked(&mut self) {
         self.note("wait");
+    }
+    fn forget_stop(&mut self) {
+        self.cancelled = false;
     }
     fn ask(&mut self, failure: RunFailure) -> Answer {
         self.note(format!("ask {failure:?}"));
@@ -96,6 +116,18 @@ impl SetupHands for Recorder {
         self.note(if end { "end" } else { "quit" });
         self.cancelled |= self.stop_while_quitting;
         if self.quits.is_empty() { QuitAnswer::Ended } else { self.quits.remove(0) }
+    }
+    fn wait_for_asked(&mut self) {
+        self.note("wait for asked");
+        self.late_hexway &= !self.ends_late;
+    }
+    fn busy(&mut self) -> Option<Busy> {
+        self.busy
+    }
+    fn left_running(&mut self, patient: bool) -> LeftRunning {
+        self.note(if patient { "look before the swap" } else { "look around" });
+        self.cancelled |= patient && self.stop_at_the_look;
+        if self.left.is_empty() { LeftRunning::Nothing } else { self.left.remove(0) }
     }
     fn settle_taskbar(&mut self) {
         self.note("settle");
@@ -154,8 +186,25 @@ impl SetupHands for Recorder {
         self.note("start new");
         self.start.map_or(Ok(()), Err)
     }
+    fn wait_for_start(&mut self) -> Opening {
+        self.note("wait for start");
+        if self.openings.is_empty() { Opening::Started } else { self.openings.remove(0) }
+    }
     fn clean_up(&mut self) {
         self.note("clean up");
+    }
+    fn keep_previous(&mut self) {
+        self.note("keep previous");
+    }
+    fn put_old_back(&mut self) -> bool {
+        self.note("put old back");
+        !self.put_back_fails
+    }
+    fn put_settings_back(&mut self) {
+        self.note("put settings back");
+    }
+    fn skip_new_version(&mut self) {
+        self.note("skip");
     }
 }
 
@@ -164,6 +213,7 @@ pub(super) fn update() -> InstallJob {
     InstallJob {
         flow: InstallerFlow::Update,
         running: true,
+        update: false,
         version_change: Some(VersionChange::Upgrade),
         sign_in: SignIn::Leave,
         links: link_plan(InstallerFlow::Update, false, false),
@@ -172,11 +222,17 @@ pub(super) fn update() -> InstallJob {
     }
 }
 
+/// The same update, started by Hexway.
+pub(super) fn update_by_hexway() -> InstallJob {
+    InstallJob { update: true, ..update() }
+}
+
 /// A fresh install with both shortcuts and Start with Windows ticked.
 pub(super) fn fresh() -> InstallJob {
     InstallJob {
         flow: InstallerFlow::Install,
         running: false,
+        update: false,
         version_change: None,
         sign_in: SignIn::Point,
         links: link_plan(InstallerFlow::Install, true, true),

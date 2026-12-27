@@ -15,6 +15,7 @@ use super::confirm::ConfirmId;
 use super::input::{GUARD_TIME, InstallerOutcome, Via};
 use super::model::InstallerPage;
 use super::target::{ButtonId, CheckId, InstallerAction, Target};
+use super::unasked::begin_with;
 use crate::render::LogicalPoint;
 use crate::ui::start::Arming;
 
@@ -28,7 +29,7 @@ impl InstallerView {
         let action = match id {
             ButtonId::Begin => {
                 self.guard_primary(id, via);
-                self.begin()
+                begin_with(self.model.flow, &self.model.facts, self.choices)
             }
             ButtonId::InstallAgain => InstallerAction::InstallAgain,
             ButtonId::Next | ButtonId::ChangeTools => {
@@ -52,6 +53,14 @@ impl InstallerView {
                 self.guard_primary(id, via);
                 InstallerAction::TryAgain
             }
+            ButtonId::PutBack => {
+                self.guard_primary(id, via);
+                InstallerAction::PutBack
+            }
+            ButtonId::GoOn => {
+                self.guard_primary(id, via);
+                InstallerAction::GoOn
+            }
             ButtonId::DownloadPage => InstallerAction::OpenDownloadPage,
             ButtonId::OpenFolder => InstallerAction::OpenFolder,
             ButtonId::OpenTaskbarSettings => InstallerAction::OpenTaskbarSettings,
@@ -62,18 +71,6 @@ impl InstallerView {
             }
         };
         InstallerOutcome::action(action)
-    }
-
-    /// Begin the run with the boxes as the pages show them.
-    fn begin(&self) -> InstallerAction {
-        let choices = self.choices;
-        InstallerAction::Begin {
-            start_with_windows: choices.start_with_windows,
-            start_menu: choices.start_menu,
-            desktop: choices.desktop,
-            modules: choices.modules,
-            delete_history: choices.delete_history,
-        }
     }
 
     /// Show the modules page, or the first page again, from its top
@@ -158,6 +155,7 @@ impl InstallerView {
                     desktop: false,
                     modules,
                     delete_history: false,
+                    look_for_updates: None,
                 }
             }
             ConfirmId::Remove => InstallerAction::Uninstall { remove_settings: true },

@@ -82,7 +82,8 @@ impl SettingsView {
             })
             .map(|(bounds, _)| *bounds)
             .collect();
-        CaptionLayout { height: super::geometry::TITLE_HEIGHT, buttons: [cells[1], LogicalRect::default(), cells[2]], controls }
+        let minimize = if self.is_update_window() { LogicalRect::default() } else { cells[1] };
+        CaptionLayout { height: super::geometry::TITLE_HEIGHT, buttons: [minimize, LogicalRect::default(), cells[2]], controls }
     }
 
     /// Draw the whole window.
@@ -148,7 +149,9 @@ impl SettingsView {
             context.stroke_glyph(&PIN, pin_box, pin_ink, GlyphFinish::Round)?;
             self.hits.push((cells[0], pin));
         }
-        for (cell, command) in [(cells[1], CaptionCommand::Minimize), (cells[2], CaptionCommand::Close)] {
+        // The window with a version's notes is read and closed.
+        let minimize = (!self.is_update_window()).then_some((cells[1], CaptionCommand::Minimize));
+        for (cell, command) in minimize.into_iter().chain([(cells[2], CaptionCommand::Close)]) {
             self.draw_caption_button(context, palette, cell, command)?;
             self.hits.push((cell, Target::Caption(command)));
         }

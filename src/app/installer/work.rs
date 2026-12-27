@@ -1,7 +1,7 @@
 //! What Setup's worker and its window share: the step under way and how far
 //! into it, a failure waiting on the person's answer, and how the run ended;
-//! the answers the person gives; and the two flags the window sets, a stop
-//! asked for and the question about it still open. The worker writes whole
+//! the answers the person gives; and the flags the window sets, a stop asked
+//! for, the question about it still open and the window gone. The worker writes whole
 //! values and wakes the window with a posted message; the window reads them
 //! when it wakes, so a wake lost on the way loses nothing.
 
@@ -36,6 +36,8 @@ pub(super) struct WorkLink {
     pub(super) answers: Receiver<Answer>,
     /// The person asked to stop.
     pub(super) stop: Arc<AtomicBool>,
+    /// The window is gone.
+    pub(super) closed: Arc<AtomicBool>,
     /// The person is asked whether to stop, and has not answered.
     pub(super) asked: Arc<AtomicBool>,
 }
@@ -54,6 +56,14 @@ impl WorkLink {
 
     pub(super) fn stopped(&self) -> bool {
         self.stop.load(Ordering::SeqCst)
+    }
+
+    pub(super) fn forget_stop(&self) {
+        self.stop.store(false, Ordering::SeqCst);
+    }
+
+    pub(super) fn closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
     }
 
     /// Wait while the person is asked whether to stop.

@@ -86,8 +86,10 @@ impl AppState {
     }
 
     /// The machine woke: the power, the network, the radios, the sound and
-    /// the media are read again, and the guard catches up with the clock.
+    /// the media are read again, the guard catches up with the clock, and a
+    /// look for updates waits no longer.
     pub(in crate::app::state) fn on_resumed(&mut self) {
+        self.update_work_woke();
         for step in ON_WAKE {
             match step {
                 WakeStep::ReadPower => self.on_power_changed(),

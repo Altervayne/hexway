@@ -162,6 +162,24 @@ fn parse_pinned_name(name: &str) -> Option<u64> {
         .flatten()
 }
 
+/// The save points taken before a version change, the newest first.
+pub(super) fn newest_before_a_version(paths: &SettingsPaths) -> io::Result<Vec<PathBuf>> {
+    let Some(folder) = &paths.backup_directory else {
+        return Ok(Vec::new());
+    };
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let changes = [BackupPin::BeforeUpgrade, BackupPin::BeforeDowngrade];
+        if changes.iter().any(|pin| name.ends_with(&format!("-{}{PINNED_SUFFIX}", pin.token()))) {
+            found.extend(parse_pinned_name(&name).map(|seconds| (seconds, entry.path())));
+        }
+    }
+    found.sort_by_key(|(seconds, _)| std::cmp::Reverse(*seconds));
+    Ok(found.into_iter().map(|(_, path)| path).collect())
+}
+
 /// Take the pinned save points a save carries: a copy of the file it replaces
 /// before a reset or a large removal, and the newest rolling save point when
 /// the file loaded empty at startup, with nothing of it read before. Taken before the rolling save point, so

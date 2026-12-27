@@ -150,25 +150,6 @@ impl AttributeHandle {
             .map_err(|error| error.code())?;
         Ok(serial)
     }
-
-    /// The full path Windows has for the handle, drive-letter form.
-    fn final_path(&self) -> Result<PathBuf, HRESULT> {
-        let mut units = vec![0u16; FIRST_PATH_UNITS];
-        // Both flags are zero; the normalized name with its drive letter.
-        let flags = GETFINALPATHNAMEBYHANDLE_FLAGS(FILE_NAME_NORMALIZED.0 | VOLUME_NAME_DOS.0);
-        for _ in 0..FINAL_PATH_PASSES {
-            // SAFETY: the buffer and its length are passed together; the handle is open.
-            let length = unsafe { GetFinalPathNameByHandleW(self.0, &mut units, flags) } as usize;
-            if length == 0 {
-                return Err(windows::core::Error::from_thread().code());
-            }
-            if length < units.len() {
-                return Ok(without_verbatim_prefix(&units[..length]));
-            }
-            units = vec![0u16; length];
-        }
-        Err(HRESULT::from_win32(ERROR_INSUFFICIENT_BUFFER.0))
-    }
 }
 
 impl Drop for AttributeHandle {
@@ -178,6 +159,33 @@ impl Drop for AttributeHandle {
             let _ = CloseHandle(self.0);
         }
     }
+}
+
+/// The full path Windows has for `handle`, drive-letter form, no link on the way.
+/// # Safety
+/// `handle` must be an open file or folder.
+pub(super) unsafe fn final_path_of(handle: HANDLE) -> Result<PathBuf, HRESULT> {
+    let mut units = vec![0u16; FIRST_PATH_UNITS];
+    // The normalized name with its drive letter.
+    let flags = GETFINALPATHNAMEBYHANDLE_FLAGS(FILE_NAME_NORMALIZED.0 | VOLUME_NAME_DOS.0);
+    for _ in 0..FINAL_PATH_PASSES {
+        // SAFETY: the buffer and its length are passed together; the caller's handle is open.
+        let length = unsafe { GetFinalPathNameByHandleW(handle, &mut units, flags) } as usize;
+        if length == 0 {
+            return Err(windows::core::Error::from_thread().code());
+        }
+        if length < units.len() {
+            return Ok(without_verbatim_prefix(&units[..length]));
+        }
+        units = vec![0u16; length];
+    }
+    Err(HRESULT::from_win32(ERROR_INSUFFICIENT_BUFFER.0))
+}
+
+/// Where `path` really is, links followed. Never call it for a network path.
+pub fn final_path_at(path: &Path) -> Option<PathBuf> {
+    // SAFETY: the handle is open.
+    AttributeHandle::open(path).and_then(|handle| unsafe { final_path_of(handle.0) }).ok()
 }
 
 /// The file at `path` as it is now. Never call it for a network path.
@@ -227,7 +235,8 @@ pub fn find_by_file_id(hint: &Path, id: [u8; 16]) -> FileLook<PathBuf> {
         Ok(found) => AttributeHandle(found),
         Err(error) => return look_of_error(error.code(), &ABSENT_BY_ID),
     };
-    let path = found.standing_file().and_then(|standing| standing.map(|_| found.final_path()).transpose());
+    // SAFETY: the handle is open.
+    let path = found.standing_file().and_then(|standing| standing.map(|_| unsafe { final_path_of(found.0) }).transpose());
     looked(path, &ABSENT)
 }
 

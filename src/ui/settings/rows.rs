@@ -66,6 +66,8 @@ pub(in crate::ui) enum Control {
     Note,
     /// A value shown at the row's end, as text: Hexway's version.
     Value,
+    /// The buttons that go with what the last look for updates said.
+    Updates,
     /// The whole row opens this page, marked with a chevron.
     Door(Page),
     /// The editors' controls: a text field, a path field with Browse, a list
@@ -176,7 +178,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Colours => super::colours::COLOURS,
         Page::StartButton => super::colours::START_BUTTON_PAGE,
         // Its rows are the record's, from the model.
-        Page::Record | Page::ColourHistory | Page::Converter | Page::ModulesHistory => &[],
+        Page::Record | Page::ColourHistory | Page::Converter | Page::ModulesHistory | Page::Update => &[],
     }
 }
 

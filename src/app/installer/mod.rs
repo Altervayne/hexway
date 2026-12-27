@@ -10,17 +10,22 @@
 //! with what it found and why it refused, when it did. The window is always
 //! premium and Corridor, in the language Windows shows unless the person
 //! switches it; Setup never reads `settings.ini`. The work runs on a worker;
-//! the window draws and answers.
+//! the window draws and answers. `--update`, which a running Hexway passes,
+//! begins at once when nothing has to be asked (`unasked`).
 
 // Submodules.
+mod begin_hands;
 mod driver;
 mod facts;
 mod facts_summary;
 mod folder_checks;
 mod folder_choice;
 mod folder_rules;
+mod hands;
 mod install_search;
 mod job;
+mod kept_programs;
+mod left_running;
 mod licence_page;
 mod link_hands;
 mod link_plan;
@@ -32,18 +37,28 @@ mod payload;
 mod quitting;
 mod record_before;
 mod run_links;
+mod run_opening;
+#[cfg(test)]
+mod run_opening_tests;
+mod run_quit;
 mod run_record;
 mod run_start;
+#[cfg(test)]
+mod scratch_key_harness;
 mod setup_report;
 mod sign_in;
 mod staging;
+mod staging_clean;
 mod staging_error;
+mod start_watch;
 mod steps;
 #[cfg(test)]
 mod steps_harness;
 #[cfg(test)]
 mod steps_tests;
+mod system_entry;
 mod system_hands;
+mod system_way_back;
 #[cfg(test)]
 mod system_halfway_tests;
 #[cfg(test)]
@@ -53,13 +68,20 @@ mod system_module_tests;
 #[cfg(test)]
 mod system_run_harness;
 #[cfg(test)]
+mod system_put_back_tests;
+#[cfg(test)]
 mod system_run_tests;
 #[cfg(test)]
 mod system_update_tests;
 #[cfg(test)]
 mod test_program;
+mod unasked;
+mod version_skip;
 mod versions;
+mod way_back;
 mod work;
+
+pub use kept_programs::clear_kept_programs;
 
 // -- Std Imports --
 use std::process::ExitCode;
@@ -81,6 +103,7 @@ use facts_summary::facts_summary;
 use folder_checks::places_now;
 use install_search::{Found, find_install};
 use payload::checked_payload;
+use unasked::{Unasked, asked_to_update, unasked};
 use setup_report::{ELEVATED_REPORT_FILE_NAME, REPORT_FILE_NAME, SetupReport};
 
 /// Run Setup until its window closes.
@@ -131,6 +154,7 @@ pub fn run_setup() -> ExitCode {
         None => (facts::damaged(&setting), Found::Nothing),
     };
     facts.shown.elevated = elevated;
+    facts.shown.updating = asked_to_update(std::env::args_os().skip(1));
     for line in facts_summary(&facts, payload, &found) {
         report.note(line);
     }
@@ -139,16 +163,22 @@ pub fn run_setup() -> ExitCode {
     } else if elevated {
         report.note("hexway: Setup refuses: it runs as administrator".to_owned());
     }
-    let model = InstallerModel {
-        program: InstallerProgram::Setup,
-        flow: facts.flow,
-        page: if payload.is_some() { InstallerPage::First } else { InstallerPage::Damaged },
-        facts: facts.shown.clone(),
+    let (page, begin) = match unasked(facts.flow, &facts.shown) {
+        _ if payload.is_none() => (InstallerPage::Damaged, None),
+        Unasked::Wait => (facts.first_page(), None),
+        Unasked::Begin(action) => (InstallerPage::First, Some(action)),
+        Unasked::Refuse(reason) => {
+            report.note(format!("hexway: Setup updates nothing: {reason:?}"));
+            (InstallerPage::NoUpdate(reason), None)
+        }
     };
+    let model = InstallerModel { program: InstallerProgram::Setup, flow: facts.flow, page, facts: facts.shown.clone() };
     let look = WindowLook { catalog, style: BarStyle::Premium, palette: Palette::CORRIDOR };
     let window_report = report.clone();
     let opened = run_installer_window(model.clone(), look, |poster| {
-        SetupDriver::new(payload, facts, model, poster, windows_language, window_report)
+        let mut driver = SetupDriver::new(payload, facts, model, poster, windows_language, window_report);
+        driver.unasked = begin;
+        driver
     });
     match opened {
         Ok(_) => ExitCode::SUCCESS,

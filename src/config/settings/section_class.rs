@@ -39,6 +39,7 @@ pub(super) enum SettingsSection {
     Quiet,
     Tray,
     History,
+    Updates,
     Keys,
     Account,
     Clock,
@@ -83,6 +84,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Tray
     } else if name.eq_ignore_ascii_case(crate::config::history_hotkey::SECTION_HISTORY_HOTKEY) {
         SettingsSection::History
+    } else if name.eq_ignore_ascii_case(crate::config::update::SECTION_UPDATES) {
+        SettingsSection::Updates
     } else if name.eq_ignore_ascii_case(crate::config::keys::SECTION_KEYS) {
         SettingsSection::Keys
     } else if name.eq_ignore_ascii_case(crate::config::account::SECTION_ACCOUNT) {

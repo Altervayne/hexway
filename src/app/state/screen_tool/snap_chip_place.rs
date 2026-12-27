@@ -8,13 +8,21 @@
 //! there: one taken away gives way to the main screen.
 
 // -- Crate Imports --
+use super::ScreenTool;
 use crate::config::DockEdge;
 use crate::platform::ScreenRectangle;
+
+impl ScreenTool {
+    /// Whether Hexsnap's chip shows.
+    pub(in crate::app::state) fn chip_stands(&self) -> bool {
+        self.snap_chip.showing()
+    }
+}
 
 /// The chip's window, `(width, height)` physical pixels, for a capture on a
 /// screen whose work area is `work_area` and whose bar, if any, docks on
 /// `edge` at `bar`; `inset` is 16 DIP in that screen's pixels.
-pub(super) fn snap_chip_placement(
+pub(in crate::app::state) fn snap_chip_placement(
     bar: Option<(DockEdge, ScreenRectangle)>,
     work_area: ScreenRectangle,
     (width, height): (i32, i32),

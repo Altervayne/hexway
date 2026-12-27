@@ -16,21 +16,21 @@ use super::finisher::{holds_only_own, leave_install_folder};
 use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
 use super::program_names::program_names;
 use super::spared_captures::recycle_sparing_captures;
-use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
-use crate::app::quit_bound::QUIT_LIMIT;
+use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, SignInStart, UninstallHands};
+use crate::app::quit_programs::{ProgramsQuit, quit_programs};
 use crate::app::start_with_windows::{Removal, SignInHands, SystemSignIn, remove_for_install};
 use crate::app::takeover::{BY_UNINSTALL, Settled, settle_record_locked, settle_record_once};
+use crate::app::update::clear_update_folder;
 use crate::config::{
     HEXBOARD_FILE, HEXSPAN_FILE, HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecordRead, MODULE_PROGRAMS, default_state_path,
     forget_consent, load_install_record, load_state, save_shell_off, side_settings_paths,
 };
 use crate::platform::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, Recycling, data_folders_of, recycle_folder, restore_apps_entry, running_hexways,
-    wait_for_exit,
 };
 
 /// The folders a setup stages files in, inside the install folder.
-const STAGING_FOLDERS: [&str; 2] = [".incoming", ".previous"];
+const STAGING_FOLDERS: [&str; 3] = [".incoming", ".previous", ".replaced"];
 
 /// The products whose folders were once accepted for captures.
 const SPARING_FOLDERS: [&str; 2] = [HEXSPAN_FILE.folder, HEXBOARD_FILE.folder];
@@ -143,17 +143,8 @@ impl UninstallHands for SystemHands {
         program_names(&programs, refused)
     }
 
-    fn quit_running_hexways(&mut self) -> QuitAnswer {
-        let running = running_hexways();
-        // One that could never be seen closing is not asked: none is.
-        if !running.iter().all(|hexway| hexway.watchable()) {
-            return QuitAnswer::Unwatched;
-        }
-        // A guardian is only asked, and ends once its Hexway has.
-        for hexway in &running {
-            hexway.stop(self.ending);
-        }
-        if wait_for_exit(&running, QUIT_LIMIT) { QuitAnswer::Ended } else { QuitAnswer::StillRunning }
+    fn quit_running_hexways(&mut self) -> ProgramsQuit {
+        quit_programs(running_hexways, self.ending, std::thread::sleep)
     }
 
     fn settle_taskbar(&mut self) -> Option<Settled> {
@@ -213,6 +204,12 @@ impl UninstallHands for SystemHands {
             let _ = std::fs::remove_dir(&staging);
         }
         Ok(links)
+    }
+
+    fn clear_update(&mut self) {
+        if !clear_update_folder() {
+            eprintln!("hexway: the update downloaded could not be removed");
+        }
     }
 
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
@@ -294,6 +291,7 @@ mod tests {
     use super::SystemHands;
     use crate::app::start_with_windows::run_command;
     use crate::app::start_with_windows::sign_in_harness::{FakeEntries, FakeSignIn, task_for};
+    use crate::app::uninstall::program_names::program_names;
     use crate::app::uninstall::scratch_harness::ScratchFolder;
     use crate::app::uninstall::steps::{FolderEnd, LinkPlace, SignInStart, UninstallHands};
     use crate::platform::{ComApartment, shortcut_target, write_shortcut};
@@ -371,19 +369,20 @@ mod tests {
         let scratch = ScratchFolder::new("files");
         let folder = scratch.path.join("Hexway");
         std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
-        for name in ["hexway.exe", "install.ini", ".previous/hexway.exe"] {
+        std::fs::create_dir_all(folder.join(".replaced")).expect("scratch");
+        for name in ["hexway.exe", "install.ini", ".previous/hexway.exe", ".previous/install.kept.ini", ".replaced/hexway.exe"] {
             std::fs::write(folder.join(name), b"x").expect("written");
         }
         std::fs::write(folder.join("notes.txt"), b"mine").expect("written");
         let mut hands = SystemHands::new(folder.clone(), folder.join("not-running.exe"));
-        let names = vec!["hexway.exe".to_owned()];
+        let names = program_names(&[], Vec::new()).files;
         for _ in 0..2 {
             hands.remove_program_file("hexway.exe").expect("removed");
             assert_eq!(hands.remove_staged_copies(&names), Ok(Vec::new()));
             hands.remove_record().expect("record removed");
         }
         assert!(!folder.join("hexway.exe").exists() && !folder.join("install.ini").exists());
-        assert!(!folder.join(".previous").exists(), "the emptied staging folder goes");
+        assert!(!folder.join(".previous").exists() && !folder.join(".replaced").exists(), "the emptied staging folders go");
         assert_eq!(hands.remove_install_folder(), FolderEnd::Stays(folder.clone()), "never a recursive delete");
         assert!(folder.join("notes.txt").exists());
         std::fs::remove_file(folder.join("notes.txt")).expect("removed");

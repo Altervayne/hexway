@@ -19,6 +19,7 @@ mod operation_tests;
 mod pinned_backup;
 mod record_operation;
 mod reset;
+mod restore_schema;
 mod save;
 mod save_message;
 mod save_without_backup;
@@ -45,6 +46,7 @@ pub use history_plan::plan_step;
 pub(in crate::config) use history_plan::plan_step_on;
 pub(in crate::config) use line_editor::LineEditor;
 pub use operation::{Change, StoreOperation};
+pub use restore_schema::restore_for_schema;
 pub use pinned_backup::{BackupPin, VersionChange, keep_copy, pin_before_version_change};
 pub use save::{
     SaveFailed, SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, read_settings_bytes,

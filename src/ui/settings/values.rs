@@ -229,7 +229,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::RingSideButton => super::ring_page::side_button_on(model),
         RowId::AppMenus => settings.dock.app_menus,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
-        _ => super::module_rows::toggled(model, id),
+        _ => super::update_page::toggled(model, id).unwrap_or_else(|| super::module_rows::toggled(model, id)),
     }
 }
 
@@ -287,7 +287,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::Shelf => Edit::Shelf(on),
         RowId::RingSideButton => super::ring_page::side_button_edit(on),
         RowId::AppMenus => Edit::AppMenus(on),
-        _ => return None,
+        _ => super::update_page::toggle_edit(id, on)?,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
     Some((edit, Phrase::new(step).with_copy("setting", spec.step?)))

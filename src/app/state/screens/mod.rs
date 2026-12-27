@@ -52,6 +52,8 @@ pub(super) struct ScreenState {
     /// The notices the person dismissed, and where that is written.
     pub(super) state: StateFile,
     pub(super) state_path: Option<PathBuf>,
+    /// Setup's answer on looking for updates, until it is done with.
+    pub(super) updates_answer: Option<super::setup::SetupAnswer>,
     /// The new screen notice: whether it was offered this run, and its chip
     /// while it shows.
     new_screen_offered: bool,

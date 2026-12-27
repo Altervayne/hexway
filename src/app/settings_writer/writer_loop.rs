@@ -13,7 +13,7 @@ use super::WriterCommand;
 use super::shelf_save::save_last;
 use crate::config::{
     KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_dismissed, save_history_seen, save_modules_fold, save_modules_seen, save_open_tabs,
-    save_quiet, save_snapshot, save_trust,
+    save_quiet, save_snapshot, save_trust, save_updates_answered,
 };
 
 /// How many times a save is attempted when it fails on I/O, and the pause
@@ -97,6 +97,9 @@ pub(in crate::app) fn write_until_stopped(
             }),
             Ok(WriterCommand::ModulesFold(path, closed)) => save_modules_fold(&path, closed).unwrap_or_else(|error| {
                 eprintln!("hexway: state.ini was not saved ({error}); the modules' list in Settings opens as before next time");
+            }),
+            Ok(WriterCommand::UpdatesAnswered(path, of)) => save_updates_answered(&path, of).unwrap_or_else(|error| {
+                eprintln!("hexway: state.ini was not saved ({error}); Setup's answer on updates is looked at again next time");
             }),
             Ok(WriterCommand::Trust { path, trusted }) => save_trust(&path, &trusted).unwrap_or_else(|error| {
                 eprintln!("hexway: trust.ini was not saved ({error}); what you trusted holds until Hexway restarts");

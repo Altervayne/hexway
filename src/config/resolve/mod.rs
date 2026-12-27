@@ -132,6 +132,7 @@ pub struct EffectiveSettings {
     pub history: crate::config::history_hotkey::EffectiveHistory,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::EffectiveKeys,
+    pub updates: crate::config::update::EffectiveUpdates,
     /// The name and picture Start shows for the person.
     pub account: crate::config::account::EffectiveAccount,
     /// How much Hexway animates.
@@ -268,6 +269,7 @@ pub fn resolve_with(
             tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
             ring: EffectiveRing::layered(&config_look.ring, &settings_look.ring),
             history: crate::config::history_hotkey::EffectiveHistory::layered(&config_look.history, &settings_look.history),
+            updates: crate::config::update::EffectiveUpdates::layered(&config_look.updates, &settings_look.updates),
             keys: crate::config::keys::EffectiveKeys::layered(&config_look.keys, &settings_look.keys),
             account: crate::config::account::EffectiveAccount::layered(&config_look.account, &settings_look.account),
             locked_keys: SettingKey::ALL

@@ -101,6 +101,9 @@ pub(super) fn map_document(
             SectionClass::History => {
                 super::history_hotkey::read_history_section(section, LayerSource::ConfigFile, &mut look.history, diagnostics);
             }
+            SectionClass::Updates => {
+                super::update::read_updates_section(section, LayerSource::ConfigFile, &mut look.updates, diagnostics);
+            }
             SectionClass::Keys => super::keys::read_keys_section(section, LayerSource::ConfigFile, &mut look.keys, diagnostics),
             SectionClass::Account => super::account::read_account_section(section, &mut look.account, diagnostics),
             SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),

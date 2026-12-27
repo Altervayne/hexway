@@ -58,6 +58,7 @@ mod state_file;
 mod status;
 mod tray;
 mod trust;
+mod update;
 mod values;
 mod windows;
 mod write_lock;
@@ -168,7 +169,7 @@ pub use settings::{
     SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,
     SettingsEffect, StepDirection, StepLabel, effect_of,
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
-    save_snapshot, BackupPin, VersionChange, pin_before_version_change,
+    save_snapshot, BackupPin, VersionChange, pin_before_version_change, restore_for_schema,
 };
 pub use start::{SNAP_BUILTINS, direction_marks_shown};
 pub use start::{
@@ -198,7 +199,7 @@ pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
     FOCUS_LENGTHS, HistorySeen, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
     WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_history_seen, save_modules_fold, save_modules_seen, save_open_tabs,
-    save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
+    save_quiet, save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys, save_updates_answered,
 };
 pub use shelf::{
     LeftCopy, MOST_SHELF_FILES, ShelfChange, ShelfCopiesLock, ShelfFile, ShelfRecord, ShelfStore, Taken, TakenOff, default_shelf_copies_folder, default_shelf_path,
@@ -212,6 +213,13 @@ pub use status::{
 pub use tray::{TrayIconRecord, TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_default_operations, tray_move_operations, tray_record_for};
 pub(crate) use tray::{reads_as_version, versions_apart};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
+pub use update::{
+    CheckRun, MOST_UPDATE_BYTES, NoteLine, SignedUpdate, Standing, UPDATE_SIGNATURE_BYTES, UpdateNotice, UpdateRecord, UpdateUnderWay,
+    UpdateVersion, card_extract, change_update_record, check_due, default_update_folder, default_update_record_path, judge, later_holds,
+    load_update_record, note_lines, skip_update_version,
+};
+#[cfg(test)]
+pub use update::signed_update;
 pub use windows::{BarAlignment, PinRecord, PinStep, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 pub use windows::{made_pin_trust, pin_from_menu, pinned_id, retarget_record, same_target_text, unpin_from_bar, untrusted_pin};
 #[cfg(test)]

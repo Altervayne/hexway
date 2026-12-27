@@ -41,8 +41,7 @@ pub(in crate::ui) enum RowId {
     /// The side of Start the side panel runs down, and its items.
     PanelSide,
     Band,
-    /// The shell Terminal opens, and the last line of its list: a quick
-    /// command of the person's own, with its Change.
+    /// The shell Terminal opens, and the person's own command in its list.
     TerminalOpens,
     TerminalCustom,
     StartHotkey,
@@ -50,8 +49,7 @@ pub(in crate::ui) enum RowId {
     Outlines,
     MemberTabs,
     PutBackHotkey,
-    /// A hive's hotkey, by its place in the model's list, and what the
-    /// Keyboard page says while there is no hive.
+    /// A hive's hotkey, by its place in the list, and the line for no hive.
     HiveHotkey(usize),
     HiveHotkeysEmpty,
     /// The Keyboard page's list: the search-only row that stands for it, a
@@ -71,6 +69,8 @@ pub(in crate::ui) enum RowId {
     Quit,
     /// About's Installation group, and its Licences group.
     Version,
+    Updates,
+    LookForUpdates,
     Uninstall,
     Licence(super::LicenceRow),
     Language,

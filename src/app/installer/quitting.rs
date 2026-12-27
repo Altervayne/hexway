@@ -5,20 +5,21 @@
 //! run that stops can open it again; a module's program only ends. A
 //! Hexway's guardian is waited for like a module's program but only ever
 //! asked: it ends once its Hexway has, putting the taskbar back for one that
-//! was ended holding it, and is never opened again.
+//! was ended holding it, and is never opened again. How they are asked, and
+//! what is never lost on the way, is `quit_programs`.
 
 // -- Std Imports --
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // -- Crate Imports --
 use super::steps::{QuitAnswer, Running};
 use super::work::WorkLink;
+use crate::app::busy_marks::BusyMarks;
 use crate::app::quit_bound::QUIT_LIMIT;
-use crate::platform::{RunningHexway, running_hexways, wait_for_exit};
-
-/// How often the wait for the running Hexways to quit looks again.
-const QUIT_SLICE: Duration = Duration::from_millis(250);
+use crate::app::quit_programs::{ProgramsQuit, QUIT_SLICE, quit_programs};
+use crate::platform::{RunningHexway, running_hexways};
+use crate::ui::Busy;
 
 /// What a running program of the install is, as the quit treats it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,8 +45,9 @@ fn reopens(found: Found) -> bool {
 }
 
 /// Ask every running Hexway to quit, or end each when `end`, and wait; the
-/// program each runs from joins `programs` once.
-pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBuf>) -> QuitAnswer {
+/// program each runs from joins `programs` once. `asked` turns true when one
+/// was asked that may still be on its way out.
+pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBuf>, asked: &mut bool) -> QuitAnswer {
     if link.stopped() {
         return QuitAnswer::Cancelled;
     }
@@ -56,19 +58,39 @@ pub(super) fn quit_running(link: &WorkLink, end: bool, programs: &mut Vec<PathBu
             programs.push(program);
         }
     }
-    if !running.iter().all(|hexway| hexway.watchable()) {
-        return QuitAnswer::StillRunning;
+    let came_to = quit_programs(running_hexways, end, std::thread::sleep);
+    *asked |= matches!(came_to, ProgramsQuit::StillRunning | ProgramsQuit::Held(_));
+    match came_to {
+        ProgramsQuit::Ended => QuitAnswer::Ended,
+        ProgramsQuit::StillRunning | ProgramsQuit::Unwatched => QuitAnswer::StillRunning,
+        ProgramsQuit::Busy(busy) | ProgramsQuit::Held(busy) if holder_hangs() => QuitAnswer::Hung(busy),
+        ProgramsQuit::Busy(busy) | ProgramsQuit::Held(busy) => QuitAnswer::Busy(busy),
     }
-    for hexway in &running {
-        hexway.stop(end);
+}
+
+/// Whether a program that holds work answers nothing, so no quit reaches it.
+fn holder_hangs() -> bool {
+    running_hexways().iter().any(|program| BusyMarks::from_bits(program.busy_marks()).waited_for().is_some() && program.hung())
+}
+
+/// Wait for the Hexways asked to quit that hold no work, at most as long as a
+/// quit may take.
+pub(super) fn wait_for_asked() {
+    let leaves = |program: &RunningHexway| {
+        program.is_hexway() && BusyMarks::from_bits(program.busy_marks()).waited_for().is_none()
+    };
+    let mut waited = Duration::ZERO;
+    while waited < QUIT_LIMIT && running_hexways().iter().any(leaves) {
+        std::thread::sleep(QUIT_SLICE);
+        waited += QUIT_SLICE;
     }
-    let started = Instant::now();
-    while started.elapsed() < QUIT_LIMIT {
-        if wait_for_exit(&running, QUIT_SLICE) {
-            return QuitAnswer::Ended;
-        }
-    }
-    QuitAnswer::StillRunning
+}
+
+/// What a running program is busy with that a quit would end without
+/// waiting for it.
+pub(super) fn busy_now() -> Option<Busy> {
+    let marks = running_hexways().iter().map(|program| BusyMarks::from_bits(program.busy_marks())).reduce(BusyMarks::joined);
+    marks.and_then(BusyMarks::ended_by_a_quit)
 }
 
 /// What of the install runs now.

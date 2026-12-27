@@ -6,7 +6,9 @@
 //! takes away a module's program the person unticked, kept the same way; its
 //! undo, which puts the whole set back, so a swap that fails part way leaves
 //! every program as it was; and the repair of what a run that died left,
-//! which rolls back only a swap its under-way record shows died part way. A
+//! which rolls back only a swap its under-way record shows died part way. While
+//! `.previous` holds a version that can still be put back (`way_back`), a run
+//! leaves it alone and keeps what it replaces in `.replaced`. A
 //! staging folder that is a link is never written into or followed. A step
 //! that fails says what Windows said of it, for Setup's report.
 
@@ -16,13 +18,14 @@ use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 
 // -- Crate Imports --
-use super::facts::{INCOMING, PREVIOUS};
+use super::facts::{INCOMING, PREVIOUS, REPLACED};
 use super::payload::PayloadProgram;
 use super::staging_error::{
     StagingCause, StagingError, read_with_retries, remove_with_retries, rename_with_retries, said_by_windows,
     stage_failure,
 };
 use super::steps::{StageFailure, SwapFailure};
+use super::way_back::WayBack;
 use crate::app::uninstall::is_link;
 use crate::config::{HEXWAY_PROGRAM, LICENCE_FILES, MODULE_PROGRAMS};
 use crate::sha256::sha256_hex;
@@ -41,12 +44,14 @@ enum Swapped {
 
 /// The program files of one install folder, and what the swap left.
 pub(super) struct Staging {
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
+    /// The folder this run keeps the old programs in, for its undo.
+    pub(super) undo: &'static str,
     /// What the swap did, in order.
     swapped: Vec<Swapped>,
     /// The swap's undo did not land: a new program stays in place, and an
     /// old one's second name is the only copy of it left.
-    stuck: bool,
+    pub(super) stuck: bool,
 }
 
 /// Whether a repair puts the kept old programs back: only for a run whose
@@ -58,14 +63,20 @@ fn rolls_back(under_way: bool, staged: bool) -> bool {
 
 /// Every file a setup may stage, keep or take away: the programs, then the
 /// licence files.
-fn file_names() -> impl Iterator<Item = &'static str> {
+pub(super) fn file_names() -> impl Iterator<Item = &'static str> {
     let modules = MODULE_PROGRAMS.iter().filter_map(|module| module.file);
     std::iter::once(HEXWAY_PROGRAM).chain(modules).chain(LICENCE_FILES)
 }
 
 impl Staging {
     pub(super) fn new(folder: PathBuf) -> Staging {
-        Staging { folder, swapped: Vec::new(), stuck: false }
+        let undo = if WayBack::kept_in(&folder).is_some() { REPLACED } else { PREVIOUS };
+        Staging { folder, undo, swapped: Vec::new(), stuck: false }
+    }
+
+    /// Whether a version from an earlier run is kept, which this one leaves.
+    pub(super) fn leaves_kept(&self) -> bool {
+        self.undo != PREVIOUS
     }
 
     /// Whether the swap's undo did not land.
@@ -78,7 +89,7 @@ impl Staging {
     }
 
     fn previous(&self) -> PathBuf {
-        self.folder.join(PREVIOUS)
+        self.folder.join(self.undo)
     }
 
     /// Write `programs` as the staged set, saying how far it got over all of
@@ -162,7 +173,7 @@ impl Staging {
         Ok(())
     }
 
-    /// Keep the old program `name` in `.previous`, when there is one.
+    /// Keep the old program `name` in the undo's folder, when there is one.
     /// Returns whether there was.
     fn keep_old(&self, name: &str) -> Result<bool, StagingError<SwapFailure>> {
         let program = self.folder.join(name);
@@ -197,9 +208,11 @@ impl Staging {
 
     /// Undo the swap, the last step first: each old program back in place,
     /// a new one with none before taken away. Returns what Windows said when
-    /// the undo did not land, which leaves the staging stuck.
+    /// the undo did not land, which leaves the staging stuck, and what did not
+    /// land to try again.
     pub(super) fn unswap(&mut self) -> Result<(), String> {
         let mut said = Ok(());
+        let mut left = Vec::new();
         while let Some(swapped) = self.swapped.pop() {
             let undone = match swapped {
                 Swapped::Placed { name, had_old: false } => match std::fs::remove_file(self.folder.join(name)) {
@@ -212,10 +225,12 @@ impl Staging {
                 }
             };
             if undone.is_err() {
-                self.stuck = true;
+                left.insert(0, swapped);
                 said = said.and(undone);
             }
         }
+        self.stuck = !left.is_empty();
+        self.swapped = left;
         said
     }
 
@@ -259,18 +274,6 @@ impl Staging {
             }
         }
         self.clean_previous();
-    }
-
-    /// Remove the kept old programs and their emptied folder, best effort.
-    pub(super) fn clean_previous(&self) {
-        let previous = self.previous();
-        if std::fs::symlink_metadata(&previous).is_ok_and(|metadata| is_link(&metadata)) {
-            return;
-        }
-        for name in file_names() {
-            let _ = std::fs::remove_file(previous.join(name));
-        }
-        let _ = std::fs::remove_dir(&previous);
     }
 }
 

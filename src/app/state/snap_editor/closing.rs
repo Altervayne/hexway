@@ -14,10 +14,12 @@
 //! first, then each edited or exporting editor asks in turn ("Stop exporting
 //! and quit?"), Cancel or Keep exporting on the one asking stopping the quit;
 //! the rest then close at once, each follow drawn whole as the quit starts.
-//! A forced end (Setup's) writes nothing of them: no file, no history entry,
-//! no clipboard image and no `[editor]`.
+//! A quit Setup asked for waits for them too, and never quits by itself later
+//! (`setup_hold`).
 
 // Submodules.
+mod losses;
+mod setup_hold;
 mod walk;
 
 // -- Std Imports --
@@ -69,9 +71,9 @@ fn loses_on_quit(edits: bool, exporting: bool) -> bool {
 }
 
 /// What `[editor]` takes as the editors in `closed` go: the last one's
-/// choices, once, unless the end was forced and `remember` is off.
-fn kept_at_close(closed: &[EditorState], remember: bool) -> Option<EditorState> {
-    closed.last().copied().filter(|_| remember)
+/// choices, once.
+fn kept_at_close(closed: &[EditorState]) -> Option<EditorState> {
+    closed.last().copied()
 }
 
 impl EditorInstance {
@@ -84,19 +86,23 @@ impl EditorInstance {
     fn exports(&self) -> bool {
         self.video.as_ref().is_some_and(VideoEditing::exports_running)
     }
+
+    /// Whether a close shows a question first, or commits text being typed.
+    fn asks_before_closing(&self) -> bool {
+        self.view.is_typing() || loses_on_quit(self.holds_edits(), self.exports())
+    }
 }
 
 impl SnapEditors {
-    /// Whether an open editor holds edits not written or copied, or exports
-    /// a recording: Setup says they are lost.
+    /// Whether an open editor holds edits not written or copied, text being
+    /// typed among them, or exports a recording: Setup waits for them.
     pub(in crate::app::state) fn holds_unsaved(&self) -> bool {
-        self.open.iter().any(|editor| loses_on_quit(editor.holds_edits(), editor.exports()))
+        self.open.iter().any(EditorInstance::asks_before_closing)
     }
 
     /// Whether a close of the editor `window` shows a question first.
     pub(in crate::app::state) fn asks_before_closing(&self, window: WindowHandle) -> bool {
-        let asks = |editor: &EditorInstance| editor.view.is_typing() || loses_on_quit(editor.holds_edits(), editor.exports());
-        self.find(window).is_some_and(asks)
+        self.find(window).is_some_and(EditorInstance::asks_before_closing)
     }
 
     /// Each open editor, as the walk reads it.
@@ -212,13 +218,18 @@ impl AppState {
         }
     }
 
+    /// Commit the open text box of each editor with no output under way.
+    fn settle_idle_editors(&mut self) {
+        let open = self.snap_editors.open.iter().map(|editor| editor.handle);
+        let idle: Vec<WindowHandle> = open.filter(|window| !self.snap_editors.holds_output(*window)).collect();
+        idle.into_iter().for_each(|window| self.settle_editor(window));
+    }
+
     /// A quit the person asked for: whether the editors hold it, an output
     /// still to end or an edited editor to answer, the next one asking. Open
     /// text boxes are committed first.
     pub(in crate::app::state) fn editors_hold_quit(&mut self) -> bool {
-        let open = self.snap_editors.open.iter().map(|editor| editor.handle);
-        let idle: Vec<WindowHandle> = open.filter(|window| !self.snap_editors.holds_output(*window)).collect();
-        idle.into_iter().for_each(|window| self.settle_editor(window));
+        self.settle_idle_editors();
         match walk_from(&self.snap_editors.standing()) {
             WalkStep::Wait(walk) => self.snap_editors.walk = Some(walk),
             WalkStep::Ask(window) => {
@@ -247,12 +258,8 @@ impl AppState {
     }
 
     /// Close every editor as quitting begins, each answered already: the
-    /// clipboard follows each last edit, and `[editor]` is written once. A
-    /// quit Setup asked for writes nothing of them.
+    /// clipboard follows each last edit, and `[editor]` is written once.
     pub(in crate::app::state) fn close_snap_editors(&mut self) {
-        if self.screen_tool.setup_asked().is_some() {
-            return self.drop_snap_editors();
-        }
         self.snap_editors.walk = None;
         let windows: Vec<(WindowHandle, bool)> = self.snap_editors.open.iter().map(|editor| (editor.handle, editor.discarded)).collect();
         for (window, discarded) in &windows {
@@ -260,28 +267,17 @@ impl AppState {
                 self.follow_clipboard_quitting(*window);
             }
         }
-        self.let_editors_go(windows.into_iter().map(|(window, _)| window).collect(), true);
+        self.let_editors_go(windows.into_iter().map(|(window, _)| window).collect());
     }
 
-    /// Close every editor for a forced end: no save, history entry,
-    /// clipboard image or `[editor]` follows, and what was handed on is
-    /// dropped.
-    pub(in crate::app::state) fn drop_snap_editors(&mut self) {
-        self.snap_editors.walk = None;
-        self.snap_editors.forget_writes();
-        let windows = self.snap_editors.open.iter().map(|editor| editor.handle).collect();
-        self.let_editors_go(windows, false);
-    }
-
-    /// Each editor in `windows` goes; with `remember`, the last one's
-    /// choices are written.
-    fn let_editors_go(&mut self, windows: Vec<WindowHandle>, remember: bool) {
+    /// Each editor in `windows` goes, and the last one's choices are written.
+    fn let_editors_go(&mut self, windows: Vec<WindowHandle>) {
         if windows.is_empty() {
             return;
         }
         self.drop_editor_tip();
         let closed: Vec<EditorState> = windows.into_iter().filter_map(|window| self.let_editor_go(window)).collect();
-        kept_at_close(&closed, remember).into_iter().for_each(|state| self.keep_editor_state(state));
+        kept_at_close(&closed).into_iter().for_each(|state| self.keep_editor_state(state));
         self.refresh_window_lists();
     }
 }
@@ -321,18 +317,14 @@ mod tests {
     }
 
     #[test]
-    fn a_forced_drop_leaves_the_state_file_untouched_and_a_quit_writes_the_last_choices_once() {
-        let scratch = ScratchDirectory::new("snap_editor_forced_state");
+    fn a_quit_writes_the_last_choices_once() {
+        let scratch = ScratchDirectory::new("snap_editor_quit_state");
         let path = scratch.path.join("state.ini");
         save_editor_state(&path, EditorChange::Remember(EditorState::default())).expect("saved");
-        let before = std::fs::read(&path).expect("written");
         let custom = EditorState { ink: EditorInk::Custom, custom_ink: HexColour::parse("#3CC4D8"), ..EditorState::default() };
         let closed = [EditorState::default(), custom];
-        if let Some(state) = kept_at_close(&closed, false) {
-            save_editor_state(&path, EditorChange::Remember(state)).expect("saved");
-        }
-        assert_eq!(std::fs::read(&path).expect("read"), before, "a forced end writes nothing");
-        let kept = kept_at_close(&closed, true);
+        assert_eq!(kept_at_close(&[]), None, "no editor was open");
+        let kept = kept_at_close(&closed);
         assert_eq!(kept, Some(custom), "the last editor's choices, custom ink and all");
         if let Some(state) = kept {
             save_editor_state(&path, EditorChange::Remember(state)).expect("saved");

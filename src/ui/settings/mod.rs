@@ -162,6 +162,7 @@ mod taskbar_page;
 mod terminal_row;
 mod text_menu;
 mod trial_line;
+mod update_page;
 #[cfg(test)]
 mod glass_harness;
 #[cfg(test)]
@@ -193,7 +194,7 @@ use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, targ
 pub(crate) use test_model::model as sample_settings;
 pub use capture::{ChordKey, ChordKeyEvent};
 pub use colours::{ColoursModel, GlassLook, GroundVerdict, SeedDraft};
-pub use {converter_mode::ConverterAction, dock_rows::MagnifyRest, module_rows::{BoardAction, BoardFacts}, rows::LicenceFacts};
+pub use {converter_mode::ConverterAction, dock_rows::MagnifyRest, module_rows::{BoardAction, BoardFacts}, rows::LicenceFacts, update_page::UpdatesFacts};
 pub use geometry::{CaptionLayout, RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
@@ -201,11 +202,8 @@ pub use model::{
     ClipboardSpace, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
     ScreenToolsFacts, SettingsModel, SnapFacts, screen_number,
 };
-pub use navigation::ModulesModel;
 pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
-pub use pages::Page;
-pub use pictures::PresetLook;
-pub use review_lines::ReviewLine;
+pub use {navigation::ModulesModel, pages::Page, pictures::PresetLook, review_lines::ReviewLine};
 pub use ring_page::{RingAction, RingKind, RingLine, RingOffer, RingPageModel};
 pub use screen_values::edge_name;
 pub use shortcut_list::{Holder, LineSource, LineState, ListGroup, ShortcutLine, ShortcutsModel, WinKey};
@@ -294,6 +292,8 @@ pub struct SettingsView {
     converter: Option<crate::ui::converter::ConverterState>,
     /// What the history window holds, when this view is one.
     modules: Option<crate::ui::module_history::HistoryWindowState>,
+    /// The notes shown, when this view is the window with a version's notes.
+    details: Option<update_page::DetailsWindow>,
     /// The module program hosting the window: its logo on the history
     /// window's caption; Hexway's own logo when none does.
     host_logo: Option<crate::ui::ModuleLogo>,

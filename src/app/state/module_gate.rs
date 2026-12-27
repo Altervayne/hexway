@@ -57,7 +57,7 @@ pub(super) fn started_parts(added: ModuleSet) -> StartedParts {
 impl AppState {
     /// Whether what needs `needs` must not run here; then a line says so.
     pub(super) fn refuses(&mut self, needs: Needs) -> bool {
-        self.refuses_among(self.modules, needs)
+        self.refuses_for_update(needs) || self.refuses_among(self.modules, needs)
     }
 
     /// Whether Hexsnap's editor must not open; then a line says so. Another
@@ -65,7 +65,7 @@ impl AppState {
     /// install has Hexsnap.
     pub(super) fn refuses_editor(&mut self) -> bool {
         let runs_here = self.modules.has(Module::Hexsnap);
-        !runs_here && self.refuses_among(self.snap_editors.installed(), Needs::One(Module::Hexsnap))
+        self.refuses_for_update(Needs::One(Module::Hexsnap)) || !runs_here && self.refuses_among(self.snap_editors.installed(), Needs::One(Module::Hexsnap))
     }
 
     fn refuses_among(&mut self, added: ModuleSet, needs: Needs) -> bool {

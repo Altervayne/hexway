@@ -43,6 +43,9 @@ impl LayerPainter for SettingsPainter<'_> {
         if view.is_modules_history() {
             return view.draw_modules_history(context, palette);
         }
+        if view.is_update_window() {
+            return view.draw_update_window(context, palette);
+        }
         let regions = view.regions();
         view.draw_title_bar(context, palette, regions.title)?;
         if view.record_open().is_some() {

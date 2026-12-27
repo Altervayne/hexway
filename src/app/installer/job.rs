@@ -13,6 +13,10 @@ pub(super) struct InstallJob {
     pub(super) flow: InstallerFlow,
     /// A Hexway runs now: it quits for the swap and opens again after.
     pub(super) running: bool,
+    /// Hexway itself started Setup for this update: nobody chose on a first
+    /// page, a running Hexway is never ended, and the new one opens at the
+    /// end, watched until it has started.
+    pub(super) update: bool,
     pub(super) version_change: Option<VersionChange>,
     pub(super) sign_in: SignIn,
     pub(super) links: LinkPlan,
@@ -51,6 +55,9 @@ pub(super) enum RunEnd {
     Stopped,
     /// A failure Try again cannot help; everything was put back.
     Failed(RunFailure),
+    /// The new version did not start and the old one is back, opened again
+    /// unless Windows refused.
+    WentBack { opened: bool },
     /// The folder cannot hold Hexway; nothing was written in it.
     Refused(FolderRefusal),
 }

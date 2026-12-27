@@ -33,6 +33,7 @@ mod sign_in_switch;
 mod start_side;
 mod start_picture;
 mod trust_carry;
+mod updates_answer;
 
 pub(super) use first_run::{leave_first_run, open_setup_and_takeover};
 pub(super) use handover::HandoverState;
@@ -44,3 +45,4 @@ pub(in crate::app) use sign_in_switch::SignInWorker;
 pub(super) use path_picks::PathUse;
 pub(super) use side_builtins::{SIDE_BUILTINS, SIDE_PLACES, SIDE_TOOLS};
 pub(super) use start_picture::START_BUTTON_IMPORT;
+pub(super) use updates_answer::SetupAnswer;

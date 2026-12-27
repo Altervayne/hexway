@@ -43,9 +43,12 @@ pub(super) struct SetupDriver {
     pub(super) work: Arc<Mutex<SetupWork>>,
     pub(super) stop: Arc<AtomicBool>,
     pub(super) asked: Arc<AtomicBool>,
+    pub(super) closed: Arc<AtomicBool>,
     pub(super) answers: Option<Sender<Answer>>,
     pub(super) worker: Option<JoinHandle<()>>,
     pub(super) job: Option<InstallJob>,
+    /// What the window begins with as it opens, with nobody asked.
+    pub(super) unasked: Option<InstallerAction>,
 }
 
 impl SetupDriver {
@@ -68,9 +71,11 @@ impl SetupDriver {
             work: Arc::new(Mutex::new(SetupWork::default())),
             stop: Arc::new(AtomicBool::new(false)),
             asked: Arc::new(AtomicBool::new(false)),
+            closed: Arc::new(AtomicBool::new(false)),
             answers: None,
             worker: None,
             job: None,
+            unasked: None,
         }
     }
 
@@ -134,6 +139,12 @@ pub(super) fn progress(steps: Vec<ProgressStep>, index: usize, fraction: f32, fa
     InstallerPage::Progress(RunProgress { steps, index, fraction, lock_from, failure })
 }
 
+/// Whether an update that ended as `case` has nothing left to say: Hexway runs
+/// again, and all of the install is in place.
+fn closes_by_itself(case: &FinishCase) -> bool {
+    *case == FinishCase { reopened: true, settings_found: case.settings_found, no_start_entry: case.no_start_entry, ..FinishCase::default() }
+}
+
 /// What a start Windows refused leaves the person to do.
 pub(super) fn finish_problem(refused: StartRefused) -> FinishProblem {
     match refused {
@@ -149,8 +160,8 @@ impl InstallerDriver for SetupDriver {
         let running = self.worker.is_some();
         let unreachable = self.model.page == InstallerPage::First && self.facts.shown.unreachable.is_some();
         match action {
-            InstallerAction::Begin { start_with_windows, start_menu, desktop, modules, delete_history } => {
-                self.begin(Boxes { start_with_windows, start_menu, desktop, modules, delete_history })
+            InstallerAction::Begin { start_with_windows, start_menu, desktop, modules, delete_history, look_for_updates } => {
+                self.begin(Boxes { start_with_windows, start_menu, desktop, modules, delete_history, look_for_updates })
             }
             InstallerAction::ChangeFolder { title } if !running => self.change_folder(title),
             InstallerAction::DefaultFolder if !running => self.default_folder(),
@@ -161,8 +172,15 @@ impl InstallerDriver for SetupDriver {
                 Reply::Nothing
             }
             InstallerAction::TryAgain => self.open_and_close(),
-            InstallerAction::EndHexway => {
+            // An update never ends Hexway; its page does not offer it either.
+            InstallerAction::EndHexway if !self.job.as_ref().is_some_and(|job| job.update) => {
                 self.answer(Answer::End);
+                Reply::Nothing
+            }
+            InstallerAction::GoOn if !running => self.show(InstallerPage::First),
+            InstallerAction::PutBack if self.model.page == InstallerPage::WayBack => self.begin_way_back(),
+            InstallerAction::PutBack if waiting && running => {
+                self.answer(Answer::PutBack);
                 Reply::Nothing
             }
             InstallerAction::Stop if waiting && running => {
@@ -201,6 +219,10 @@ impl InstallerDriver for SetupDriver {
         }
     }
 
+    fn opened(&mut self) -> Reply {
+        self.unasked.take().map_or(Reply::Nothing, |action| self.act(action))
+    }
+
     fn on_report(&mut self) -> Reply {
         let work = work_of(&self.work).clone();
         let Some(job) = &self.job else {
@@ -209,6 +231,14 @@ impl InstallerDriver for SetupDriver {
         let steps = job.steps();
         let index = work.step.and_then(|step| steps.iter().position(|shown| *shown == step)).unwrap_or(0);
         match work.end {
+            Some(RunEnd::Finished(case)) if job.update && closes_by_itself(&case) => {
+                self.join();
+                Reply::Close
+            }
+            Some(RunEnd::WentBack { opened }) => {
+                self.join();
+                self.show(progress(steps, index, 0.0, Some(RunFailure::WentBack { opened })))
+            }
             Some(RunEnd::Finished(case)) => {
                 self.join();
                 self.show(InstallerPage::Finish(case))
@@ -251,8 +281,35 @@ impl Drop for SetupDriver {
     fn drop(&mut self) {
         // A window closed under a run gives up any question it asked and
         // stops at the next step, undoing what it did.
+        self.closed.store(true, Ordering::SeqCst);
         self.stop.store(true, Ordering::SeqCst);
         self.answers = None;
         self.join();
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::closes_by_itself;
+    use crate::ui::{FinishCase, FinishProblem, LinkMissing, LinksMissing, ModulesUndone};
+
+    #[test]
+    fn an_update_closes_by_itself_only_with_hexway_open_and_nothing_to_say() {
+        let done = FinishCase { reopened: true, ..FinishCase::default() };
+        assert!(closes_by_itself(&done));
+        assert!(closes_by_itself(&FinishCase { no_start_entry: true, ..done }), "the person deleted the entry");
+        let missing = LinksMissing { start_menu: Some(LinkMissing::Failed), desktop: None };
+        let modules = ModulesUndone { not_added: true, ..ModulesUndone::default() };
+        let said = [
+            FinishCase { reopened: false, ..done },
+            FinishCase { problem: Some(FinishProblem::Breakaway), ..done },
+            FinishCase { missing, ..done },
+            FinishCase { modules, ..done },
+        ];
+        assert!(!said.iter().any(closes_by_itself), "the page stays and says it");
     }
 }

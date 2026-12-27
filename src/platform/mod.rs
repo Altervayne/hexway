@@ -122,8 +122,10 @@ mod text_recognition;
 mod time_zone;
 mod tray;
 mod ui_elements;
+mod update_trust;
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing opens the video editor's player yet"))]
 mod video_edit;
+mod web_get;
 mod window;
 mod window_class;
 mod window_commands;
@@ -155,7 +157,7 @@ pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use {com::{ComApartment, OleSession}, glass::{EffectsReading, EffectsRefused, EffectsWatch, FrameBeat, ThreadQueue}, error::Error, explorer_quit::{end_process_now, explorer_answers_quit}};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, consent_denied, read_consent};
 pub use crate::config::expand_environment_variables;
-pub use {file_dialog::{PickKind, PickerWords, pick_files, pick_path, pick_path_in, pick_picture}, file_identity::{FileIdentity, FileLook, file_identity, find_by_file_id, volume_serial}};
+pub use {file_dialog::{PickKind, PickerWords, pick_files, pick_path, pick_path_in, pick_picture}, file_identity::{FileIdentity, FileLook, file_identity, final_path_at, find_by_file_id, volume_serial}};
 pub use {file_drag::{DragStop, FileDrag, HeldFile, ZONE_STREAM, any_lies_in, drag_distance, drag_file_out, file_id_list, hold_files_in, register_file_drop_target, take_dropped_files, take_file_drag, take_held_files, temporary_folders}, file_move::{MoveRefused, rename_keeping_others, rename_never_replacing}};
 pub use file_replace::{ReplaceRefused, replace_file};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
@@ -201,9 +203,7 @@ pub use motion_settings::{
 };
 pub use own_icon::{OwnIcon, OwnIconKind, icon_sides};
 pub use own_windows_hide::hide_own_windows;
-pub use network::{
-    Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
-};
+pub use network::{ConnectionNow, Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios};
 pub use path_probe::{DriveKind, PathPresence, SeenFile, drive_kind, is_dangerous_ending, is_network_path, look_at_files, not_found_code, probe_path};
 #[cfg(test)]
 pub use power_status::BatteryReading;
@@ -215,12 +215,11 @@ pub use module_hand_off::{ModuleVerb, hand_off_verb, take_module_verbs};
 pub use program_identity::{GUARDIAN, HEXPICK, HEXSNAP, HEXSPAN, HEXWAY, ProgramIdentity, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
-    APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused,
-    apps_entry_location,
-    apps_entry_uninstall_command,
+    APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramProcess, ProgramStrings, Recycling, SetupLock, ShortcutFailed, StartRefused, StartSeen,
+    apps_entry_location, apps_entry_uninstall_command,
     create_private_folder, data_folders, data_folders_of, is_private_folder, default_install_folder, desktop_folder, free_space,
-    installed_program_locations, known_place, program_strings, program_version, recycle_file, recycle_folder, remove_apps_entry,
-    restore_apps_entry, runs_elevated, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
+    installed_program_locations, known_place, processes_named, program_strings, program_version, recycle_file, recycle_folder, remove_apps_entry,
+    restore_apps_entry, runs_elevated, see_start, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
     start_program, start_program_with, wait_for_process_end, write_apps_entry, write_program_shortcut,
 };
 #[cfg(test)]
@@ -257,9 +256,7 @@ pub use {shell_change::ShellChangeRegistration, shell_icon::{IconPass, IconResul
 pub use shell_wait::{ShellWaitEnd, wait_for_shell};
 pub use shells::{DetectedShells, WINDOWS_TERMINAL_APPS, control_panel_turned_off, detect_shells};
 pub use single_instance::{finish_starting, hand_over_launch, hand_over_to_running_hexway};
-pub use sound::{
-    AudioDevices, AudioMixer, AudioOutput, MixerReading, Nudge, OutputFault, OutputKind, OutputReading,
-};
+pub use sound::{AudioDevices, AudioMixer, AudioOutput, MixerReading, Nudge, OutputFault, OutputKind, OutputReading};
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
 pub use taskbar::{TaskbarShowWatch, TrayCommandLook, announce_taskbar_to_apps, await_tray_first, end_tray_command_look, explorer_names_taskband, forget_unheard_finds, hide_shown_taskbars, hidden_taskbar_front, look_at_tray_command, settle_unheard_shows, stop_tray_commands};
@@ -277,6 +274,7 @@ pub(crate) use tray::{
     trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use ui_elements::{ElementsError, FoundElement, element_reader};
+pub use {update_trust::{HeldSetup, HoldRefused, REHEARSAL, update_signature_holds}, web_get::{Halt, WebGetError, web_get_file, web_get_small}};
 pub use video_edit::{DecodedFrame, SoundOut, SoundSource, VideoEditFailure, VideoEditStep, VideoFacts, VideoSource, start_media};
 pub use video_edit::{ExportFormat, ExportMosaic, ExportPlate, ExportRun, ExportSource, Transcode, stored_video};
 pub use capture_exclusion::{other_overlay_shows, set_capture_exclusion};

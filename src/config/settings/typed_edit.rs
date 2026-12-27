@@ -135,6 +135,7 @@ pub enum Edit {
     StartupReveal(bool),
     IndicatorApps(bool),
     QuietPresenting(bool),
+    LookForUpdates(bool),
     QuietHotkey(HotkeySetting),
     TrayHotkey(HotkeySetting),
     HistoryHotkey(HotkeySetting),
@@ -285,7 +286,8 @@ impl Edit {
             | Edit::CalmOnSaver(on)
             | Edit::StartupReveal(on)
             | Edit::IndicatorApps(on)
-            | Edit::QuietPresenting(on) => flag(*on),
+            | Edit::QuietPresenting(on)
+            | Edit::LookForUpdates(on) => flag(*on),
         }
     }
 }

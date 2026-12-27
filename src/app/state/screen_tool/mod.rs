@@ -40,7 +40,7 @@ mod snap_boxes;
 mod snap_capture;
 mod snap_chip;
 mod snap_chip_edit;
-mod snap_chip_place;
+pub(super) mod snap_chip_place;
 mod snap_copy;
 mod snap_cut;
 mod snap_delay;

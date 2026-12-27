@@ -37,7 +37,8 @@ impl TaskbarStops {
 mod tests {
     use super::{TaskbarNotBack, TaskbarStops};
     use crate::app::takeover::Settled;
-    use crate::app::uninstall::steps::{QuitAnswer, UninstallChoice, UninstallStop, run_steps, run_steps_unasked};
+    use crate::app::quit_programs::ProgramsQuit;
+    use crate::app::uninstall::steps::{UninstallChoice, UninstallStop, run_steps, run_steps_unasked};
     use crate::app::uninstall::steps_tests::{KEPT_ORDER, Recorder};
 
     #[test]
@@ -73,7 +74,7 @@ mod tests {
         let mut answering = Recorder::default();
         run_steps_unasked(&mut answering, UninstallChoice::KeepSettings);
         assert_eq!(answering.steps, KEPT_ORDER, "one round when Windows answers");
-        let mut running = Recorder { quits: QuitAnswer::StillRunning, ..Recorder::default() };
+        let mut running = Recorder { quits: ProgramsQuit::StillRunning, ..Recorder::default() };
         let report = run_steps_unasked(&mut running, UninstallChoice::KeepSettings);
         assert_eq!((report.stopped, running.steps.len()), (Some(UninstallStop::HexwayRunning), 3), "not tried again");
     }

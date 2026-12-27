@@ -104,6 +104,9 @@ pub(in crate::ui) fn lay_out_row(
             let link = waits.link.map_or(0.0, |page| caption(input.catalog.text(input.model.modules.link_name(page))).ceil() + 20.0);
             (text_width - LOCK_GLYPH_ROOM - link).min(HELP_WIDEST)
         }
+        (false, None) if super::update_page::check_failed(input.model, spec.id) => {
+            (text_width - super::update_page::MARK_ROOM).min(HELP_WIDEST)
+        }
         (false, None) => text_width.min(HELP_WIDEST),
     };
     let mut help_lines = match &text.lead {

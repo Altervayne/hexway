@@ -72,6 +72,9 @@ pub enum WriterCommand {
     /// Write whether the modules' list in Settings was left closed into the
     /// `state.ini` at the path.
     ModulesFold(PathBuf, bool),
+    /// Write that the answer on updates given with the install made then is
+    /// done with, as `[updates]` in the `state.ini` at the path.
+    UpdatesAnswered(PathBuf, i64),
     /// Make a change to the shelf, if there is one, and save what waits.
     Shelf(ShelfSave),
     Stop,

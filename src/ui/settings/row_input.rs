@@ -217,6 +217,7 @@ impl SettingsView {
             | Target::ModuleButton(_)
             | Target::Converter(_)
             | Target::ModulesHistory(_) => SettingsOutcome::unchanged(),
+            Target::Update(chosen) => act(SettingsAction::Update(chosen)),
             Target::UseColour(row, colour) => self.use_colour(row, colour),
         }
     }

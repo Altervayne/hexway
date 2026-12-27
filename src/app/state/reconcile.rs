@@ -33,6 +33,7 @@ impl AppState {
     /// Apply what the settings resolve to now, after a commit or a change on
     /// disk.
     pub(super) fn apply_settings_change(&mut self) {
+        self.follow_updates_choice();
         if self.topology_settling || self.render_device_lost {
             self.reconcile_owed = true;
             if let Ok(monitors) = enumerate_monitors() {

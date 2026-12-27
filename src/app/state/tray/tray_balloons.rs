@@ -50,7 +50,7 @@ pub(in crate::app::state) struct BannerWindow {
     pub(super) banner: BalloonBanner,
     icon: u64,
     /// It came in with its first frame.
-    entered: bool,
+    pub(in crate::app::state) entered: bool,
     window: Window,
 }
 
@@ -66,7 +66,7 @@ pub(in crate::app::state) struct BalloonSide {
     /// Balloons whose banner the person answered: their dot goes.
     answered: Vec<u64>,
     stack: BannerStack,
-    pub(super) windows: Vec<BannerWindow>,
+    pub(in crate::app::state) windows: Vec<BannerWindow>,
     origin: Option<Instant>,
 }
 

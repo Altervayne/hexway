@@ -89,6 +89,9 @@ impl AppState {
         self.follow_status_modules();
         // It keeps what it said through the settings writer started above.
         self.say_shortcuts_taken();
+        // Before the update worker looks whether it may ask.
+        self.take_updates_answer();
+        self.begin_update_work();
         Ok(())
     }
 

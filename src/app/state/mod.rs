@@ -87,6 +87,8 @@ mod line_guard;
 mod live_settings;
 mod magnify;
 mod metrics;
+mod update;
+mod update_work;
 mod module_gate;
 mod module_history;
 mod own_window_entry;

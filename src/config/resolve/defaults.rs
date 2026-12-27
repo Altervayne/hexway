@@ -122,6 +122,7 @@ impl EffectiveSettings {
             SettingKey::QuickBluetoothGuard => {
                 self.quick_settings.bluetooth_guard == EffectiveQuickSettings::DEFAULT.bluetooth_guard
             }
+            SettingKey::LookForUpdates => !self.updates.check,
             SettingKey::LivingMark => self.personality.living_mark == EffectivePersonality::DEFAULT.living_mark,
             SettingKey::CalmOnSaver => self.personality.calm_on_saver == EffectivePersonality::DEFAULT.calm_on_saver,
             SettingKey::StartupReveal => {

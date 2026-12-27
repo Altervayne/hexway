@@ -32,6 +32,9 @@ pub(super) fn facts_summary(facts: &SetupFacts, payload: Option<&PayloadProgram>
     }
     let installed = facts.shown.installed.as_deref().unwrap_or("none");
     lines.push(format!("hexway: flow {:?}, installed {installed}", facts.flow));
+    if let Some(kept) = &facts.shown.way_back {
+        lines.push(format!("hexway: {installed} has not proved itself since its update, and {kept} can be put back"));
+    }
     let folder = facts.folder.display();
     lines.push(match found {
         Found::Install(_, Hint::AppsEntry) => format!("hexway: folder {folder}, found through the Installed apps entry"),

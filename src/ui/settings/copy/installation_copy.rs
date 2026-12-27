@@ -6,7 +6,7 @@
 use super::row_copy::RowCopy;
 use crate::locale::{TemplateKey, TextKey};
 
-const GROUP_INSTALLATION: TextKey = TextKey::new("settings.group.installation");
+pub(super) const GROUP_INSTALLATION: TextKey = TextKey::new("settings.group.installation");
 
 pub const VERSION: RowCopy = RowCopy {
     group: GROUP_INSTALLATION,

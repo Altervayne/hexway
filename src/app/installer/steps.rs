@@ -12,119 +12,17 @@
 //! the new Hexway when one ran; a shortcut that cannot be written never
 //! undoes the install, and the end says which one is missing. A stop asked
 //! during the copy is answered before any Hexway quits, and a Hexway started
-//! since the first page quits too. A run that does not finish takes away the
-//! folder it made.
+//! since the first page quits too. A program still running from the folder as
+//! the swap comes, in another session say, stops it there: renaming over a
+//! running program succeeds, so the swap itself would never tell. A run that
+//! does not finish takes away the folder it made.
 
 // -- Crate Imports --
+pub(super) use super::hands::{Answer, LeftRunning, Opening, QuitAnswer, Running, SetupHands, StageFailure, SwapFailure};
 pub(super) use super::job::{InstallJob, LinksWritten, RunEnd};
-use super::sign_in::SignIn;
-use crate::config::VersionChange;
-use crate::ui::{FinishCase, FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
-
-/// What the person answered a failure.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Answer {
-    TryAgain,
-    /// End the Hexway that will not quit.
-    End,
-    /// Give up: everything stays as it was.
-    Stop,
-}
-
-/// What asking the running Hexways to quit came to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum QuitAnswer {
-    Ended,
-    StillRunning,
-    /// The person stopped the run before any of them quit.
-    Cancelled,
-}
-
-/// What of the install runs, found again as the run begins.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Running {
-    Nothing,
-    /// Only modules' programs: they quit, and are not opened again.
-    Modules,
-    /// A Hexway: it quits, and opens again after the run.
-    Hexway,
-}
-
-/// Why staging the new program stopped.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum StageFailure {
-    DiskFull,
-    Cancelled,
-    Other,
-}
-
-/// Why the swap did not happen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SwapFailure {
-    /// A program held the file through every retry.
-    InUse,
-    Other,
-}
-
-/// What each step asks of Windows and the disk. The hands keep what an undo
-/// needs: the record and the Installed apps entry before, whether a program
-/// was there, whether the link was.
-pub(super) trait SetupHands {
-    /// Say the step under way.
-    fn report(&mut self, step: ProgressStep);
-    fn cancelled(&self) -> bool;
-    /// Wait while the person is asked whether to stop.
-    fn wait_while_asked(&mut self);
-    /// Show `failure` and wait for the person's answer.
-    fn ask(&mut self, failure: RunFailure) -> Answer;
-    /// Check the folder again, make it when it is not there, and probe it.
-    fn prepare_folder(&mut self) -> Result<(), FolderRefusal>;
-    /// Take away the folder the run made, when it is empty.
-    fn unprepare_folder(&mut self);
-    /// Finish or clear what a run that died left.
-    fn repair_leftovers(&mut self);
-    fn has_room(&self) -> bool;
-    /// Write the new program beside the old, read it back and check it.
-    fn stage(&mut self) -> Result<(), StageFailure>;
-    fn unstage(&mut self);
-    /// What of the install runs now.
-    fn finds_running(&mut self) -> Running;
-    /// Ask every running program of the install to quit, or end each when
-    /// `end`, and wait.
-    fn quit_hexways(&mut self, end: bool) -> QuitAnswer;
-    /// Put the Windows taskbar back from the record a Hexway that is gone
-    /// left, if any.
-    fn settle_taskbar(&mut self);
-    /// Put it back once, with no wait, when the Hexway that held it is gone.
-    fn settle_taskbar_once(&mut self);
-    fn pin_settings(&mut self, change: VersionChange) -> Result<(), String>;
-    /// Open again the Hexway that quit for the run.
-    fn reopen_old(&mut self);
-    /// Write the record as an install under way, the old and new files
-    /// listed together, once a Hexboard the run takes away records no more.
-    fn mark_installing(&mut self) -> Result<(), String>;
-    fn restore_record(&mut self);
-    fn swap(&mut self) -> Result<(), SwapFailure>;
-    fn unswap(&mut self);
-    /// Write, keep or take away the shortcuts as the job plans; never fails
-    /// the run.
-    fn write_shortcuts(&mut self) -> LinksWritten;
-    /// Take away the shortcuts the run made where there were none.
-    fn unwrite_shortcuts(&mut self);
-    /// Write the record exact: the install is done.
-    fn finish_record(&mut self) -> Result<(), String>;
-    fn write_apps_entry(&mut self) -> Result<(), String>;
-    /// Put the entry back as it was before the run wrote it.
-    fn unwrite_apps_entry(&mut self);
-    /// List the modules the run adds with no file, and delete what the person
-    /// asked to delete unless `hexway_runs` again: what of it was not done; never
-    /// fails the run.
-    fn settle_modules(&mut self, hexway_runs: bool) -> ModulesUndone;
-    fn set_sign_in(&mut self, sign_in: SignIn);
-    fn start_new(&mut self) -> Result<(), FinishProblem>;
-    /// Remove what the run kept aside, best effort.
-    fn clean_up(&mut self);
-}
+use super::run_opening::open_updated;
+use super::run_quit::{alone, quit};
+use crate::ui::{FinishCase, ProgressStep, RunFailure};
 
 /// One go at the run: its end, or another go after a failure the person
 /// answered with Try again.
@@ -172,8 +70,13 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
     // module's program open now only quits.
     let found = hands.finds_running();
     let running = job.running || found == Running::Hexway;
+    // Told before anything quits; whatever starts later is met at the swap.
+    if let Err(end) = alone(hands) {
+        hands.unstage();
+        return Attempt::Done(end);
+    }
     let ended = match running || found == Running::Modules {
-        true => match quit(hands, job.running) {
+        true => match quit(hands, job.running, running, job.update) {
             Ok(ended) => ended,
             Err(end) => {
                 hands.unstage();
@@ -189,12 +92,28 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
             return answered(hands.ask(RunFailure::SavePoint));
         }
     }
-    hands.wait_while_asked();
-    if hands.cancelled() {
+    if stopped(hands) {
+        undo_before_swap(hands, running, false);
+        return Attempt::Done(RunEnd::Cancelled);
+    }
+    let left = match hands.left_running(true) {
+        LeftRunning::Nothing => None,
+        LeftRunning::Here => Some(RunFailure::InUse),
+        LeftRunning::OtherSession => Some(RunFailure::OtherSession),
+        LeftRunning::Unknown => Some(RunFailure::MaybeRunning),
+    };
+    if let Some(failure) = left {
+        undo_before_swap(hands, running, false);
+        return answered(hands.ask(failure));
+    }
+    // That look takes a moment: a stop asked during it still counts.
+    if stopped(hands) {
         undo_before_swap(hands, running, false);
         return Attempt::Done(RunEnd::Cancelled);
     }
     hands.report(job.commit);
+    // A stop too late for this run is no answer to anything asked after it.
+    hands.forget_stop();
     if hands.mark_installing().is_err() {
         undo_before_swap(hands, running, false);
         return Attempt::Done(RunEnd::Failed(RunFailure::Other));
@@ -235,42 +154,23 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
         if job.running {
             hands.report(ProgressStep::Reopen);
         }
+        if job.update {
+            return Attempt::Done(open_updated(hands, case));
+        }
         match hands.start_new() {
             Ok(()) => case.reopened = true,
             Err(problem) => case.problem = Some(problem),
         }
     }
-    hands.clean_up();
+    // Nobody saw this version run yet: the one before stays until it has.
+    hands.keep_previous();
     Attempt::Done(RunEnd::Finished(case))
 }
 
-/// Ask the running Hexways to quit until they do, or the person chooses to
-/// end them or gives up; the Close step is said when the progress line names
-/// it. The taskbar's record is settled once they are gone, whether they quit
-/// or were ended: a guardian asked to quit leaves it to Setup. Returns
-/// whether they were ended.
-fn quit(hands: &mut impl SetupHands, named: bool) -> Result<bool, RunEnd> {
-    if named {
-        hands.report(ProgressStep::Close);
-    }
-    let mut ending = false;
-    loop {
-        match hands.quit_hexways(ending) {
-            QuitAnswer::Ended => break,
-            QuitAnswer::Cancelled => return Err(RunEnd::Cancelled),
-            QuitAnswer::StillRunning => match hands.ask(RunFailure::NotQuitting) {
-                Answer::TryAgain => ending = false,
-                Answer::End => ending = true,
-                Answer::Stop => {
-                    // It may have ended since the last wait.
-                    hands.settle_taskbar_once();
-                    return Err(RunEnd::Stopped);
-                }
-            },
-        }
-    }
-    hands.settle_taskbar();
-    Ok(ending)
+/// Whether the person stopped the run, once a question about it is answered.
+fn stopped(hands: &mut impl SetupHands) -> bool {
+    hands.wait_while_asked();
+    hands.cancelled()
 }
 
 /// Put everything back as it was before the swap: the record when it was
@@ -289,6 +189,6 @@ fn undo_before_swap(hands: &mut impl SetupHands, running: bool, record_written: 
 fn answered(answer: Answer) -> Attempt {
     match answer {
         Answer::TryAgain => Attempt::Again,
-        Answer::End | Answer::Stop => Attempt::Done(RunEnd::Stopped),
+        Answer::End | Answer::PutBack | Answer::Stop => Attempt::Done(RunEnd::Stopped),
     }
 }

@@ -17,7 +17,7 @@ use crate::render::{
 use crate::ui::copy::HEXWAY_SETTINGS;
 use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{
-    HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
+    DetailsFace, HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
     SettingsView,
 };
 use crate::ui::copy::MODULES_HISTORY_TITLE;
@@ -107,6 +107,23 @@ impl SettingsInstance {
         let window = create_fixed_window(client, dpi, catalog.text(MODULES_HISTORY_TITLE))?;
         let minimum = MODULES_HISTORY_MINIMUM_SIZE;
         window.handle().set_minimum_size(minimum.width as u32, minimum.height as u32);
+        SettingsInstance::with_window(render_device, client, window, view)
+    }
+
+    /// The window with an update's notes, `face`: the settings window's frame
+    /// at a size it keeps.
+    pub(super) fn update_details(
+        render_device: &RenderDevice,
+        (client, dpi): (ScreenRectangle, u32),
+        (model, style): (SettingsModel, BarStyle),
+        catalog: &'static Catalog,
+        face: DetailsFace,
+    ) -> Result<SettingsInstance, Error> {
+        let window = create_fixed_window(client, dpi, &face.title)?;
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let kept = [client.width(), client.height()].map(|side| scale.physical_to_logical(side) as u32);
+        window.handle().set_fixed_size(kept[0], kept[1]);
+        let view = SettingsView::update_window(model, style, catalog, face);
         SettingsInstance::with_window(render_device, client, window, view)
     }
 

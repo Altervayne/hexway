@@ -110,6 +110,7 @@ impl AppState {
             SettingsAction::Colour(action) => self.act_on_colour(action),
             SettingsAction::Converter(action) => self.act_on_converter(action),
             SettingsAction::ModulesHistory(action) => self.act_on_modules_history(action),
+            SettingsAction::Update(act) => self.act_on_update(act),
             SettingsAction::UndoStep(serial) => self.undo_settings_step(serial),
             SettingsAction::Caption(command) => self.post_caption_command(command),
             SettingsAction::OpenStart => self.open_start(StartSource::Hotkey),

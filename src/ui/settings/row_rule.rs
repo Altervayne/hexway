@@ -58,6 +58,7 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, page: Page, screen: usize,
         RowId::NotConnected => !model.remembered.is_empty(),
         RowId::EdgeEverywhere => bar.is_some() && model.screens.len() > 1,
         RowId::Licence(LicenceRow::Source) => model.licences.source.is_some(),
+        RowId::Updates | RowId::LookForUpdates => model.updates.is_some(),
         // The first run's own rows.
         RowId::StartEmpty => model.start_seed,
         RowId::Handover if page == Page::GetStarted => model.handover.is_some(),

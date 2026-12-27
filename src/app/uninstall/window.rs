@@ -198,6 +198,7 @@ impl UninstallDriver {
             Some(UninstallStop::HexwayRunning | UninstallStop::HexwayUnwatched | UninstallStop::HolderRuns) => {
                 self.progress(0, Some(RunFailure::NotQuitting))
             }
+            Some(UninstallStop::Unsaved(busy)) => self.progress(0, Some(RunFailure::Unsaved(busy))),
             Some(stop @ (UninstallStop::TaskbarBusy | UninstallStop::TaskbarUnchecked)) => {
                 let index = self.steps.iter().position(|step| *step == ProgressStep::TaskbarBack).unwrap_or(0);
                 self.taskbar_stops.count();

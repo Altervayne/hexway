@@ -49,7 +49,7 @@ fn begin_disabled(page: &PageSpec) -> bool {
 }
 
 #[test]
-fn a_fresh_install_offers_the_folder_and_three_options_in_order() {
+fn a_fresh_install_offers_the_folder_and_its_options_in_order() {
     let page = spec(InstallerFlow::Install, facts(), fresh_choices());
     let Part::Where { text, default, change, notes, .. } = &page.card[0] else {
         panic!("the folder first: {:?}", page.card);
@@ -58,11 +58,10 @@ fn a_fresh_install_offers_the_folder_and_three_options_in_order() {
     assert!(*change && *default, "not the default folder: both buttons");
     assert!(notes.is_empty());
     let ids: Vec<CheckId> = checks(&page).into_iter().map(|(id, _, _)| id).collect();
-    assert_eq!(ids, [CheckId::StartMenu, CheckId::Desktop, CheckId::StartWithWindows]);
-    let [.., Part::Line { text: adds, .. }, Part::Licence(licence)] = page.card.as_slice() else {
-        panic!("where Hexway also appears, then the licence: {:?}", page.card);
+    assert_eq!(ids, [CheckId::StartMenu, CheckId::Desktop, CheckId::StartWithWindows, CheckId::LookForUpdates]);
+    let [.., Part::Check { .. }, Part::Licence(licence)] = page.card.as_slice() else {
+        panic!("looking for updates, then the licence: {:?}", page.card);
     };
-    assert!(adds.starts_with("Hexway also appears"));
     assert_eq!(licence, "Hexway is free software under the AGPL-3.0.");
     let default = spec(InstallerFlow::Install, InstallerFacts { folder_default: true, ..facts() }, fresh_choices());
     assert!(matches!(&default.card[0], Part::Where { default: false, change: true, .. }));
@@ -101,7 +100,8 @@ fn a_refusal_shows_under_the_folder_and_holds_install_only_for_the_folder_shown(
 fn update_and_repair_show_the_installed_folder_with_no_button_and_repair_ticks_as_recorded() {
     let update = spec(InstallerFlow::Update, InstallerFacts { installed: Some("1.0.0".to_owned()), ..facts() }, fresh_choices());
     assert!(update.card.iter().any(|part| matches!(part, Part::Where { change: false, default: false, .. })));
-    assert!(checks(&update).is_empty(), "an update never asks");
+    let asked: Vec<CheckId> = checks(&update).into_iter().map(|(id, _, _)| id).collect();
+    assert_eq!(asked, [CheckId::LookForUpdates], "an update asks nothing else");
     let recorded = InstallerFacts { start_menu_recorded: true, desktop_recorded: false, ..facts() };
     let model = InstallerModel { program: InstallerProgram::Setup, flow: InstallerFlow::Repair, page: InstallerPage::First, facts: recorded };
     let fresh = InstallerModel { flow: InstallerFlow::Install, ..model.clone() };

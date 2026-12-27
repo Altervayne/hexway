@@ -201,6 +201,7 @@ pub(in crate::ui) fn control_size(
         }
         Control::Button(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Note => size(0.0, 0.0),
+        Control::Updates => size(super::update_page::buttons_width(model, measure, catalog), BUTTON_HEIGHT),
         Control::Value => {
             let words = measure(&row_value(spec.id, model, catalog), value_style(spec.id)).ceil();
             let (width, height) = clipboard_size(spec.id, words, VALUE_HEIGHT);

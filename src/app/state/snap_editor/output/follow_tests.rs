@@ -108,13 +108,12 @@ fn body<'a>(source: &'a str, name: &str) -> &'a str {
 }
 
 #[test]
-fn a_discarded_editor_and_a_forced_end_copy_nothing() {
+fn a_discarded_editor_copies_nothing_and_every_quit_follows_the_rest() {
     let closing = include_str!("../closing.rs");
     assert!(body(closing, "close_snap_editor").contains("if !editor.discarded && self.follow_clipboard_closing(window) {"));
     let quitting = body(closing, "close_snap_editors");
     assert!(quitting.contains("if !discarded {\n                self.follow_clipboard_quitting(*window);"));
-    assert!(quitting.find("return self.drop_snap_editors();") < quitting.find("self.follow_clipboard_quitting("));
-    assert!(!body(closing, "drop_snap_editors").contains("follow_clipboard"));
+    assert!(!quitting.contains("setup_asked"), "a quit Setup asked for drops nothing either");
 }
 
 #[test]

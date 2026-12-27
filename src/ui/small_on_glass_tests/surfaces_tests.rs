@@ -50,7 +50,7 @@ impl LayerPainter for Surface {
     }
 }
 
-fn surface(name: &str, (width, height): (f32, f32), draw: impl FnMut(&mut RenderContext<'_>) -> Result<(), RenderError> + 'static) -> Surface {
+pub(super) fn surface(name: &str, (width, height): (f32, f32), draw: impl FnMut(&mut RenderContext<'_>) -> Result<(), RenderError> + 'static) -> Surface {
     Surface { name: name.to_owned(), size: LogicalSize { width: width.ceil(), height: height.ceil() }, draw: Box::new(draw) }
 }
 
@@ -70,6 +70,7 @@ pub(super) fn small_surfaces(device: &RenderDevice, palette: Palette, tools: Ins
     all.extend(run_chips(device, palette, style));
     all.extend(captures(device, palette, tools, style));
     all.extend(red_buttons(palette, tools, style));
+    all.extend(super::update_surfaces_tests::updates(device, palette, style));
     all.extend(rings(palette, style));
     all
 }

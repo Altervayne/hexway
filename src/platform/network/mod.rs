@@ -5,10 +5,12 @@
 //! calls the worker's nudge; the worker reads again on its own thread.
 
 // Submodules.
+mod connection_now;
 mod link_kind;
 mod network_list;
 mod radios;
 
+pub use connection_now::ConnectionNow;
 pub use network_list::NetworkList;
 pub use radios::{RadioAnswer, Radios};
 

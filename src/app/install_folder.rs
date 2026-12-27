@@ -42,6 +42,10 @@ pub(in crate::app) fn resolved_plan(path: &Path) -> Option<PathBuf> {
 /// which repair and uninstall remove when a run died between the two.
 pub(in crate::app) const PROBE_NAMES: [&str; 2] = [".hexway-probe", ".hexway-probe-link"];
 
+/// The record of the version from before an update, kept beside its programs
+/// until the new one proved it runs; the uninstaller knows the name too.
+pub(in crate::app) const KEPT_RECORD_NAME: &str = "install.kept.ini";
+
 /// Whether two paths, both resolved or both as written, name one place, in
 /// any case.
 pub(in crate::app) fn same_path_text(first: &Path, second: &Path) -> bool {

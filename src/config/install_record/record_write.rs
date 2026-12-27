@@ -11,7 +11,7 @@ use std::path::Path;
 // -- Crate Imports --
 use super::{
     InstallRecord, KEY_DESKTOP, KEY_FILES, KEY_FOLDER, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE,
-    KEY_MODULES_OFFERED, KEY_SCHEMA, KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION,
+    KEY_LOOK_FOR_UPDATES, KEY_MODULES_OFFERED, KEY_SCHEMA, KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION,
     MODULE_PROGRAMS, ModuleProgram, PROGRAM_PREFIX, SECTION_INSTALL, is_bare_file_name, is_bare_shortcut_name,
     is_program_token,
 };
@@ -56,6 +56,7 @@ pub(super) fn record_operations(record: &InstallRecord, modules: &[ModuleProgram
         return Err(format!("{token} cannot name a module"));
     }
     let offered = record.modules_offered.join(", ");
+    let looks = record.look_for_updates.map(|on| if on { "on" } else { "off" }.to_owned());
     let mut operations = vec![
         set(SECTION_INSTALL, KEY_SCHEMA, record.schema.to_string()),
         optional(SECTION_INSTALL, KEY_FOLDER, record.folder.as_ref()),
@@ -67,6 +68,7 @@ pub(super) fn record_operations(record: &InstallRecord, modules: &[ModuleProgram
             None => remove(SECTION_INSTALL, KEY_INSTALLING),
         },
         optional(SECTION_INSTALL, KEY_LANGUAGE, record.language.as_ref()),
+        optional(SECTION_INSTALL, KEY_LOOK_FOR_UPDATES, looks.as_ref()),
         optional(SECTION_INSTALL, KEY_MODULES_OFFERED, Some(&offered).filter(|tokens| !tokens.is_empty())),
     ];
     for program in &record.programs {

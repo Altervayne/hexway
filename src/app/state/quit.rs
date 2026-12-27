@@ -8,7 +8,8 @@
 //! Hexsnap editor closes, the editor window then the settings window apply
 //! what was typed and close. Before any of it, an editor's output under way
 //! ends and each editor holding edits asks in turn; Cancel stops the quit.
-//! A quit for a setup writes nothing of the editors' edits. The loop ends
+//! A quit for a setup begins only once no editor holds work not saved: that
+//! editor asks, and Hexway runs on (`setup_hold`). The loop ends
 //! once the recording finished its file and the editors' saves and copies
 //! landed (`exit_after_recordings`); dropping the state then flushes the writer
 //! and releases every bar. A window the Open dialog is up over applies what
@@ -133,17 +134,24 @@ impl AppState {
         quit_by(self, &QUIT);
     }
 
-    /// Quit for a setup or the uninstaller, with no confirm.
+    /// Quit for a setup or the uninstaller, with no confirm, unless an editor
+    /// holds work not saved: Setup then waits and asks again.
     pub(super) fn quit_for_setup(&mut self) {
+        if self.editors_hold_setup() {
+            return;
+        }
         self.note_setup_ask();
         quit_by(self, &QUIT_FOR_SETUP);
     }
 
     /// Setup or the uninstaller asked a module's own program to quit: it
     /// ends once a recording's file and a still's save are done, its stops
-    /// within their limit, and its editors' edits are dropped unwritten.
+    /// within their limit, unless an editor holds work not saved.
     pub(super) fn quit_module_for_setup(&mut self) {
-        self.drop_snap_editors();
+        if self.editors_hold_setup() {
+            return;
+        }
+        self.close_snap_editors();
         self.note_setup_ask();
         self.exit_after_recordings();
     }

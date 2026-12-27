@@ -1184,6 +1184,7 @@ edge_everywhere = bord ({choice}) sur tous les écrans
 forget_screen = écran oublié ({screen})
 move_bar = barre déplacée sur l'écran {number}, bord {edge}
 start_empty = démarrage vide
+updates_from_setup = recherche des mises à jour, comme choisi à l'installation
 handover = transfert de config.ini
 import_setup = import d'une configuration
 start_button_picture = image du bouton Démarrer
@@ -4282,12 +4283,17 @@ install_again = Réinstaller
 read_licence = Lire la licence
 next = Suivant
 back = Retour
+put_back = Revenir à {installed}
+go_on = Continuer
 
 [installer.install]
 title = Installer Hexway {version}
 what = Une barre des tâches et son menu Démarrer, pour remplacer celle de Windows.
 promise = Il démarre à côté, jusqu'à ce que vous la remplaciez dans Hexway.
 where = S'installe dans {folder} ({size}).
+look_for_updates = Chercher les mises à jour
+look_for_updates_on = Hexway demande à GitHub une fois par jour environ.
+look_for_updates_off = À activer plus tard dans Paramètres > À propos.
 adds = Hexway apparaît aussi dans les applications installées, pour le désinstaller.
 licence = Hexway est un logiciel libre, sous licence AGPL-3.0.
 start_menu = Ajouter au menu Démarrer de Windows
@@ -4332,8 +4338,9 @@ installed_build = Version installée : {installed}, un autre build.
 settings = Vos réglages restent tels quels.
 running = Hexway se ferme un instant, puis se rouvre.
 holding = La barre des tâches Windows s'affiche un instant, puis Hexway reprend sa place.
-recording = L'enregistrement s'arrête et sa vidéo est conservée.
-unsaved_edit = Les modifications non enregistrées de l'éditeur Hexsnap sont perdues.
+recording = Arrêtez d'abord l'enregistrement dans Hexsnap.
+exporting = Laissez d'abord Hexsnap terminer l'export de votre vidéo.
+unsaved_edit = Enregistrez ou fermez d'abord ce qui est ouvert dans l'éditeur Hexsnap.
 trial = L'essai de 15 s s'arrête et la barre des tâches Windows reste.
 keep_or_revert = Votre dernière modification dans Hexway est annulée si vous ne la conservez pas avant.
 bluetooth = Le Bluetooth se réactive d'abord.
@@ -4457,6 +4464,37 @@ breakaway_update_folder = Hexway est à jour mais n'a pas pu se rouvrir ; ouvrez
 unfinished = La dernière installation n'est pas allée au bout. Elle se termine maintenant.
 other = L'installation n'a pas pu terminer cette étape.
 uninstall_other = Hexway n'a pas été entièrement retiré ; relancez la désinstallation.
+unsaved_recording = Hexsnap est en train d'enregistrer.
+unsaved_recording_next = Rien n'a encore changé. Arrêtez l'enregistrement, puis réessayez.
+unsaved_export = Hexsnap exporte encore votre vidéo.
+unsaved_export_next = Rien n'a encore changé. Laissez l'export se terminer, puis réessayez.
+unsaved_edit = Vos modifications dans l'éditeur Hexsnap ne sont pas enregistrées.
+unsaved_edit_next = Rien n'a encore changé. Enregistrez ou fermez l'éditeur, puis réessayez.
+not_answering = Hexway ne répond pas, et il garde un travail qui n'est pas enregistré.
+not_answering_next = Rien n'a encore changé. Attendez, puis réessayez. Si vous y mettez fin dans le Gestionnaire des tâches, ce travail est perdu.
+busy_routine = Une routine est en cours dans Hexway.
+busy_keep = Une modification dans Hexway attend votre réponse.
+busy_bluetooth = Hexway est sur le point de réactiver le Bluetooth.
+busy_next = Rien n'a changé. Relancez la mise à jour quand ce sera terminé.
+other_session = Hexway fonctionne encore dans une autre de vos sessions Windows.
+other_session_next = Rien n'a changé. Quittez Hexway dans cette session, puis réessayez.
+maybe_running = Hexway fonctionne peut-être encore, et Windows ne dit pas où.
+maybe_running_next = Quittez Hexway dans toutes les sessions Windows, puis réessayez.
+does_not_start = Hexway {version} ne démarre pas.
+does_not_start_next = Vous pouvez revenir à Hexway {installed}.
+went_back = Hexway {version} ne démarre pas : Hexway {installed} est revenu.
+went_back_opened = Il fonctionne à nouveau.
+went_back_closed = Ouvrez-le depuis le menu Démarrer de Windows.
+not_put_back = Hexway {installed} n'a pas pu être remis en place.
+not_put_back_next = Réessayez. Si rien n'y fait, téléchargez Hexway et lancez son installation.
+way_back_title = Revenir à Hexway {installed} ?
+way_back = Hexway {version} n'a pas démarré depuis son installation.
+way_back_next = Vous pouvez revenir à Hexway {installed} ou poursuivre l'installation.
+no_update_title = Rien à mettre à jour
+no_update_same = Hexway {version} est déjà installé.
+no_update_newer = Le Hexway installé ({installed}) est plus récent que la version {version}.
+no_update_not_installed = Hexway n'est pas installé sur ce PC.
+nothing_changed = Rien n'a changé.
 
 [installer.uninstall]
 title = Désinstaller Hexway
@@ -5666,6 +5704,7 @@ not_added = {module} n'est pas ajouté.
 history_needs = L'historique a besoin de Hexpick, Hexsnap ou Hexspan.
 not_added_reason = {module} n'est pas ajouté
 not_added_short = Non ajouté
+while_updating = Hexway se met à jour. Réessayez une fois qu'il est revenu.
 show_card = Voir sa carte
 took_shortcut = {module} est ajouté et utilise {chord}, qui ne marche plus pour {name}.
 took_shortcuts = Les modules ajoutés ont repris plusieurs de vos raccourcis.
@@ -5792,3 +5831,88 @@ board_previews.never = Jamais
 board_add_app = Ajouter une application...
 board_browse = Parcourir...
 board_clear = Effacer l'historique...
+
+[update]
+date = {day} {month} {year}
+today_at = aujourd'hui à {time}
+on_date = le {date}
+later = Plus tard
+update = Mettre à jour
+details = Détails
+cancel = Annuler
+try_again = Réessayer
+download_page = Page de téléchargement
+show_editor = Voir l'éditeur
+close = Fermer
+what_is_new = Nouveautés
+
+[update.card]
+found = Hexway {version} est disponible
+downloading = Téléchargement de Hexway {version}
+ready = Hexway {version} est prêt
+waiting = Hexway {version} attend
+not_downloaded = Hexway {version} n'a pas été téléchargé
+refused = Hexway {version} a été refusé
+not_installed = Hexway {version} n'a pas été installé
+metered = Connexion limitée : la mise à jour pèse {size} Mo.
+progress = {received} sur {total} Mo. Ensuite, la barre des tâches disparaît quelques secondes.
+goes_away = La barre des tâches disparaît quelques secondes, puis revient toute seule.
+starts_in = Début dans {seconds} s
+
+[update.wait]
+recording = Hexsnap enregistre l'écran. Cette carte revient à la fin de l'enregistrement.
+unsaved_edit = L'éditeur de Hexsnap contient un travail non enregistré. Enregistrez-le ou fermez-le, et cette carte revient.
+export = Hexsnap exporte une vidéo. Cette carte revient quand c'est fini.
+routine = Une routine est en cours. Cette carte revient quand elle se termine.
+trial = L'essai de la barre des tâches est en cours. Cette carte revient à la fin.
+keep_or_revert = Un changement d'écran attend votre réponse. Cette carte revient ensuite.
+bluetooth = Le Bluetooth attend votre réponse. Cette carte revient ensuite.
+
+[update.failure]
+connection = La connexion a été perdue. Hexway {running} continue, et rien n'a changé.
+proxy = Le proxy de votre réseau demande un mot de passe. Téléchargez la mise à jour vous-même.
+not_signed = Le fichier ne porte pas la signature de Hexway : il a été supprimé. Rien n'a changé.
+no_room = Il n'y a pas assez de place sur le disque. Libérez-en, puis réessayez.
+folder = Hexway ne peut pas écrire dans son dossier de mise à jour. Téléchargez-la vous-même.
+blocked = Windows a bloqué la mise à jour. Téléchargez-la et installez-la vous-même.
+administrator = Hexway est lancé en administrateur : il ne peut pas se mettre à jour. Rien n'a changé.
+not_finished = L'installation n'a pas terminé la mise à jour. Hexway {running} continue.
+
+[update.line]
+now = Hexway est passé à la version {version}
+
+[update.window]
+title = Mise à jour de Hexway
+heading = Hexway {version}
+have = Vous avez la version {running}  -  Publié le {date}
+installed = Installé {when}  -  Publié le {date}
+notes_language = Les notes sont publiées en anglais.
+no_notes = Pas de notes pour cette version
+skip = Ignorer cette version
+skipped = Vous avez ignoré cette version.
+
+[settings.row]
+updates.label = Mises à jour
+updates.keywords = mise à jour mises nouvelle version vérifier rechercher télécharger github notes nouveautés
+updates.never = Pas encore vérifié.
+updates.asking = Demande à GitHub...
+updates.nothing_yet = Il n'y a encore rien à télécharger.
+updates.up_to_date = Hexway est à jour. Vérifié {when}.
+updates.last = Dernière vérification {when}.
+updates.found = Hexway {version} est disponible. Vérifié {when}.
+updates.available = Hexway {version} est disponible.
+updates.elsewhere = Hexway {version} est disponible. Cette copie ne se met pas à jour seule.
+updates.skipped = Vous avez ignoré la {version}. La prochaine version sera proposée.
+updates.failed = Vérification impossible {when} : {reason}.
+updates.reason_connection = pas de connexion
+updates.reason_proxy = le proxy demande un mot de passe
+updates.reason_signature = la réponse ne porte pas la signature de Hexway
+updates.reason_stale = la réponse est plus ancienne que la dernière
+updates.updated = Mis à jour depuis la {running} {when}.
+look_for_updates.label = Chercher les mises à jour automatiquement
+look_for_updates.help = Demande à GitHub une fois par jour. GitHub ne voit que votre adresse IP.
+look_for_updates.keywords = mise à jour mises automatique quotidien vérifier github réseau confidentialité ip
+look_for_updates.step = Recherche automatique des mises à jour
+
+[settings.button]
+check_for_updates = Rechercher des mises à jour

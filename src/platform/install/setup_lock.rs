@@ -4,8 +4,8 @@
 //! anything. Windows releases it when its holder ends, however it ends.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, GetLastError, HANDLE};
+use windows::Win32::System::Threading::{CreateMutexW, OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
 use windows::core::w;
 
 /// The held mutex, released on drop.
@@ -26,6 +26,22 @@ impl SetupLock {
                 return None;
             }
             Some(SetupLock { mutex })
+        }
+    }
+
+    /// Whether a setup or an uninstaller holds the lock, without taking it: a
+    /// Setup that starts meanwhile is never refused. A lock that cannot be
+    /// read counts as held.
+    pub fn is_held() -> bool {
+        // SAFETY: a static name; the handle is closed at once.
+        unsafe {
+            match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, w!("Local\\Hexway.Setup")) {
+                Ok(mutex) => {
+                    let _ = CloseHandle(mutex);
+                    true
+                }
+                Err(error) => error.code() != ERROR_FILE_NOT_FOUND.to_hresult(),
+            }
         }
     }
 }
@@ -51,7 +67,9 @@ mod tests {
     fn a_second_taker_is_refused_until_the_first_lets_go() {
         let first = SetupLock::take().expect("the lock is free");
         assert!(SetupLock::take().is_none(), "one installer at a time");
+        assert!(SetupLock::is_held());
         drop(first);
+        assert!(!SetupLock::is_held(), "looking never takes it");
         assert!(SetupLock::take().is_some(), "free again once let go");
     }
 }

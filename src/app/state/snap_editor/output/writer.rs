@@ -1,9 +1,8 @@
 //! The editors' outputs and the `snap-edit` worker: jobs handed on, and how
-//! a quit ends them. A quit the person answered waits for every save and
-//! clipboard copy already on its way, within the writers' deadline; a forced
-//! end (Setup's, or a close from outside that finds an editor open, its
-//! edits dropped unasked) forgets what is not written yet, so no file,
-//! history entry or clipboard image follows.
+//! a quit ends them. A quit, the person's or Setup's, waits for every save
+//! and clipboard copy already on its way, within the writers' deadline; a
+//! close from outside that finds an editor open, its edits dropped unasked,
+//! ends the worker at its next chance.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -37,19 +36,6 @@ impl SnapEditors {
                 eprintln!("hexway: the snap-edit worker did not stop before the quit's deadline");
             }
         }
-    }
-
-    /// A forced end: every output, follow and kept image goes unwritten,
-    /// and the worker drops what it was handed.
-    pub(in crate::app::state::snap_editor) fn forget_writes(&mut self) {
-        let outputs = &mut self.outputs;
-        outputs.each.clear();
-        outputs.follows.clear();
-        outputs.flights.clear();
-        outputs.closed.clear();
-        outputs.beside.clear();
-        outputs.outside.borrow_mut().clear();
-        self.signal_stop(true);
     }
 }
 
@@ -98,8 +84,7 @@ mod tests {
     use crate::config::scratch::ScratchDirectory;
     use crate::platform::ImagePixels;
     use crate::screen_tools::Document;
-    use std::sync::mpsc;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     fn image() -> ImagePixels {
         ImagePixels::new(64, 64, vec![0x40; 64 * 64 * 4]).expect("an image")
@@ -107,11 +92,6 @@ mod tests {
 
     fn written(scratch: &ScratchDirectory) -> usize {
         std::fs::read_dir(&scratch.path).expect("read").count()
-    }
-
-    fn names(scratch: &ScratchDirectory) -> Vec<String> {
-        let entries = std::fs::read_dir(&scratch.path).expect("read");
-        entries.map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect()
     }
 
     /// Editors whose worker, telling `notify` of each answer, was handed
@@ -149,24 +129,5 @@ mod tests {
         assert!(editors.owes_writes(), "the copy has not landed: the quit still waits");
         editors.outputs.flights.clear();
         assert!(!editors.owes_writes(), "landed: nothing more is owed");
-    }
-
-    #[test]
-    fn a_forced_end_of_an_edited_editor_drops_its_writes_and_owes_nothing() {
-        let scratch = ScratchDirectory::new("snap_edit_forced_end");
-        // The worker holds after its first answer until the end is forced.
-        let ((answered, first), (go, held)) = (mpsc::channel(), mpsc::channel::<()>());
-        let mut editors = writing(&scratch, 5, move || {
-            let _ = answered.send(());
-            let _ = held.recv();
-        });
-        first.recv_timeout(Duration::from_secs(30)).expect("the first save answered");
-        editors.forget_writes();
-        assert!(!editors.owes_writes(), "nothing is waited for");
-        assert!(editors.outputs.each.is_empty() && editors.outputs.follows.is_empty(), "no output or follow goes on");
-        assert!(editors.outputs.closed.is_empty() && editors.outputs.beside.is_empty(), "no clipboard image or new entry");
-        drop(go);
-        drop(editors);
-        assert_eq!(names(&scratch), ["shot (edited).png"], "the save under way landed whole, no partial, nothing after it");
     }
 }

@@ -16,7 +16,7 @@ mod tests {
     };
     use crate::app::state::timers::surface_timers::{
         ACCOUNT_NAME_TIMER, BALLOON_TIMER, BAR_RETRY_TIMER, CARD_FADED_TIMER, GLASS_TIMER, HOVER_CARD_TIMER, ICON_PACK_TIMER, PEEK_TIMER, SurfaceTick, TRAY_BLINK_TIMER,
-        TRAY_DRAG_REST_TIMER, SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER,
+        TRAY_DRAG_REST_TIMER, SUBMENU_HOVER_TIMER, TRAY_MENU_TIMER, UPDATE_TIMER,
     };
     use crate::app::state::timers::tool_timers::{
         CLIPBOARD_BOARD_TIMER, CLIPBOARD_PASTE_TIMER, CLIPBOARD_SAVE_TIMER, HISTORY_UNDO_TIMER, RECORDING_TIMER, ToolTick,
@@ -24,7 +24,8 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 64] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 65] = [
+        (UPDATE_TIMER, TimerTick::Surface(SurfaceTick::Update)),
         (GLASS_TIMER, TimerTick::Surface(SurfaceTick::Glass)),
         (PEEK_TIMER, TimerTick::Surface(SurfaceTick::Peek)),
         (BAR_RETRY_TIMER, TimerTick::Surface(SurfaceTick::BarRetry)),

@@ -46,6 +46,8 @@ pub(in crate::app::state) const BAR_RETRY_TIMER: TimerId = TimerId(72);
 /// The one-shot wait before the next try at lost glass, or before glass no
 /// longer wanted lets its compositor go.
 pub(in crate::app::state) const GLASS_TIMER: TimerId = TimerId(76);
+/// The one-shot wait before the update's card counts on, or goes.
+pub(in crate::app::state) const UPDATE_TIMER: TimerId = TimerId(90);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +74,8 @@ pub(in crate::app::state) enum SurfaceTick {
     BarRetry,
     /// Glass is due another try, or its end.
     Glass,
+    /// The update's card has a second to count, or was up long enough.
+    Update,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -89,6 +93,7 @@ pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick>
         PEEK_TIMER => Some(SurfaceTick::Peek),
         BAR_RETRY_TIMER => Some(SurfaceTick::BarRetry),
         GLASS_TIMER => Some(SurfaceTick::Glass),
+        UPDATE_TIMER => Some(SurfaceTick::Update),
         _ => None,
     }
 }

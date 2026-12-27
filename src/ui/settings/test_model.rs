@@ -61,6 +61,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         routine_running: false,
         installed: false,
         licences: Default::default(),
+        updates: None,
         bar_screens: vec![SCREEN.to_owned()],
         windows_language: "English".to_owned(),
         screens: Vec::new(),

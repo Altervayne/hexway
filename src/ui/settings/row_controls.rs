@@ -155,6 +155,7 @@ impl SettingsView {
             }
             Control::Lines => self.draw_lines(context, palette, row, bounds)?,
             Control::Note | Control::Door(_) => {}
+            Control::Updates => self.draw_update_buttons(context, palette, bounds)?,
             Control::Value => self.draw_row_value(context, palette, id, bounds)?,
             Control::Confirm(_) if self.confirms(id) => self.draw_inline_confirm(context, palette, id, bounds)?,
             Control::Confirm(label) => {

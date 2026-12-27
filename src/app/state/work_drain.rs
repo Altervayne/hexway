@@ -40,6 +40,7 @@ impl AppState {
         self.drain_agenda();
         self.drain_module_history();
         self.drain_hexboard_store();
+        self.drain_update_work();
         self.deliver_pasted_text();
     }
 

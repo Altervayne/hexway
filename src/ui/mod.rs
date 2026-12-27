@@ -30,6 +30,7 @@ mod small_on_glass_tests;
 mod snap_editor;
 mod start;
 mod status;
+mod update;
 mod widget;
 mod widgets;
 
@@ -159,8 +160,8 @@ pub use instruments::loupe::LoupeShown;
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,
-    InstallerView, LeftBehind, LinkMissing, LinksMissing, ModulesUndone, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
-    installer_caption_buttons, installer_height,
+    InstallerView, LeftBehind, LinkMissing, LinksMissing, ModulesUndone, NoUpdate, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
+    installer_caption_buttons, installer_height, begin_unasked,
 };
 pub use installer::ModuleOffer;
 pub use hover_card::{
@@ -169,6 +170,12 @@ pub use hover_card::{
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS, PreviewSource};
 pub use settings::copy as settings_copy;
+pub use settings::UpdatesFacts;
+pub use update::{
+    CardFace, CardShown, CheckFailure, DETAILS_TITLE as UPDATE_DETAILS_TITLE, DetailsFace, UPDATE_CARD_SIZE, UpdateAct, UpdateCard,
+    UpdateCommand, UpdateEvent, UpdateFailure, UpdateLine, UpdateMoment, UpdateState, UpdateWait, Updated, card_face, details_face,
+    details_size, line_words, update_line_size,
+};
 pub use widget::{AppMenuPart, Needs, QuickAction, WidgetAction};
 pub use widgets::MediaPart;
 pub use widgets::{ClockReading, StartPicture, WorldReading};

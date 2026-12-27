@@ -21,7 +21,7 @@ use crate::platform::{SystemCommand, WindowHandle, double_click_time};
 use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, MODULES_HISTORY_TITLE, SNAP_EDITOR_TITLE};
 use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{
-    CONVERTER_TITLE, FlyoutKind, FlyoutRow, MenuAction, ModuleLogo, WindowButtonHit, WindowFlyout, WindowSlot,
+    CONVERTER_TITLE, UPDATE_DETAILS_TITLE, FlyoutKind, FlyoutRow, MenuAction, ModuleLogo, WindowButtonHit, WindowFlyout, WindowSlot,
 };
 
 impl AppState {
@@ -56,6 +56,7 @@ impl AppState {
             OwnWindow::Pane(Pane::ColourHistory) => HISTORY_TITLE,
             OwnWindow::Pane(Pane::Converter) => CONVERTER_TITLE,
             OwnWindow::Pane(Pane::ModulesHistory) => MODULES_HISTORY_TITLE,
+            OwnWindow::Pane(Pane::Update) => UPDATE_DETAILS_TITLE,
             OwnWindow::SnapEditor(_) => SNAP_EDITOR_TITLE,
         };
         self.catalog().text(title).to_owned()
@@ -173,7 +174,7 @@ impl AppState {
 fn pane_logo(pane: Pane) -> Option<ModuleLogo> {
     match pane {
         Pane::ColourHistory => Some(ModuleLogo::Hexpick),
-        Pane::Settings | Pane::Record | Pane::Converter | Pane::ModulesHistory => None,
+        Pane::Settings | Pane::Record | Pane::Converter | Pane::ModulesHistory | Pane::Update => None,
     }
 }
 
@@ -190,7 +191,7 @@ mod tests {
     #[test]
     fn each_pane_button_draws_its_logo() {
         assert_eq!(pane_logo(Pane::ColourHistory), Some(ModuleLogo::Hexpick));
-        for pane in [Pane::Settings, Pane::Record, Pane::Converter, Pane::ModulesHistory] {
+        for pane in [Pane::Settings, Pane::Record, Pane::Converter, Pane::ModulesHistory, Pane::Update] {
             assert_eq!(pane_logo(pane), None, "{pane:?}: Hexway's own");
         }
     }

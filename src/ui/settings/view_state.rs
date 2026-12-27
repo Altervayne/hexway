@@ -64,6 +64,7 @@ impl SettingsView {
             Page::ColourHistory => Regions::history(self.size),
             Page::Converter => Regions::converter(self.size),
             Page::ModulesHistory => Regions::modules_history(self.size),
+            Page::Update => self.update_regions(),
             _ => Regions::of(self.size),
         }
     }

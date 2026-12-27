@@ -52,6 +52,9 @@ windows = { version = "0.62", features = [
     # does it, the session and its apps kept running. `WTSRegisterSessionNotification`
     # on the host: a lock or a switch stops a recording.
     "Win32_System_RemoteDesktop",
+    # `CreateToolhelp32Snapshot`: only Setup uses it, to look for running
+    # copies of Hexway, in any session, before it changes their files.
+    "Win32_System_Diagnostics_ToolHelp",
     # -- The account --
     # `GetUserNameExW`: the display name Windows keeps for the signed-in
     # account, for Start's footer.
@@ -162,6 +165,10 @@ windows = { version = "0.62", features = [
     # The network list manager: whether Windows reaches the internet, the
     # connected network's kind and name, and its change events.
     "Win32_Networking_NetworkListManager",
+    # -- Updates --
+    # WinHTTP, the one way Hexway itself goes online: only to look for updates
+    # and to download them.
+    "Win32_Networking_WinHttp",
     # `Windows.Devices.Radios`: the Wi-Fi and Bluetooth radios' state, their
     # change events, and turning them on and off.
     "Devices_Radios",

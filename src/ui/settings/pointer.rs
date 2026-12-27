@@ -1,8 +1,7 @@
 //! The pointer in the settings window: what it rests on, a press and the
-//! release that makes it a click, the wheel, the scroll thumb and a side
-//! panel item being dragged. A target answers only within its own region, so a row
-//! scrolled under the title bar is never clicked through it. A press away
-//! from a field being typed in applies what was typed.
+//! release that makes it a click, the wheel, the scroll thumb and a side panel
+//! item being dragged. A target answers only within its own region, so never
+//! through the title bar. A press away from a field applies what was typed.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -145,6 +144,7 @@ impl SettingsView {
                     LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height }
                 }
                 target if in_sheet(*target) => LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height },
+                Target::Update(_) if self.is_update_window() => regions.status,
                 Target::Search | Target::Nav(_) | Target::Fold(_) => regions.rail,
                 Target::Crumb(_) | Target::HeaderAction => regions.header,
                 Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::Done => {

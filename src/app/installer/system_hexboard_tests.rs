@@ -14,8 +14,9 @@ use super::module_run::{ModuleRun, RunPrograms, is_installed, module_wish};
 use super::module_settle::HexboardPlaces;
 use super::steps::{RunEnd, SetupHands, SwapFailure, run_install};
 use super::system_module_tests::{NEITHER, entries, install, record_of, setting_and_folder};
+use super::scratch_key_harness::{SCRATCH_ROOT, ScratchKey};
 use super::system_run_harness::{
-    ScratchHands, ScratchKey, SCRATCH_ROOT, hands_for, hexboard_places, installed, job_for, names_in, outside, payload, report,
+    ScratchHands, hands_for, hexboard_places, installed, job_for, names_in, outside, payload, report, updated,
 };
 use crate::app::install_folder::trusted_record_against;
 use crate::app::start_with_windows::SignInReadings;
@@ -84,7 +85,8 @@ fn it_is_added_kept_and_taken_away_with_no_file_and_no_entry() {
     let (setting, folder) = setting_and_folder(&scratch);
     for (version, ticks, listed) in [("1.4.0", BOARD_ONLY, true), ("1.4.1", BOARD_ONLY, true), ("1.4.1", BOARD_ONLY, true), ("1.4.1", NEITHER, false)] {
         let (_, record) = install(&scratch, ADD_KEY, (&setting, &folder), (version, ticks));
-        assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "{version}: no file placed or missed");
+        let left = if version == "1.4.0" { installed } else { updated };
+        assert_eq!(names_in(&folder), left(&["hexway.exe", "install.ini"]), "{version}: no file placed or missed");
         assert_eq!(entries(&scratch), ["Hexway.lnk"]);
         assert!(!record.interrupted());
         let board = record_of(&record, "hexboard");

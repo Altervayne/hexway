@@ -38,6 +38,7 @@ impl EffectiveSettings {
             tray,
             history,
             keys,
+            updates,
             account,
             motion,
             language,
@@ -71,6 +72,7 @@ impl EffectiveSettings {
             && *tray == other.tray
             && *history == other.history
             && *keys == other.keys
+            && *updates == other.updates
             && *account == other.account
             && *motion == other.motion
             && *language == other.language

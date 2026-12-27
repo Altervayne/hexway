@@ -12,7 +12,7 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
 // -- Crate Imports --
-use super::facts::SetupFacts;
+use super::facts::{PREVIOUS, SetupFacts};
 use super::folder_rules::FolderPlaces;
 use super::job::InstallJob;
 use super::link_plan::{commit_step, link_plan};
@@ -20,10 +20,11 @@ use super::module_run::RunPrograms;
 use super::module_settle::HexboardPlaces;
 use super::outside_places::OutsidePlaces;
 use super::payload::PayloadProgram;
+use super::run_record::Answers;
 use super::setup_report::{REPORT_FILE_NAME, SetupReport};
 use super::sign_in::SignIn;
 use super::steps::{
-    Answer, LinksWritten, QuitAnswer, RunEnd, Running, SetupHands, StageFailure, SwapFailure, run_install,
+    Answer, LeftRunning, LinksWritten, Opening, QuitAnswer, RunEnd, Running, SetupHands, StageFailure, SwapFailure, run_install,
 };
 use super::system_hands::SystemHands;
 use super::test_program::test_program;
@@ -33,39 +34,12 @@ use crate::app::start_with_windows::sign_in_harness::FakeSignIn;
 use crate::app::uninstall::scratch_harness::ScratchFolder;
 use crate::config::{LICENCE_FILES, VersionChange};
 use crate::sha256::sha256_hex;
-use crate::platform::{ComApartment, WorkerPoster, remove_apps_entry};
-use crate::ui::{FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
-
-/// Keys no one else uses.
-pub(super) const SCRATCH_ROOT: &str = r"Software\HexwayTestScratchSetupRun";
-
-/// A scratch Installed apps key under the current user's hive, its root
-/// removed when the test begins and again when it ends, even when an
-/// assertion fails.
-pub(super) struct ScratchKey(pub(super) String);
-
-impl ScratchKey {
-    pub(super) fn new(key: &str) -> ScratchKey {
-        assert!(Self::root_of(key).starts_with(SCRATCH_ROOT), "{key} is not under a scratch root");
-        let _ = remove_apps_entry(Self::root_of(key));
-        ScratchKey(key.to_owned())
-    }
-
-    /// The scratch root above `key`, the whole of what a test writes.
-    fn root_of(key: &str) -> &str {
-        key.rsplit_once('\\').map_or(key, |(root, _)| root)
-    }
-}
-
-impl Drop for ScratchKey {
-    fn drop(&mut self) {
-        let _ = remove_apps_entry(Self::root_of(&self.0));
-    }
-}
+use crate::platform::{ComApartment, WorkerPoster};
+use crate::ui::{Busy, FinishProblem, FolderRefusal, ModulesUndone, ProgressStep, RunFailure};
 
 /// Setup's own hands, with what reaches the running Hexways and the
 /// settings held back, and the save points asked for.
-pub(super) struct ScratchHands(pub(super) SystemHands, pub(super) Vec<VersionChange>);
+pub(super) struct ScratchHands(pub(super) SystemHands, pub(super) Vec<VersionChange>, pub(super) Opening);
 
 impl SetupHands for ScratchHands {
     fn report(&mut self, step: ProgressStep) {
@@ -77,8 +51,11 @@ impl SetupHands for ScratchHands {
     fn wait_while_asked(&mut self) {
         self.0.wait_while_asked();
     }
-    fn ask(&mut self, _failure: RunFailure) -> Answer {
-        Answer::Stop
+    fn forget_stop(&mut self) {
+        self.0.forget_stop();
+    }
+    fn ask(&mut self, failure: RunFailure) -> Answer {
+        if failure == RunFailure::DoesNotStart { Answer::PutBack } else { Answer::Stop }
     }
     fn prepare_folder(&mut self) -> Result<(), FolderRefusal> {
         self.0.prepare_folder()
@@ -103,6 +80,13 @@ impl SetupHands for ScratchHands {
     }
     fn quit_hexways(&mut self, _end: bool) -> QuitAnswer {
         QuitAnswer::Ended
+    }
+    fn wait_for_asked(&mut self) {}
+    fn busy(&mut self) -> Option<Busy> {
+        None
+    }
+    fn left_running(&mut self, _patient: bool) -> LeftRunning {
+        LeftRunning::Nothing
     }
     fn settle_taskbar(&mut self) {}
     fn settle_taskbar_once(&mut self) {}
@@ -147,9 +131,20 @@ impl SetupHands for ScratchHands {
     fn start_new(&mut self) -> Result<(), FinishProblem> {
         Ok(())
     }
+    fn wait_for_start(&mut self) -> Opening {
+        self.2
+    }
     fn clean_up(&mut self) {
         self.0.clean_up();
     }
+    fn keep_previous(&mut self) {
+        self.0.keep_previous();
+    }
+    fn put_old_back(&mut self) -> bool {
+        self.0.put_old_back()
+    }
+    fn put_settings_back(&mut self) {}
+    fn skip_new_version(&mut self) {}
 }
 
 /// A whole program of many pieces at `version`, with `extra` bytes after it
@@ -200,6 +195,7 @@ pub(super) fn job_for(facts: &SetupFacts) -> InstallJob {
     InstallJob {
         flow: facts.flow,
         running: false,
+        update: false,
         version_change: facts.version_change,
         sign_in: SignIn::Leave,
         links,
@@ -223,12 +219,13 @@ pub(super) fn hands_for(
         poster: WorkerPoster::nowhere(),
         answers,
         stop: Arc::new(AtomicBool::new(false)),
+        closed: Arc::new(AtomicBool::new(false)),
         asked: Arc::new(AtomicBool::new(false)),
     };
     let report = SetupReport::new(&outside.temp, format!("hexway: Setup {}", programs.hexway.version));
-    let mut hands = SystemHands::new(programs, facts, link, None, job.links, outside, report);
+    let mut hands = SystemHands::new(programs, facts, link, Answers::default(), job.links, outside, report);
     hands.sign_in = Box::new(FakeSignIn::default());
-    ScratchHands(hands, Vec::new())
+    ScratchHands(hands, Vec::new(), Opening::Started)
 }
 
 /// Run `job` for `payload` alone over `facts` through Setup's hands on
@@ -282,6 +279,12 @@ pub(super) fn installed(files: &[&str]) -> Vec<String> {
     let mut names: Vec<String> = LICENCE_FILES.iter().chain(files).map(|name| (*name).to_owned()).collect();
     names.sort();
     names
+}
+
+/// The same after a change of version nobody saw start: the version before is
+/// kept beside it.
+pub(super) fn updated(files: &[&str]) -> Vec<String> {
+    installed(&[files, &[PREVIOUS]].concat())
 }
 
 /// A scratch folder `name` under `scratch`, made.

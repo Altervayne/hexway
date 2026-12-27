@@ -51,6 +51,8 @@ pub enum Page {
     ColourHistory,
     Converter,
     ModulesHistory,
+    /// The window with a version's notes: on no rail, found by no search.
+    Update,
 }
 
 impl Page {
@@ -100,7 +102,7 @@ impl Page {
             Page::Hexspan => copy::GROUP_HEXSPAN,
             Page::Hexboard => copy::GROUP_HEXBOARD,
             Page::Setup => copy::PAGE_SETUP,
-            Page::About => copy::PAGE_ABOUT,
+            Page::About | Page::Update => copy::PAGE_ABOUT,
             Page::Colours => copy::PAGE_COLOURS,
             Page::StartButton => copy::PAGE_START_BUTTON,
             Page::Tray => copy::PAGE_TRAY,
@@ -131,7 +133,7 @@ impl Page {
             Page::ModulesHistory => &crate::ui::glyphs::history_glyphs::HISTORY,
             Page::Setup => &glyph_set::PAGE,
             Page::Taskbar => &glyph_settings::TASKBAR,
-            Page::About => &glyph_edit::EXTERNAL,
+            Page::About | Page::Update => &glyph_edit::EXTERNAL,
             Page::Colours | Page::StartButton => &glyph_edit::PENCIL,
         }
     }

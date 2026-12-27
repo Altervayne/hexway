@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex};
 
 // -- Crate Imports --
 use super::steps::{
-    DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands, UninstallReport,
+    DataFolder, FolderEnd, LinkPlace, ProgramNames, SignInStart, UninstallHands, UninstallReport,
 };
+use crate::app::quit_programs::ProgramsQuit;
 use crate::app::takeover::Settled;
 use crate::platform::{WorkerMessage, WorkerPoster};
 use crate::ui::ProgressStep;
@@ -47,7 +48,7 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.read_names()
     }
 
-    fn quit_running_hexways(&mut self) -> QuitAnswer {
+    fn quit_running_hexways(&mut self) -> ProgramsQuit {
         self.reach(ProgressStep::Close);
         self.hands.quit_running_hexways()
     }
@@ -84,6 +85,10 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
 
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String> {
         self.hands.remove_staged_copies(names)
+    }
+
+    fn clear_update(&mut self) {
+        self.hands.clear_update();
     }
 
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {

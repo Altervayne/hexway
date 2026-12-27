@@ -21,13 +21,15 @@ pub enum InstallerFlow {
     Uninstall,
 }
 
-/// What a running Hexway is busy with that quitting it ends, the first that
-/// applies.
+/// What a running Hexway is busy with, the first that applies: what a quit
+/// waits for, then what it ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Busy {
-    /// A recording, which stops and keeps its video.
+    /// A recording, which the person stops first.
     Recording,
-    /// A Hexsnap editor with edits not saved, which the quit loses.
+    /// A Hexsnap editor exporting a video.
+    Exporting,
+    /// A Hexsnap editor with edits not saved.
     UnsavedEdit,
     Routine,
     Trial,
@@ -37,6 +39,7 @@ pub enum Busy {
 
 pub use super::folder_refusal::{FolderRefusal, FolderRefused};
 pub use super::tools_page::ModuleOffer;
+pub use super::uninstall_end::{LeftBehind, SettingsEnd, TaskbarEnd};
 
 /// What the pages say, found before the first one shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -70,6 +73,14 @@ pub struct InstallerFacts {
     pub free: Option<u64>,
     /// The drive has less free than the install takes.
     pub space_short: bool,
+    /// Hexway itself started Setup, for an update.
+    pub updating: bool,
+    /// What the install's record says of looking for updates; none when no
+    /// Setup asked yet.
+    pub updates_answer: Option<bool>,
+    /// The version kept beside the installed one, which has not proved itself
+    /// since its update: it can be put back.
+    pub way_back: Option<String>,
     /// Setup runs elevated, and refuses.
     pub elevated: bool,
     /// An install stopped half way, and this one finishes it.
@@ -129,6 +140,22 @@ impl ProgressStep {
 pub enum RunFailure {
     /// The running Hexway did not quit in time; nothing changed.
     NotQuitting,
+    /// It records, exports a video or holds edits not saved: it runs on.
+    Unsaved(Busy),
+    /// One with such work answers nothing, a second time in a row.
+    NotAnswering(Busy),
+    /// An update met a Hexway busy with something no quit waits for.
+    Busy(Busy),
+    /// Hexway runs from the install in another session of this account.
+    OtherSession,
+    /// A program of the install may run where Windows does not say.
+    MaybeRunning,
+    /// The version an update installed ended before it had started.
+    DoesNotStart,
+    /// The version before is back in its place; whether it opened.
+    WentBack { opened: bool },
+    /// It could not be put back.
+    NotPutBack,
     /// Another task still puts the taskbar back, or Windows did not confirm it.
     TaskbarBusy { goes_on_next: bool },
     TaskbarUnchecked { goes_on_next: bool },
@@ -154,6 +181,16 @@ pub struct RunProgress {
     /// The first step from which the run can no longer be stopped.
     pub lock_from: usize,
     pub failure: Option<RunFailure>,
+}
+
+/// Why a Setup that Hexway started has nothing to update.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoUpdate {
+    /// This version is installed already.
+    Same,
+    /// The installed one is newer.
+    Newer,
+    NotInstalled,
 }
 
 /// Why Hexway did not open at the end.
@@ -221,42 +258,16 @@ pub struct FinishCase {
     pub modules: ModulesUndone,
 }
 
-/// Where the person's settings are after an uninstall.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SettingsEnd {
-    Kept,
-    Recycled,
-    /// The folders the Recycle Bin would not take, which stay.
-    NotRecycled(Vec<String>),
-}
-
-/// What an uninstall did to the Windows taskbar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TaskbarEnd {
-    /// It had never been hidden: nothing is said.
-    Unchanged,
-    Back,
-    /// It is back, but its auto-hide could not be put back as it was.
-    AutoHideNotBack,
-}
-
-/// What an uninstall left as it was, beyond the settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct LeftBehind {
-    /// The install folder, when it stays: it holds files Hexway did not
-    /// put there, or links it never follows.
-    pub folder: Option<String>,
-    /// Start with Windows runs another program, left alone.
-    pub other_sign_in: bool,
-    /// Hexboard's settings, which stay, still say to record.
-    pub recording: bool,
-}
-
 /// The page shown.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InstallerPage {
     /// The payload failed its check: nothing can be installed.
     Damaged,
+    /// The installed version has not started since its update, and the one
+    /// before is still kept: put it back, or go on.
+    WayBack,
+    /// Hexway asked for an update that Setup has nothing to do for.
+    NoUpdate(NoUpdate),
     /// The page the run starts from: install, update, repair, older, or the
     /// uninstaller's.
     First,

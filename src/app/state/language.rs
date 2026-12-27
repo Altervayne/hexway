@@ -127,6 +127,7 @@ impl AppState {
         self.retitle_settings_window();
         self.refresh_window_lists();
         self.refresh_settings_window();
+        self.follow_update();
     }
 }
 

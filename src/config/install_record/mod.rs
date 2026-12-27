@@ -2,8 +2,9 @@
 //! install placed in that folder. `[install]` holds the record's schema, the
 //! folder it was written for, the installed version, when it was installed
 //! and last updated, the language Setup showed when the person chose another
-//! than Windows', the modules a finished Setup put before the person, and,
-//! while an install is under way, `installing` with the version it places;
+//! than Windows', their answer on looking for updates, the modules a finished
+//! Setup put before the person, and, while an install is under way,
+//! `installing` with the version it places;
 //! `[program.<token>]` holds each program's version, the settings schema it
 //! writes, its files, its Start menu entries and desktop shortcut (each
 //! absent when there is none) and its SHA-256. A module that is part of
@@ -47,6 +48,7 @@ use super::decode::decode;
 use super::ini::{IniDocument, parse};
 use super::settings::read_settings_bytes;
 use super::state_file::parse_instant;
+use super::values::parse_bool;
 
 /// The record's file name, inside the install folder.
 pub const INSTALL_RECORD_FILE_NAME: &str = "install.ini";
@@ -66,6 +68,7 @@ const KEY_INSTALLED_AT: &str = "installed_at";
 const KEY_UPDATED_AT: &str = "updated_at";
 const KEY_INSTALLING: &str = "installing";
 const KEY_LANGUAGE: &str = "language";
+const KEY_LOOK_FOR_UPDATES: &str = "look_for_updates";
 const KEY_MODULES_OFFERED: &str = "modules_offered";
 const KEY_FOLDER: &str = "folder";
 const KEY_SETTINGS_SCHEMA: &str = "settings_schema";
@@ -96,6 +99,9 @@ pub struct InstallRecord {
     /// shows: Hexway takes it on its first run, and writes it with the
     /// first settings it saves.
     pub language: Option<String>,
+    /// The person's answer in Setup on looking for updates; none when no Setup
+    /// asked yet. Hexway takes it into its settings once.
+    pub look_for_updates: Option<bool>,
     /// The tokens of the modules a finished Setup put before the person to add
     /// or leave out; a record of an older Setup has none.
     pub modules_offered: Vec<String>,
@@ -227,6 +233,7 @@ fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
         updated_at: install(KEY_UPDATED_AT).and_then(|text| parse_instant(&text)),
         installing: install(KEY_INSTALLING).filter(|text| !text.is_empty()),
         language: install(KEY_LANGUAGE).filter(|text| !text.is_empty()),
+        look_for_updates: install(KEY_LOOK_FOR_UPDATES).and_then(|text| parse_bool(&text).ok()),
         modules_offered: install(KEY_MODULES_OFFERED).map(|text| tokens_in(&text)).unwrap_or_default(),
         programs,
     };

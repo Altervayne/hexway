@@ -21,7 +21,8 @@ use windows::Win32::System::Threading::{
     QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, PostMessageW, RegisterWindowMessageW,
+    AllowSetForegroundWindow, ChangeWindowMessageFilterEx, GetWindowThreadProcessId, IsHungAppWindow, MSGFLT_ALLOW,
+    PostMessageW, RegisterWindowMessageW,
 };
 use windows::core::{PWSTR, w};
 
@@ -112,10 +113,19 @@ impl RunningHexway {
         self.process.is_some()
     }
 
-    /// Post the request. Returns whether it was posted.
+    /// Post the request, and let the program come forward: one that holds
+    /// work not saved stays and shows it. Returns whether it was posted.
     pub fn ask_to_quit(&self) -> bool {
-        // SAFETY: only posts; never waits on the other process.
-        unsafe { PostMessageW(Some(self.host), quit_for_setup_message(), WPARAM(0), LPARAM(0)) }.is_ok()
+        let mut process_id = 0;
+        // SAFETY: reads the window's owner, then only grants and posts;
+        // never waits on the other process.
+        unsafe {
+            GetWindowThreadProcessId(self.host, Some(&mut process_id));
+            if process_id != 0 {
+                let _ = AllowSetForegroundWindow(process_id);
+            }
+            PostMessageW(Some(self.host), quit_for_setup_message(), WPARAM(0), LPARAM(0)).is_ok()
+        }
     }
 
     /// The program it runs from, as its process names it.
@@ -134,6 +144,14 @@ impl RunningHexway {
     pub fn busy_marks(&self) -> u32 {
         // Read under the name its own program writes them by.
         busy_mark(&self.identity, self.host)
+    }
+
+    /// Whether its window has taken no message for a while: it will not answer
+    /// the request.
+    pub fn hung(&self) -> bool {
+        // SAFETY: reads what Windows keeps of the window's thread; never sends
+        // to it.
+        unsafe { IsHungAppWindow(self.host) }.as_bool()
     }
 
     /// End its process at once. Only on the person's explicit choice: what

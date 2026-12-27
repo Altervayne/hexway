@@ -68,7 +68,7 @@ pub(in crate::ui) fn row_text(
     let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
         .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog))
         .or_else(|| super::shortcut_list::row_words(model, spec.id, catalog));
-    let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog);
+    let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog).or_else(|| super::update_page::help(model, spec.id, catalog));
     let start_button_words = super::colours::start_button_help(model, spec.id, catalog);
     let label = match (spec.id, spec.label) {
         (RowId::HiveHotkey(index), _) if page != Page::Record => model

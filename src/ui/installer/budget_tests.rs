@@ -14,7 +14,7 @@ use super::confirm::{ConfirmId, confirm_words};
 use super::footer::language_choices;
 use super::model::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NotOpened, ProgressStep, RunFailure,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, ModuleOffer, ModulesUndone, NoUpdate, NotOpened, ProgressStep, RunFailure,
     RunProgress, SettingsEnd, TaskbarEnd,
 };
 use super::page::{Choices, FooterStart, page_spec};
@@ -83,17 +83,23 @@ fn every_model() -> Vec<InstallerModel> {
         busy: Some(Busy::KeepOrRevert),
         bluetooth_guard: true,
         download_page: true,
+        way_back: Some("1.10.8".to_owned()),
         ..InstallerFacts::default()
     };
     let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::ShortcutsUpdate, ProgressStep::Reopen];
     let progress = |index, failure| InstallerPage::Progress(RunProgress { steps: steps.clone(), index, fraction: 0.4, lock_from: 3, failure });
-    let mut pages = vec![InstallerPage::Damaged, InstallerPage::First, progress(1, None), progress(3, None)];
+    let mut pages = vec![InstallerPage::Damaged, InstallerPage::WayBack, InstallerPage::First, progress(1, None), progress(3, None)];
     let mut placing = steps.clone();
     placing[3] = ProgressStep::Placing;
     pages.push(InstallerPage::Progress(RunProgress { steps: placing, index: 3, fraction: 0.4, lock_from: 3, failure: None }));
-    for failure in [RunFailure::NotQuitting, RunFailure::InUse, RunFailure::SavePoint, RunFailure::DiskFull, RunFailure::Other] {
-        pages.push(progress(2, Some(failure)));
-    }
+    let kinds = [Busy::Recording, Busy::Exporting, Busy::UnsavedEdit, Busy::Routine, Busy::Trial, Busy::Bluetooth];
+    let mut failures = vec![RunFailure::NotQuitting, RunFailure::InUse, RunFailure::SavePoint, RunFailure::DiskFull, RunFailure::Other];
+    failures.extend([RunFailure::OtherSession, RunFailure::DoesNotStart, RunFailure::NotPutBack]);
+    failures.extend([RunFailure::MaybeRunning, RunFailure::NotAnswering(Busy::UnsavedEdit)]);
+    failures.extend([true, false].map(|opened| RunFailure::WentBack { opened }));
+    failures.extend(kinds.into_iter().flat_map(|busy| [RunFailure::Unsaved(busy), RunFailure::Busy(busy)]));
+    pages.extend(failures.into_iter().map(|failure| progress(2, Some(failure))));
+    pages.extend([NoUpdate::Same, NoUpdate::Newer, NoUpdate::NotInstalled].map(InstallerPage::NoUpdate));
     let problems = [
         None,
         Some(FinishProblem::Breakaway),
@@ -161,6 +167,7 @@ fn every_choice() -> Choices {
         desktop: false,
         start_with_windows: true,
         open_now: true,
+        look_for_updates: false,
         remove_settings: true,
         sheet: true,
         fresh_links: None,

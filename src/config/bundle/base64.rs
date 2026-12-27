@@ -36,7 +36,7 @@ fn digit_of(byte: u8) -> Option<u8> {
 }
 
 /// The bytes `text` holds as base64, or `None` when it is not base64.
-pub(super) fn decode_base64(text: &str) -> Option<Vec<u8>> {
+pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     let text = text.trim().as_bytes();
     if text.len() % 4 != 0 {
         return None;

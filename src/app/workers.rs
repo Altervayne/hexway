@@ -21,6 +21,7 @@ use super::state::{
     AgendaWorker, AppMenusWorker, AppsWorker, Arranger, IconCacheWorker, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
     NetworkWorker, SetupIoWorker, SignInWorker, SoundWorker, WindowFactsWorker,
 };
+use super::update::UpdateWorker;
 use crate::platform::FolderWatcher;
 
 // ##########
@@ -164,6 +165,8 @@ pub struct WorkerSupervisor {
     pub indicators: Option<IndicatorsWorker>,
     /// Copies files for the shelf, started with the first that needs it.
     pub shelf_copies: Option<ShelfCopier>,
+    /// Asks for a newer Hexway, downloads its Setup and starts it.
+    pub update: Option<UpdateWorker>,
 }
 
 impl WorkerSupervisor {
@@ -189,6 +192,7 @@ impl WorkerSupervisor {
             network: None,
             indicators: None,
             shelf_copies: None,
+            update: None,
         }
     }
 }

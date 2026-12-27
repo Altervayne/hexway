@@ -18,6 +18,7 @@ pub(super) const RECORD_SLOT_KEY: u64 = 0x4845_5857_4159_4544;
 pub(super) const HISTORY_SLOT_KEY: u64 = 0x4845_5857_4159_4849;
 pub(super) const CONVERTER_SLOT_KEY: u64 = 0x4845_5857_4159_434F;
 pub(super) const MODULES_SLOT_KEY: u64 = 0x4845_5857_4159_4D48;
+pub(super) const UPDATE_SLOT_KEY: u64 = 0x4845_5857_4159_5550;
 
 /// The button key of `pane`'s window.
 pub(super) fn pane_slot_key(pane: Pane) -> u64 {
@@ -27,6 +28,7 @@ pub(super) fn pane_slot_key(pane: Pane) -> u64 {
         Pane::ColourHistory => HISTORY_SLOT_KEY,
         Pane::Converter => CONVERTER_SLOT_KEY,
         Pane::ModulesHistory => MODULES_SLOT_KEY,
+        Pane::Update => UPDATE_SLOT_KEY,
     }
 }
 

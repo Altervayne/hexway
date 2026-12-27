@@ -51,6 +51,10 @@ pub(in crate::app) enum Reply {
 pub(in crate::app) trait InstallerDriver {
     /// Carry out what the person asked.
     fn act(&mut self, action: InstallerAction) -> Reply;
+    /// The window is made and about to show: what it begins with.
+    fn opened(&mut self) -> Reply {
+        Reply::Nothing
+    }
     /// The worker reported: what to show now.
     fn on_report(&mut self) -> Reply;
     /// The person is asked whether to stop: the run waits at its commit
@@ -131,6 +135,8 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
     };
     host.view.set_size(logical_size(physical, dpi));
     host.icon.follow(handle, dpi, &host.render_device);
+    let reply = host.driver.opened();
+    host.answer(reply);
     host.draw();
     host.window.window().show_activated();
     run_message_loop(&mut host)?;

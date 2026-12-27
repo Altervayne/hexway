@@ -97,6 +97,7 @@ impl AppState {
         };
         self.hand_to_writer(committed);
         self.keep_carried_language();
+        self.keep_updates_answer();
         self.refresh_settings_window();
         self.with_view(|view| view.go_to(Page::Appearance));
     }

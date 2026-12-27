@@ -59,8 +59,8 @@ fn a_fresh_install_shows_where_it_goes_and_start_with_windows_follows_another_co
     assert_eq!(page.heading, "Install Hexway 1.1.0");
     assert_eq!(page.leads.len(), 2);
     assert!(lines(&page)[0].0.starts_with(r"Installs in C:\Users\Me\AppData\Local\Programs\Hexway (8.7 MB)"));
-    let Some(Part::Check { check, on, below, .. }) = page.card.iter().rev().find(|part| matches!(part, Part::Check { .. })) else {
-        panic!("Start with Windows is the last box: {:?}", page.card);
+    let Some(Part::Check { check, on, below, .. }) = page.card.iter().find(|part| matches!(part, Part::Check { check: CheckId::StartWithWindows, .. })) else {
+        panic!("Start with Windows has its box: {:?}", page.card);
     };
     assert_eq!((*check, *on), (CheckId::StartWithWindows, true));
     assert_eq!(below, &["Start with Windows will open the installed Hexway."], "the value is pointed at this install");
@@ -113,16 +113,16 @@ fn an_update_over_a_busy_hexway_holding_the_taskbar_says_so_in_order() {
 }
 
 #[test]
-fn an_update_over_a_hexway_with_unsaved_edits_says_they_are_lost_in_both_languages() {
+fn an_update_over_a_hexway_with_unsaved_edits_asks_to_save_them_first_in_both_languages() {
     let mut facts = facts();
     facts.running = true;
     facts.busy = Some(Busy::UnsavedEdit);
     let page = spec(&setup(InstallerFlow::Update, InstallerPage::First, facts), Choices::default());
     let last = lines(&page).last().cloned().expect("a busy line");
-    assert_eq!(last, ("Unsaved changes in the Hexsnap editor are lost.".to_owned(), LineLook::Reason));
+    assert_eq!(last, ("Save or close what is open in the Hexsnap editor first.".to_owned(), LineLook::Reason));
     let french = Catalog::bundled("fr").expect("bundled");
     let said = french.text(super::copy::BUSY_UNSAVED_EDIT);
-    assert_eq!(said, "Les modifications non enregistr\u{e9}es de l'\u{e9}diteur Hexsnap sont perdues.");
+    assert_eq!(said, "Enregistrez ou fermez d'abord ce qui est ouvert dans l'\u{e9}diteur Hexsnap.");
 }
 
 #[test]

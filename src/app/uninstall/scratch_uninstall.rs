@@ -9,11 +9,12 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::steps::{
-    DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallChoice, UninstallHands,
+    DataFolder, FolderEnd, LinkPlace, ProgramNames, SignInStart, UninstallChoice, UninstallHands,
     UninstallReport, run_steps,
 };
 use super::system_hands::SystemHands;
 use super::taskbar_stops::TaskbarNotBack;
+use crate::app::quit_programs::ProgramsQuit;
 use crate::app::takeover::Settled;
 use crate::platform::ComApartment;
 
@@ -25,8 +26,8 @@ impl UninstallHands for ScratchHands {
     fn read_names(&mut self) -> ProgramNames {
         self.0.read_names()
     }
-    fn quit_running_hexways(&mut self) -> QuitAnswer {
-        QuitAnswer::Ended
+    fn quit_running_hexways(&mut self) -> ProgramsQuit {
+        ProgramsQuit::Ended
     }
     fn settle_taskbar(&mut self) -> Option<Settled> {
         None
@@ -52,6 +53,8 @@ impl UninstallHands for ScratchHands {
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String> {
         self.0.remove_staged_copies(names)
     }
+    // It is this PC's, not the scratch install's.
+    fn clear_update(&mut self) {}
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
         self.0.remove_shortcut(place, name)
     }

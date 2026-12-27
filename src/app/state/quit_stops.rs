@@ -48,8 +48,8 @@ impl Drop for AppState {
         let mut budget = StopBudget::starting(Instant::now(), setup_asked);
         self.screen_tool.signal_stops();
         // An editor still open here met a close from outside, past the quit's
-        // walk: its edits drop unasked, as on Setup's end.
-        self.snap_editors.signal_stop(setup_asked.is_some() || !self.snap_editors.open.is_empty());
+        // walk: its edits drop unasked.
+        self.snap_editors.signal_stop(!self.snap_editors.open.is_empty());
         if let Some(reader) = &self.entry_edits.reader {
             reader.signal_stop();
         }

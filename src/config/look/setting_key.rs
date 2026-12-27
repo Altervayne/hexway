@@ -129,11 +129,13 @@ pub enum SettingKey {
     AccountLayout,
     /// How large the notch's picture is.
     AccountNotchSize,
+    /// Whether Hexway looks for a newer version by itself.
+    LookForUpdates,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 94] = [
+    pub const ALL: [SettingKey; 95] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -228,12 +230,13 @@ impl SettingKey {
         SettingKey::AccountPictureZoom,
         SettingKey::AccountLayout,
         SettingKey::AccountNotchSize,
+        SettingKey::LookForUpdates,
     ];
 
     /// The keys Reset all leaves as they are: the calendar files name files on
     /// this PC, and the account's name, picture, layout and notch size are
     /// the person's own, which a reset made while sharing the screen must not
-    /// take away.
+    /// take away. Nor the answer on looking for updates.
     pub fn kept_by_reset_all(self) -> bool {
         matches!(
             self,
@@ -244,6 +247,7 @@ impl SettingKey {
                 | SettingKey::AccountPictureZoom
                 | SettingKey::AccountLayout
                 | SettingKey::AccountNotchSize
+                | SettingKey::LookForUpdates
         )
     }
 }

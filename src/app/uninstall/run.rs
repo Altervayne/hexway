@@ -22,6 +22,7 @@ use crate::app::install_folder::{resolved_folder, trusted_record};
 use crate::app::takeover::Settled;
 use crate::config::InstallRecord;
 use crate::platform::{ComApartment, SetupLock, bring_installer_forward, enable_per_monitor_dpi_awareness};
+use crate::ui::Busy;
 
 /// The report an uninstall leaves, in `%TEMP%`.
 const REPORT_FILE_NAME: &str = "hexway-uninstall.txt";
@@ -112,6 +113,15 @@ pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
         }
         Some(UninstallStop::HexwayUnwatched) => {
             "hexway: not uninstalled: a running Hexway cannot be watched closing, so none was asked to".to_owned()
+        }
+        Some(UninstallStop::Unsaved(Busy::Recording)) => {
+            "hexway: not uninstalled: Hexsnap is recording, and nothing was changed".to_owned()
+        }
+        Some(UninstallStop::Unsaved(Busy::Exporting)) => {
+            "hexway: not uninstalled: Hexsnap is exporting a video, and nothing was changed".to_owned()
+        }
+        Some(UninstallStop::Unsaved(_)) => {
+            "hexway: not uninstalled: the Hexsnap editor holds changes not saved, and nothing was changed".to_owned()
         }
         Some(UninstallStop::HexwayRunning) => {
             "hexway: not uninstalled: Hexway did not close, and nothing was changed".to_owned()

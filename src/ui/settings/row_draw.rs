@@ -94,11 +94,13 @@ impl SettingsView {
                 self.draw_wait_mark(context, palette, line_box, waits)?;
                 line_box.left += 20.0;
             }
+            let failed = self.draw_failed_check(context, palette, (row, index == 0), line_box)?;
+            line_box.left += failed.unwrap_or(0.0);
             context.draw_text(
                 line,
                 TextStyle::Caption,
                 line_box,
-                palette.text_secondary,
+                if failed.is_some() { palette.status_critical } else { palette.text_secondary },
                 TextAlignment::Leading,
             )?;
             if index + 1 == row.lead_lines {

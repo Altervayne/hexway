@@ -32,6 +32,9 @@ impl AppState {
         if let Some(instance) = &self.settings_app.modules_window {
             instance.handle.set_title(self.catalog().text(crate::ui::copy::MODULES_HISTORY_TITLE));
         }
+        if let Some(instance) = &self.settings_app.update_window {
+            instance.handle.set_title(self.catalog().text(crate::ui::UPDATE_DETAILS_TITLE));
+        }
     }
 
     /// Whether `window` is the settings window, the editor window or the

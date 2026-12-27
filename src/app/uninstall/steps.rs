@@ -1,18 +1,19 @@
 //! The uninstall's order, apart from Windows and the disk, over hands a test
 //! can fake. Nothing changes until every Hexway has quit and the Windows
-//! taskbar is back: a Hexway that will not quit, or one that still holds the
-//! taskbar, stops it there. A taskbar not free yet, or whose auto-hide
-//! Windows does not confirm, stops it twice at most, so nobody is kept from
-//! uninstalling. Then the kept takeover is cleared, so a stop
-//! further on still leaves it off; the sign-in start goes when it names this
-//! copy; Hexboard's recording is turned off, so an install this uninstall fails to
-//! take away, or a later one, asks before it records; the program files, modules' included, the shortcuts that still name
-//! this install, the data folders when the person asked for that (Hexway's,
-//! then each module's, whose settings Hexway writes too), the Installed apps
-//! entry, when it names this install, and the record last, the entry put back
-//! when the record will not go: the uninstaller acts only on a folder its record
-//! names, so a stop always leaves both, to run it again from Installed apps. Every
-//! step succeeds on what is already gone. A data folder the Recycle Bin
+//! taskbar is back: a Hexway that will not quit, one that records or holds
+//! work not saved, or one that still holds the taskbar, stops it there. A
+//! taskbar not free yet, or whose auto-hide Windows does not confirm, stops it
+//! twice at most, so nobody is kept from uninstalling. Then the kept takeover
+//! is cleared, so a stop further on still leaves it off; the sign-in start goes
+//! when it names this copy; Hexboard's recording is turned off, so an install
+//! this uninstall fails to take away, or a later one, asks before it records;
+//! the program files, modules' included, a Setup an update downloaded, the
+//! shortcuts that still name this install, the data folders when the person
+//! asked for that (Hexway's, then each module's, whose settings Hexway writes
+//! too), the Installed apps entry, when it names this install, and the record
+//! last, the entry put back when the record will not go: the uninstaller acts
+//! only on a folder its record names, so a stop always leaves both, to run it
+//! again from Installed apps. Every step succeeds on what is already gone. A data folder the Recycle Bin
 //! refuses stays, named, and the rest goes on.
 
 // -- Std Imports --
@@ -20,8 +21,10 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use super::taskbar_stops::TaskbarNotBack;
+use crate::app::quit_programs::ProgramsQuit;
 use crate::app::takeover::Settled;
 use crate::config::product_folder_names;
+use crate::ui::Busy;
 
 /// What happens to the person's settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +57,9 @@ pub enum UninstallStop {
     /// A Hexway's process cannot be watched closing (it runs elevated):
     /// none was asked to quit, and nothing was changed.
     HexwayUnwatched,
+    /// One records, exports a video or holds edits not saved: it runs on,
+    /// and nothing was changed.
+    Unsaved(Busy),
     /// A Hexway still holds the Windows taskbar: nothing was changed.
     HolderRuns,
     /// Another Hexway task is still putting the Windows taskbar back, past
@@ -144,17 +150,6 @@ pub(super) struct ProgramNames {
     pub(super) refused: Vec<String>,
 }
 
-/// What asking the running Hexways to quit came to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum QuitAnswer {
-    /// None runs any more.
-    Ended,
-    /// One still runs after the wait.
-    StillRunning,
-    /// One cannot be watched closing, so none was asked.
-    Unwatched,
-}
-
 /// What the sign-in start was.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum SignInStart {
@@ -179,7 +174,7 @@ pub(super) enum DataFolder {
 pub(super) trait UninstallHands {
     fn read_names(&mut self) -> ProgramNames;
     /// Ask every running Hexway to quit and wait for them.
-    fn quit_running_hexways(&mut self) -> QuitAnswer;
+    fn quit_running_hexways(&mut self) -> ProgramsQuit;
     fn settle_taskbar(&mut self) -> Option<Settled>;
     /// Settle it once, with no wait, when the Hexway that held it is gone.
     fn settle_taskbar_once(&mut self) -> Option<Settled>;
@@ -195,6 +190,8 @@ pub(super) trait UninstallHands {
     /// Remove the copies a setup staged of `names`, and their emptied
     /// folders; a staging folder that is a link is left, and returned.
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String>;
+    /// Remove a downloaded Setup.
+    fn clear_update(&mut self);
     /// Remove the shortcut `name` in `place` when it names this install.
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String>;
     /// Send `product`'s folder in `place` to the Recycle Bin; its path when
@@ -225,11 +222,12 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
     let names = hands.read_names();
     let mut report = UninstallReport { refused_names: names.refused.clone(), ..UninstallReport::default() };
     report.stopped = match hands.quit_running_hexways() {
-        QuitAnswer::Ended => None,
-        QuitAnswer::StillRunning => Some(UninstallStop::HexwayRunning),
-        QuitAnswer::Unwatched => Some(UninstallStop::HexwayUnwatched),
+        ProgramsQuit::Ended => None,
+        ProgramsQuit::StillRunning => Some(UninstallStop::HexwayRunning),
+        ProgramsQuit::Unwatched => Some(UninstallStop::HexwayUnwatched),
+        ProgramsQuit::Busy(busy) | ProgramsQuit::Held(busy) => Some(UninstallStop::Unsaved(busy)),
     };
-    if report.stopped == Some(UninstallStop::HexwayRunning) {
+    if matches!(report.stopped, Some(UninstallStop::HexwayRunning | UninstallStop::Unsaved(_))) {
         // One of those asked may have ended holding the taskbar.
         report.taskbar = hands.settle_taskbar_once();
     }
@@ -263,9 +261,8 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
     // over it must find no yes from before.
     report.recording_on = hands.forget_recording().err();
     let own = hands.own_program();
-    let removed = names
-        .files
-        .iter()
+    let files = names.files.iter();
+    let removed = files
         .filter(|name| !name.eq_ignore_ascii_case(&own))
         .try_for_each(|name| hands.remove_program_file(name))
         .and_then(|()| hands.remove_staged_copies(&names.files));
@@ -273,6 +270,7 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         Ok(links) => report.links_left = links,
         Err(reason) => return report.failed(UninstallStep::ProgramFiles, reason),
     }
+    hands.clear_update();
     if let Err(reason) = names.shortcuts.iter().try_for_each(|(place, name)| hands.remove_shortcut(*place, name)) {
         return report.failed(UninstallStep::Shortcut, reason);
     }

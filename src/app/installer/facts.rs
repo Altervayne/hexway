@@ -2,7 +2,7 @@
 //! (the program's own version resource first, the record's when there is no
 //! program, and whether the record's SHA-256 names another build than the
 //! one carried), the shortcuts the record lists, whether an install was left
-//! half done, the modules carried and whether each is installed, the running
+//! half done or its new version never started, the modules carried and whether each is installed, the running
 //! Hexways (where they run from, whether one holds the taskbar, what it is
 //! busy with) and modules' programs, Start with Windows, the room on the
 //! drive, whether settings from before are there, and whether Setup runs
@@ -18,6 +18,7 @@ use super::folder_rules::FolderPlaces;
 use super::module_evidence::used_here;
 use super::module_run::{is_installed, left_halfway};
 use super::payload::{CarriedModule, PayloadProgram, carried_modules, download_page};
+use super::way_back::WayBack;
 use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::install_folder::{resolved_plan, same_path_text};
@@ -27,11 +28,14 @@ use crate::config::{
 };
 use crate::app::start_with_windows::SignInReadings;
 use crate::platform::{free_space, program_version, running_hexways, runs_elevated};
-use crate::ui::{InstallerFacts, InstallerFlow, ModuleOffer};
+use crate::ui::{InstallerFacts, InstallerFlow, InstallerPage, ModuleOffer};
 
 /// The folders a setup stages files in, inside the install folder.
 pub(super) const INCOMING: &str = ".incoming";
 pub(super) const PREVIOUS: &str = ".previous";
+/// Where a run keeps what it replaces while `PREVIOUS` holds a version that
+/// can still be put back.
+pub(super) const REPLACED: &str = ".replaced";
 
 /// What Setup found, and what it shows of it.
 #[derive(Clone, Debug)]
@@ -55,6 +59,17 @@ pub(super) struct SetupFacts {
     /// Start with Windows' entries, read once, whatever folder is shown.
     pub(super) sign_in: SignInReadings,
     pub(super) settings_found: bool,
+    /// The version from before the last update, kept because the new one has
+    /// not proved itself since.
+    pub(super) way_back: Option<WayBack>,
+}
+
+impl SetupFacts {
+    /// The page Setup opens on for these facts.
+    pub(super) fn first_page(&self) -> InstallerPage {
+        let offered = self.way_back.is_some() && !self.shown.elevated;
+        if offered { InstallerPage::WayBack } else { InstallerPage::First }
+    }
 }
 
 /// Where an install may go: the default folder and the places a folder is
@@ -94,8 +109,10 @@ pub(super) fn gather(
     let hexway = record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
     let other_build = is_other_build(hexway.map(|program| program.sha256.as_str()), payload.sha256);
     let (flow, version_change) = flow_over(payload.version, installed.as_deref(), other_build);
+    let way_back = WayBack::offered(&folder, record.as_ref());
     let unfinished = record.as_ref().is_some_and(InstallRecord::interrupted)
-        || [INCOMING, PREVIOUS].iter().any(|staging| folder.join(staging).exists());
+        || [INCOMING, REPLACED].iter().any(|staging| folder.join(staging).exists())
+        || way_back.is_none() && folder.join(PREVIOUS).exists();
     let run_other = sign_in.starts_other(&program);
     let settings_found = default_settings_paths().is_some_and(|paths| paths.settings_file.exists());
     let shown = InstallerFacts {
@@ -112,6 +129,8 @@ pub(super) fn gather(
         drive: drive_of(&folder),
         elevated: runs_elevated(),
         unfinished,
+        updates_answer: record.as_ref().and_then(|record| record.look_for_updates),
+        way_back: way_back.as_ref().map(|kept| kept.record.version.clone()),
         run_other,
         download_page: download_page().is_some(),
         history_there: hexboard_store_path().is_some_and(|store| history_left(&store)),
@@ -130,6 +149,7 @@ pub(super) fn gather(
         running_modules: Vec::new(),
         sign_in: sign_in.clone(),
         settings_found: settings_found && flow == InstallerFlow::Install,
+        way_back,
     };
     read_running(&mut facts);
     check_space(&mut facts.shown, &facts.folder);
@@ -193,6 +213,7 @@ pub(super) fn damaged(setting: &SetupPlaces) -> SetupFacts {
         running_modules: Vec::new(),
         sign_in: SignInReadings::default(),
         settings_found: false,
+        way_back: None,
     }
 }
 

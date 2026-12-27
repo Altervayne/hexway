@@ -3,6 +3,7 @@
 
 // Submodules.
 mod surfaces_tests;
+mod update_surfaces_tests;
 
 // -- Crate Imports --
 use self::surfaces_tests::{Surface, small_surfaces};

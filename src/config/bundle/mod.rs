@@ -7,6 +7,9 @@
 
 // Submodules.
 mod base64;
+pub(in crate::config) use base64::decode_base64;
+#[cfg(test)]
+pub(in crate::config) use base64::encode_base64;
 #[cfg(test)]
 mod bundle_calendar_tests;
 #[cfg(test)]
@@ -196,7 +199,7 @@ fn record_part(name: &str) -> Option<BundlePart> {
 /// person as surely as their real name, and an import that lacked them would
 /// put the real name back on screen; its layout and notch size follow them,
 /// as part of how they are shown. The side button is this PC's mouse.
-pub(in crate::config) const STAYS_LOCAL: [SettingKey; 12] = [
+pub(in crate::config) const STAYS_LOCAL: [SettingKey; 13] = [
     SettingKey::Language,
     SettingKey::CalendarFile(0),
     SettingKey::CalendarFile(1),
@@ -209,6 +212,7 @@ pub(in crate::config) const STAYS_LOCAL: [SettingKey; 12] = [
     SettingKey::AccountLayout,
     SettingKey::AccountNotchSize,
     SettingKey::RingSideButton,
+    SettingKey::LookForUpdates,
 ];
 
 /// The part a settings key belongs to, by its section and name.

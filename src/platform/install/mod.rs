@@ -17,10 +17,13 @@ mod private_folder;
 mod process_end;
 mod program_version;
 mod recycle_bin;
+mod running_programs;
 mod setup_lock;
 mod shortcut;
 mod start_program;
+mod start_seen;
 
+pub use start_seen::{StartSeen, see_start};
 pub use apps_entry::{APPS_ENTRY_KEY, remove_apps_entry, write_apps_entry};
 pub use apps_entry_snapshot::{AppsEntrySnapshot, restore_apps_entry, snapshot_apps_entry};
 pub use apps_locations::{apps_entry_location, apps_entry_uninstall_command, installed_program_locations};
@@ -35,6 +38,7 @@ pub use private_folder::{create_private_folder, is_private_folder};
 pub use process_end::wait_for_process_end;
 pub use program_version::{ProgramStrings, program_strings, program_version};
 pub use recycle_bin::{Recycling, recycle_file, recycle_folder};
+pub use running_programs::{ProgramProcess, processes_named};
 pub use setup_lock::SetupLock;
 pub use shortcut::{ShortcutFailed, shortcut_target, write_program_shortcut};
 #[cfg(test)]

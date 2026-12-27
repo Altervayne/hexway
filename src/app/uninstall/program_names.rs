@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::steps::{LinkPlace, ProgramNames};
-use crate::app::install_folder::PROBE_NAMES;
+use crate::app::install_folder::{KEPT_RECORD_NAME, PROBE_NAMES};
 use crate::config::{HEXWAY_PROGRAM, HEXWAY_SHORTCUT, LICENCE_FILES, MODULE_PROGRAMS, ProgramRecord};
 
 /// The `known` names and every name in `listed` not already among them, in
@@ -26,7 +26,7 @@ pub(super) fn program_names(programs: &[ProgramRecord], refused: Vec<String>) ->
     let modules = MODULE_PROGRAMS.iter().filter_map(|module| module.file);
     let known_files = std::iter::once(HEXWAY_PROGRAM).chain(modules).chain(LICENCE_FILES);
     let mut files = with_known(known_files, programs.iter().flat_map(|program| program.files.clone()));
-    files.extend(PROBE_NAMES.map(str::to_owned));
+    files.extend(PROBE_NAMES.into_iter().chain([KEPT_RECORD_NAME]).map(str::to_owned));
     let entries = MODULE_PROGRAMS.iter().flat_map(|module| module.entries.iter().map(|entry| entry.shortcut));
     let known_entries = std::iter::once(HEXWAY_SHORTCUT).chain(entries);
     let start = with_known(known_entries, programs.iter().flat_map(|program| program.shortcuts.clone()));
@@ -66,6 +66,7 @@ mod tests {
         assert_eq!(&none.files[..2], ["hexway.exe", "hexpick.exe"]);
         assert_eq!(start_menu(&none), ["Hexway.lnk", "Hexpick.lnk", "Hexsnap.lnk", "Hexspan.lnk"]);
         assert!(none.files.iter().any(|name| name == "hexsnap.exe"), "hexsnap.exe goes too");
+        assert!(none.files.iter().any(|name| name == "install.kept.ini"), "a version kept from an update goes too");
         assert!(LICENCE_FILES.iter().all(|file| none.files.iter().any(|name| name == file)), "{:?}", none.files);
         let board = ProgramRecord { token: "hexboard".to_owned(), files: vec!["hexway.exe".to_owned()], ..ProgramRecord::default() };
         let with_board = program_names(&[board], Vec::new());

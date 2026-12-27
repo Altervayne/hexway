@@ -4,7 +4,9 @@
 //! deadline, never forever. The settings writer is waited for first, until
 //! the writers' deadline; a save it leaves unfinished is cut before its
 //! rename, so the file stays as it was. The sampler and the folder watches
-//! stop with the rest, so none is waited for as its field drops.
+//! stop with the rest, so none is waited for as its field drops. The update
+//! worker holds nothing of the person's: a download it leaves is cleared at
+//! the next start.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -72,6 +74,9 @@ impl WorkerSupervisor {
         if let Some(shelf_copies) = &self.shelf_copies {
             shelf_copies.signal_stop();
         }
+        if let Some(update) = &self.update {
+            update.signal_stop();
+        }
     }
 
     /// Wait for every worker told to stop, against `budget`: the settings
@@ -136,6 +141,9 @@ impl WorkerSupervisor {
         }
         if let Some(shelf_copies) = &mut self.shelf_copies {
             shelf_copies.finish_by(deadline);
+        }
+        if let Some(update) = &mut self.update {
+            update.finish_by(deadline);
         }
     }
 }

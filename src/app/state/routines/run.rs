@@ -35,6 +35,9 @@ impl AppState {
     /// Start the routine with `id`, from the bar Start opened on. A routine
     /// already running carries on, and its chip pulses.
     pub(in crate::app::state) fn start_routine(&mut self, id: &str) {
+        if self.refuses_while_updating() {
+            return;
+        }
         let records = self.settings.session.store().start();
         let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
             return;
@@ -50,7 +53,7 @@ impl AppState {
     /// Start the routine with `id` with what is known now, unless what its
     /// steps run now is not trusted: then it asks again.
     pub(in crate::app::state) fn start_routine_now(&mut self, id: &str) {
-        if self.asks_as_it_starts(id) {
+        if self.refuses_while_updating() || self.asks_as_it_starts(id) {
             return;
         }
         let records = self.settings.session.store().start();

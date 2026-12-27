@@ -6,7 +6,9 @@
 
 // -- Crate Imports --
 use super::copy;
-use super::model::{Busy, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram};
+use super::no_update_page::{damaged_page, no_update_page, way_back_page};
+use super::stop_copy;
+use super::model::{Busy, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram};
 use super::target::{ButtonId, CheckId};
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
@@ -134,6 +136,8 @@ pub(in crate::ui) struct Choices {
     pub(in crate::ui) desktop: bool,
     pub(in crate::ui) start_with_windows: bool,
     pub(in crate::ui) open_now: bool,
+    /// Hexway looks for updates.
+    pub(in crate::ui) look_for_updates: bool,
     pub(in crate::ui) remove_settings: bool,
     pub(in crate::ui) sheet: bool,
     /// The fresh install's shortcut boxes, kept while a pick shows another
@@ -200,6 +204,8 @@ pub(in crate::ui) fn megabytes(bytes: u64, catalog: &Catalog) -> String {
 pub(in crate::ui) fn page_spec(model: &InstallerModel, choices: Choices, catalog: &Catalog) -> PageSpec {
     match &model.page {
         InstallerPage::Damaged => damaged_page(&model.facts, catalog),
+        InstallerPage::WayBack => way_back_page(&model.facts, catalog),
+        InstallerPage::NoUpdate(reason) => no_update_page(*reason, &model.facts, catalog),
         InstallerPage::First if model.program == InstallerProgram::Uninstaller => {
             super::uninstall_page::uninstall_page(&model.facts, choices, catalog)
         }
@@ -227,24 +233,11 @@ pub(super) fn empty_page(heading: String) -> PageSpec {
     }
 }
 
-fn damaged_page(facts: &InstallerFacts, catalog: &Catalog) -> PageSpec {
-    let mut page = empty_page(catalog.text(copy::STOPPED_TITLE).to_owned());
-    page.card = vec![
-        line(catalog.text(copy::DAMAGED).to_owned(), LineLook::Critical),
-        line(catalog.text(copy::NOTHING_INSTALLED).to_owned(), LineLook::Quiet),
-    ];
-    if facts.download_page {
-        page.buttons.push(button(ButtonId::DownloadPage, catalog.text(copy::OPEN_DOWNLOAD_PAGE), ButtonKind::Plain));
-    }
-    page.buttons.push(button(ButtonId::Close, catalog.text(copy::CLOSE), ButtonKind::Accent).primary().escape());
-    page.start = FooterStart::Language;
-    page
-}
-
 /// The one line that says what a running Hexway is busy with.
 pub(in crate::ui) fn busy_line(busy: Option<Busy>, catalog: &Catalog) -> Option<Part> {
     let key = match busy? {
         Busy::Recording => copy::BUSY_RECORDING,
+        Busy::Exporting => stop_copy::BUSY_EXPORTING,
         Busy::UnsavedEdit => copy::BUSY_UNSAVED_EDIT,
         Busy::Routine => copy::BUSY_ROUTINE,
         Busy::Trial => copy::BUSY_TRIAL,

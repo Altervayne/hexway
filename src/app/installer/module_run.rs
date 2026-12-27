@@ -60,7 +60,6 @@ pub(super) struct RunPrograms {
 
 impl RunPrograms {
     /// Hexway alone, with no module carried.
-    #[cfg(test)]
     pub(super) fn hexway_alone(hexway: &'static PayloadProgram) -> RunPrograms {
         RunPrograms { hexway, modules: Vec::new(), delete_history: false }
     }

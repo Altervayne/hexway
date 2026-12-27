@@ -136,6 +136,10 @@ pub struct AppState {
     pub(super) dock_step: super::dock_step::DockStep,
     /// The notch on the main screen's top bar, and the shelf it carries.
     pub(super) shelf: super::shelf::ShelfSide,
+    /// Hexway's own update: what is known of it, and its card.
+    pub(super) update: super::update::UpdateSide,
+    /// What its worker was asked, and answered.
+    pub(super) update_work: super::update_work::UpdateWork,
     pub(super) bars: Vec<BarInstance>,
     /// Whether windows may show glass, and what theirs shares: after every window's surface.
     pub(super) glass: GlassSide,

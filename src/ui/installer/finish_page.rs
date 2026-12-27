@@ -1,5 +1,6 @@
 //! The end of a Setup run: installed, updated, repaired or an older version
-//! in place, and whether Hexway runs again or opens on Finish. A start
+//! in place, and whether Hexway runs again or opens on Finish; a fresh install
+//! says that Hexway is in Installed apps now. A start
 //! Windows refused says so with the one way out it leaves: Try again, the
 //! download page for a file an antivirus set aside, or the Windows Start menu
 //! when Setup's job kept it from starting Hexway outside it, or the folder
@@ -93,6 +94,7 @@ pub(super) fn finish_page(
             if flow == InstallerFlow::Install {
                 let key = if case.settings_found { copy::FINISH_SETTINGS_FOUND } else { copy::FINISH_OPENS };
                 page.card.push(line(catalog.text(key).to_owned(), LineLook::Plain));
+                page.card.push(line(catalog.text(copy::INSTALL_ADDS).to_owned(), LineLook::Quiet));
                 page.start = FooterStart::Language;
             }
             missing_lines(case, &mut page.card, catalog);

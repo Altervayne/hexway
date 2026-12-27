@@ -17,7 +17,7 @@ use super::super::start_close::StartClose;
 use super::super::timers::{COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
 use super::centred_client;
 use crate::platform::WindowHandle;
-use crate::ui::{ColourAction, HISTORY_SIZE};
+use crate::ui::{ColourAction, HISTORY_SIZE, UpdateAct};
 
 impl AppState {
     /// Open the colour history window, or bring it forward when it is open.
@@ -62,7 +62,8 @@ impl AppState {
     }
 
     /// A close asked of the editor window, the colour history window, the
-    /// converter window or the modules history window: the one `window` is
+    /// converter window, the modules history window or the window with an
+    /// update's notes: the one `window` is
     /// closes, and only it.
     pub(in crate::app::state) fn close_editor_window(&mut self, window: WindowHandle) {
         let is = |instance: Option<&SettingsInstance>| instance.is_some_and(|instance| instance.handle == window);
@@ -72,6 +73,8 @@ impl AppState {
             self.close_converter();
         } else if is(self.settings_app.modules_window.as_ref()) {
             self.close_modules_history();
+        } else if is(self.settings_app.update_window.as_ref()) {
+            self.act_on_update(UpdateAct::CloseDetails);
         } else {
             self.close_record_window();
         }

@@ -1,11 +1,10 @@
 //! What a running Hexway tells a setup or the uninstaller before they ask it
 //! to quit: whether it holds the Windows taskbar's place, and what its quit
-//! would end (a recording, which stops and keeps its video, edits in a
-//! Hexsnap editor not saved, or an edited recording being exported, which
-//! are lost, a routine running, the 15 s
-//! taskbar trial, a change waiting for Keep, the Bluetooth guard). Hexway
-//! puts the marks on its host as they change; the installer reads them, so
-//! its first page says what the person will see and lose, in one line.
+//! would end (a recording, edits in a Hexsnap editor not saved, an edited
+//! recording being exported, a routine running, the 15 s taskbar trial, a
+//! change waiting for Keep, the Bluetooth guard). Hexway puts the marks on its
+//! host as they change; the installer reads them, so its first page says what
+//! waits or goes, in one line, and nothing not saved is ever quit.
 
 // -- Crate Imports --
 use crate::ui::Busy;
@@ -21,6 +20,11 @@ pub(in crate::app) struct BusyMarks {
     pub(in crate::app) recording: bool,
     /// A Hexsnap editor holds edits not saved, or exports a recording.
     pub(in crate::app) unsaved_edit: bool,
+    /// A Hexsnap editor exports a recording; `unsaved_edit` is set with it.
+    pub(in crate::app) exporting: bool,
+    /// Asked to quit, it stays with what `unsaved_edit` says and shows it: an
+    /// older Hexway, which drops it, never says so.
+    pub(in crate::app) asks_first: bool,
 }
 
 const HOLDS_TASKBAR: u32 = 1;
@@ -30,6 +34,8 @@ const KEEP_OR_REVERT: u32 = 8;
 const BLUETOOTH: u32 = 16;
 const RECORDING: u32 = 32;
 const UNSAVED_EDIT: u32 = 64;
+const EXPORTING: u32 = 128;
+const ASKS_FIRST: u32 = 256;
 
 impl BusyMarks {
     /// The marks as the host carries them.
@@ -42,6 +48,8 @@ impl BusyMarks {
             (self.bluetooth, BLUETOOTH),
             (self.recording, RECORDING),
             (self.unsaved_edit, UNSAVED_EDIT),
+            (self.exporting, EXPORTING),
+            (self.asks_first, ASKS_FIRST),
         ]
         .into_iter()
         .filter(|(set, _)| *set)
@@ -58,6 +66,8 @@ impl BusyMarks {
             bluetooth: bits & BLUETOOTH != 0,
             recording: bits & RECORDING != 0,
             unsaved_edit: bits & UNSAVED_EDIT != 0,
+            exporting: bits & EXPORTING != 0,
+            asks_first: bits & ASKS_FIRST != 0,
         }
     }
 
@@ -67,6 +77,7 @@ impl BusyMarks {
     pub(in crate::app) fn busy(self) -> Option<Busy> {
         [
             (self.recording, Busy::Recording),
+            (self.exporting, Busy::Exporting),
             (self.unsaved_edit, Busy::UnsavedEdit),
             (self.routine, Busy::Routine),
             (self.trial, Busy::Trial),
@@ -80,6 +91,17 @@ impl BusyMarks {
     /// The marks of several Hexways together.
     pub(in crate::app) fn joined(self, other: BusyMarks) -> BusyMarks {
         BusyMarks::from_bits(self.bits() | other.bits())
+    }
+
+    /// The work a quit waits for: a recording, an export, or an edit.
+    pub(in crate::app) fn waited_for(self) -> Option<Busy> {
+        let waited = BusyMarks { recording: self.recording, exporting: self.exporting, unsaved_edit: self.unsaved_edit, ..BusyMarks::default() };
+        waited.busy()
+    }
+
+    /// What a quit ends without waiting for it.
+    pub(in crate::app) fn ended_by_a_quit(self) -> Option<Busy> {
+        BusyMarks { recording: false, exporting: false, unsaved_edit: false, ..self }.busy()
     }
 }
 
@@ -128,5 +150,17 @@ mod tests {
         assert_eq!(behind.busy(), Some(Busy::UnsavedEdit), "before the routine and the rest");
         assert_eq!(BusyMarks { unsaved_edit: false, ..behind }.busy(), Some(Busy::Routine), "saved: the next line");
         assert!(!BusyMarks::from_bits(63).unsaved_edit, "an older Hexway never says so");
+    }
+
+    #[test]
+    fn an_export_sets_the_edit_s_bit_too_and_only_a_hexway_that_keeps_its_work_says_it_asks() {
+        let export = BusyMarks { unsaved_edit: true, exporting: true, asks_first: true, ..BusyMarks::default() };
+        assert_eq!((export.bits(), export.busy()), (64 + 128 + 256, Some(Busy::Exporting)));
+        assert_eq!(BusyMarks::from_bits(export.bits()), export);
+        assert!(!BusyMarks::from_bits(64).asks_first, "an older Hexway drops the edit it holds");
+        assert_eq!(export.waited_for(), Some(Busy::Exporting));
+        let routine = BusyMarks { routine: true, bluetooth: true, ..export };
+        assert_eq!(routine.ended_by_a_quit(), Some(Busy::Routine), "the export hides nothing");
+        assert_eq!(BusyMarks { routine: true, ..BusyMarks::default() }.waited_for(), None);
     }
 }

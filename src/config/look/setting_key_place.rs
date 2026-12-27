@@ -35,6 +35,7 @@ use crate::config::account::{
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
+use crate::config::update::{KEY_CHECK, SECTION_UPDATES};
 use crate::config::windows::{
     KEY_ALIGNMENT, KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
     KEY_PREVIEWS, KEY_SCOPE, KEY_SHOW_PINS, SECTION_WINDOW_LIST,
@@ -111,6 +112,7 @@ impl SettingKey {
             | SettingKey::AccountPictureZoom
             | SettingKey::AccountLayout
             | SettingKey::AccountNotchSize => SECTION_ACCOUNT,
+            SettingKey::LookForUpdates => SECTION_UPDATES,
             _ => SECTION_LOOK,
         }
     }
@@ -200,6 +202,7 @@ impl SettingKey {
             SettingKey::QuietHotkey => KEY_QUIET_HOTKEY,
             SettingKey::TrayHotkey => crate::config::tray::KEY_TRAY_HOTKEY,
             SettingKey::HistoryHotkey => crate::config::history_hotkey::KEY_HISTORY_HOTKEY,
+            SettingKey::LookForUpdates => KEY_CHECK,
             SettingKey::LeaveWinKeyTo => crate::config::keys::KEY_LEAVE_WIN_KEY_TO,
             SettingKey::AccountAlias => KEY_ALIAS,
             SettingKey::AccountPicture => KEY_PICTURE,

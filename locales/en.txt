@@ -1467,6 +1467,8 @@ forget_screen = Forgot {screen}
 # as settings.edge_in_sentence words it.
 move_bar = Bar moved to Display {number}, {edge} edge
 start_empty = Start empty
+# The answer given in Setup on looking for updates, taken into the settings.
+updates_from_setup = Look for updates, as chosen when installing
 handover = Hand config.ini over
 start_button_picture = Start button picture
 start_button_position = Start button picture position
@@ -5412,6 +5414,11 @@ read_licence = Read the licence
 # From the first page of a fresh install to the screen tools page, and back.
 next = Next
 back = Back
+# Puts back the version from before an update that does not start.
+# {installed}: that version.
+put_back = Put {installed} back
+# From the page that offers to put a version back to Setup's first page.
+go_on = Continue
 
 [installer.install]
 # The first page of a fresh install. {version}: the version Setup installs.
@@ -5420,6 +5427,13 @@ what = A taskbar and its own Start, made to replace the Windows taskbar.
 promise = It starts beside the Windows taskbar, until you choose to replace it in Hexway.
 # {folder}: the folder Hexway goes in, in full; {size}: the size it takes.
 where = Installs in {folder} ({size}).
+# On the first page: whether Hexway looks for a newer version by itself, then,
+# quieter, on the same line, what that does while ticked, or where the switch
+# is while unticked.
+look_for_updates = Look for updates
+look_for_updates_on = Hexway asks GitHub about once a day.
+look_for_updates_off = You can turn this on later in Settings > About.
+# On the last page of a fresh install.
 adds = Hexway also appears in Installed apps, where you can uninstall it.
 # Before an install and an update alike, with a button that opens the licence.
 licence = Hexway is free software under the AGPL-3.0.
@@ -5483,9 +5497,11 @@ installed_build = Installed now: {installed}, a different build.
 settings = Your settings stay as they are.
 running = Hexway closes for a moment and opens again.
 holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
-# What quitting Hexway for the update ends, one line, the first that applies.
-recording = The recording stops, and its video is saved.
-unsaved_edit = Unsaved changes in the Hexsnap editor are lost.
+# What is done before Hexway can quit, or what quitting it ends: one line, the
+# first that applies.
+recording = Stop the recording in Hexsnap first.
+exporting = Let Hexsnap finish exporting your video first.
+unsaved_edit = Save or close what is open in the Hexsnap editor first.
 trial = The 15 s trial ends, and the Windows taskbar stays.
 keep_or_revert = Your last change in Hexway is undone unless you keep it first.
 bluetooth = Bluetooth turns back on first.
@@ -5666,6 +5682,56 @@ unfinished = The last install did not finish. Setup finishes it now.
 # A step failed for another reason than the ones above.
 other = Setup could not finish this step.
 uninstall_other = Hexway was not fully removed; run the uninstaller again.
+# Hexway or Hexsnap has work a quit would end: it runs on, and Setup waits
+# for the person. Each line, then what to do.
+unsaved_recording = Hexsnap is recording.
+unsaved_recording_next = Nothing changed yet. Stop the recording, then try again.
+unsaved_export = Hexsnap is still exporting your video.
+unsaved_export_next = Nothing changed yet. Let it finish, then try again.
+unsaved_edit = Your changes in the Hexsnap editor are not saved.
+unsaved_edit_next = Nothing changed yet. Save or close the editor, then try again.
+# The same work held by a program that answers nothing, the second time in a
+# row. Setup never ends it.
+not_answering = Hexway is not responding, and it holds work that is not saved.
+not_answering_next = Nothing changed yet. Wait, then try again. If you end it in Task Manager, that work is lost.
+# An update Hexway started met it busy: the update ends with nothing changed.
+busy_routine = A routine is running in Hexway.
+busy_keep = A change in Hexway waits for your answer.
+busy_bluetooth = Hexway is about to turn Bluetooth back on.
+busy_next = Nothing changed. Update again when this is done.
+# The same person is signed in twice, and Hexway runs in the other session.
+other_session = Hexway still runs in another Windows session of yours.
+other_session_next = Nothing changed. Quit Hexway there, then try again.
+# Windows will not say what runs, and a Hexway file is in use.
+maybe_running = Hexway may still be running, and Windows does not say where.
+maybe_running_next = Quit Hexway in every Windows session, then try again.
+# The version just installed ends as it opens. {version}: that version;
+# {installed}: the one from before.
+does_not_start = Hexway {version} does not start.
+# {installed}: the version from before, still kept.
+does_not_start_next = You can go back to Hexway {installed}.
+# {version}: the version that does not start; {installed}: the one put back.
+went_back = Hexway {version} does not start, so Hexway {installed} is back.
+went_back_opened = It is running again.
+went_back_closed = Open it from the Windows Start menu.
+# {installed}: the version from before the update.
+not_put_back = Hexway {installed} could not be put back.
+not_put_back_next = Try again. If that does not help, download Hexway and run its Setup.
+# Setup, run again after an update whose version never started. {installed}: the
+# version from before, still kept.
+way_back_title = Go back to Hexway {installed}?
+# {version}: the version installed now.
+way_back = Hexway {version} has not started since it was installed.
+# {installed}: the version from before.
+way_back_next = You can put Hexway {installed} back, or continue with Setup.
+# Hexway started Setup for an update there is nothing to do for.
+no_update_title = Nothing to update
+# {version}: the version of this Setup.
+no_update_same = Hexway {version} is already installed.
+# {version}: the version of this Setup; {installed}: the installed one.
+no_update_newer = The installed Hexway {installed} is newer than {version}.
+no_update_not_installed = Hexway is not installed on this PC.
+nothing_changed = Nothing changed.
 
 [installer.uninstall]
 title = Uninstall Hexway
@@ -7427,6 +7493,9 @@ history_needs = The history needs Hexpick, Hexsnap or Hexspan.
 not_added_reason = {module} is not added
 # The same on a tile and on the quick ring's plates: room for few words.
 not_added_short = Not added
+# Said when a recording, an editor or a routine is asked for while an update
+# of Hexway installs, which takes some seconds.
+while_updating = Hexway is updating. Try again once it is back.
 # The link to a module's card in Settings, after "Hexsnap is not added.".
 show_card = Show its card
 # Said once when a module added again takes a shortcut a hive or a routine
@@ -7578,3 +7647,127 @@ board_previews.never = Never
 board_add_app = Add an app...
 board_browse = Browse...
 board_clear = Clear history...
+
+[update]
+# Hexway's own update. A date, "12 January 2027". {day}: the day's number;
+# {month}: its name; {year}: the year.
+date = {day} {month} {year}
+# When something happened, inside the sentences below that hold {when}: the
+# same day, then another day. {time}: "14:20"; {date}: "3 January 2027".
+today_at = today at {time}
+# {date}: "12 January 2027".
+on_date = on {date}
+later = Later
+update = Update
+details = Details
+cancel = Cancel
+try_again = Try again
+download_page = Download page
+show_editor = Show the editor
+close = Close
+what_is_new = What is new
+
+[update.card]
+# The card's title, which is also its window's name, and Settings' row.
+# {version}: the version it is about, "1.4.1".
+found = Hexway {version} is available
+# {version}: the version it is about, "1.4.1".
+downloading = Downloading Hexway {version}
+# {version}: the version it is about, "1.4.1".
+ready = Hexway {version} is ready
+# {version}: the version it is about, "1.4.1".
+waiting = Hexway {version} is waiting
+# {version}: the version it is about, "1.4.1".
+not_downloaded = Hexway {version} was not downloaded
+# {version}: the version it is about, "1.4.1".
+refused = Hexway {version} was refused
+# {version}: the version it is about, "1.4.1".
+not_installed = Hexway {version} was not installed
+# On a connection that counts what it carries. {size}: megabytes, "14.0".
+metered = Metered connection: the update is {size} MB.
+# {received} and {total}: megabytes, "6.1" and "14.0".
+progress = {received} of {total} MB. Then the taskbar goes away for some seconds.
+goes_away = The taskbar goes away for some seconds, then comes back by itself.
+# Beside the buttons. {seconds}: the seconds left before the update starts.
+starts_in = Starts in {seconds} s
+
+[update.wait]
+# Why the update waits, on the card, under its title.
+recording = Hexsnap is recording. This card comes back when the recording ends.
+unsaved_edit = The Hexsnap editor holds unsaved work. Save it or close it, and this card comes back.
+export = Hexsnap is exporting a video. This card comes back when it is done.
+routine = A routine is running. This card comes back when it ends.
+trial = The taskbar trial is running. This card comes back when it ends.
+keep_or_revert = A screen change waits for your answer. This card comes back after it.
+bluetooth = Bluetooth waits for your answer. This card comes back after it.
+
+[update.failure]
+# Why the update failed, on the card, under its title. {running}: the version
+# still running, "1.4.0".
+connection = The connection was lost. Hexway {running} keeps running, and nothing changed.
+proxy = Your network's proxy asks for a password. You can download the update yourself.
+not_signed = The file does not carry Hexway's signature, so it was deleted. Nothing changed.
+no_room = There is not enough room on the disk. Free some, then try again.
+folder = Hexway cannot write in its update folder. You can download the update yourself.
+blocked = Windows blocked the update. You can download it and install it yourself.
+administrator = Hexway runs as administrator, so it cannot update itself. Nothing changed.
+# {running}: the version running, "1.4.0".
+not_finished = Setup did not finish the update. Hexway {running} still runs.
+
+[update.line]
+# After an update, once. {version}: the version running now.
+now = Hexway is now {version}
+
+[update.window]
+# The name of the window with an update's notes: before it, then after it.
+title = Hexway update
+# The product and a version, the window's heading. {version}: "1.4.1".
+heading = Hexway {version}
+# Under the heading. {running}: the version running; {date}: the day the
+# version came out, "12 January 2027"; {when}: "today at 14:36".
+have = You have {running}  -  Released {date}
+# {when}: "today at 14:20"; {date}: "12 January 2027".
+installed = Installed {when}  -  Released {date}
+# Shown in every language but English, which the notes are written in.
+notes_language = Notes in English.
+no_notes = No notes for this version
+skip = Skip this version
+skipped = You skipped this version.
+
+[settings.row]
+updates.label = Updates
+updates.keywords = update updates upgrade version new check download github notes latest
+updates.never = Not checked yet.
+updates.asking = Asking GitHub...
+# Asked, and no version was published yet.
+updates.nothing_yet = There is nothing to download yet.
+# {when}: "today at 14:20", or "on 3 January 2027".
+updates.up_to_date = Hexway is up to date. Checked {when}.
+# {when}: "today at 14:20".
+updates.last = Last checked {when}.
+# {version}: the newer version.
+# {when}: "today at 14:20".
+updates.found = Hexway {version} is available. Checked {when}.
+# {version}: the version it is about, "1.4.1".
+updates.available = Hexway {version} is available.
+# {version}: the version it is about, "1.4.1".
+updates.elsewhere = Hexway {version} is available. This copy does not update itself.
+# {version}: the version it is about, "1.4.1".
+updates.skipped = You skipped {version}. The next version will be shown.
+# {reason}: one of the four below.
+# {when}: "today at 14:20".
+updates.failed = Could not check {when}: {reason}.
+updates.reason_connection = no connection
+updates.reason_proxy = the proxy asks for a password
+updates.reason_signature = the answer is not signed by Hexway
+updates.reason_stale = the answer is older than the last one
+# {running}: the version before.
+# {when}: "today at 14:20".
+updates.updated = Updated from {running} {when}.
+look_for_updates.label = Look for updates automatically
+look_for_updates.help = Asks GitHub about once a day. GitHub sees only your IP address.
+look_for_updates.keywords = update updates automatic daily check github network privacy ip
+look_for_updates.step = Automatic update check
+
+[settings.button]
+check_for_updates = Check for updates

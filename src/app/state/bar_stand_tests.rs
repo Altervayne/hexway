@@ -156,6 +156,7 @@ fn every_surface_a_bar_opens_reads_the_work_area_beside_that_bar() {
         ("chip_spot.rs", include_str!("run_chip/chip_spot.rs")),
         ("notice_window.rs", include_str!("screens/notice_window.rs")),
         ("snap_chip.rs", include_str!("screen_tool/snap_chip.rs")),
+        ("card_window.rs", include_str!("update/card_window.rs")),
     ] {
         assert!(!source.contains("monitor_work_area()") && source.contains("bar.stand()"), "{name}");
     }

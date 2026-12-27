@@ -177,6 +177,7 @@ pub fn run_hexway(sign_in: bool) -> Result<(), Error> {
     // a live target to wake before the loop begins draining messages.
     app_state.spawn_workers()?;
     trace_start("workers spawned", String::new);
+    app::clear_kept_programs();
 
     drop(starting);
     trace_start("message loop", String::new);

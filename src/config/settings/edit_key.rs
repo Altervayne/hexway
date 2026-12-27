@@ -83,6 +83,7 @@ impl Edit {
             Edit::CalmOnSaver(_) => SettingKey::CalmOnSaver,
             Edit::StartupReveal(_) => SettingKey::StartupReveal,
             Edit::IndicatorApps(_) => SettingKey::QuickIndicatorApps,
+            Edit::LookForUpdates(_) => SettingKey::LookForUpdates,
             Edit::QuietPresenting(_) => SettingKey::QuietPresenting,
             Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
             Edit::TrayHotkey(_) => SettingKey::TrayHotkey,

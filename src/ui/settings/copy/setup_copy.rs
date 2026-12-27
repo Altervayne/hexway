@@ -26,6 +26,7 @@ pub const START_EMPTY: RowCopy = copy(
     TextKey::new("settings.row.start_empty.keywords"),
 );
 pub const START_EMPTY_BUTTON: TextKey = TextKey::new("settings.button.start_empty");
+pub const STEP_UPDATES_FROM_SETUP: TextKey = TextKey::new("settings.step.updates_from_setup");
 pub const STEP_START_EMPTY: TextKey = TextKey::new("settings.step.start_empty");
 pub const OPEN_SCREENS: RowCopy = page_label(
     GROUP_YOUR_SCREENS,

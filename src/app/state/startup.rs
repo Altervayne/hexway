@@ -112,6 +112,8 @@ impl AppState {
             ring: Default::default(),
             dock_step: Default::default(),
             shelf: Default::default(),
+            update: Default::default(),
+            update_work: Default::default(),
             pasted_text: Rc::new(RefCell::new(None)),
             hotkey_retry: Default::default(),
             start_history: History::new(),

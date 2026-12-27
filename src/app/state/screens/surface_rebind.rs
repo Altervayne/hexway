@@ -37,7 +37,7 @@ impl AppState {
         for notice in notices.into_iter().flatten() {
             notice.surface.rebind(device)?;
         }
-        Ok(())
+        self.rebind_update_card(device)
     }
 
     /// Hide every notice chip up now, or show them again, each keeping what
@@ -52,6 +52,18 @@ impl AppState {
             self.takeover.chip.as_ref(),
         ];
         notices.into_iter().flatten().for_each(|notice| notice.set_shown(shown));
+        self.show_update_window(shown);
+    }
+
+    /// Whether a notice or a balloon banner stands by a bar now.
+    pub(in crate::app::state) fn notice_stands(&self) -> bool {
+        let screens = &self.screens;
+        screens.new_screen_notice.is_some()
+            || screens.pop_out_line.is_some()
+            || screens.guard.as_ref().is_some_and(|guard| guard.chip.is_some())
+            || screens.moving.as_ref().is_some_and(|moving| moving.chip.is_some())
+            || self.takeover.chip.is_some()
+            || self.tray.balloons.windows.iter().any(|banner| banner.entered)
     }
 
     /// Draw every notice chip up now again by its bar, Identify's numbers
@@ -87,6 +99,7 @@ impl AppState {
         if let Some(error) = failed {
             self.note_render_failure("notice draw failed", &error);
         }
+        self.redraw_update_card();
     }
 }
 

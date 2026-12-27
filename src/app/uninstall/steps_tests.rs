@@ -1,25 +1,26 @@
 //! The uninstall's order on hands that only record: nothing changes before
 //! every Hexway quit and the taskbar is back, the kept takeover is cleared
 //! before any file goes, the running uninstaller is never removed but moved
-//! aside last, the data folders go to the Recycle Bin only when asked,
-//! `%LOCALAPPDATA%` first, a refused folder stays and is named, and a failure
-//! stops with the record and the Installed apps entry both there.
+//! aside last, the data folders go to the Recycle Bin only when asked, a refused
+//! one stays and is named, and a failure stops with the record and the entry there.
 
 // -- Std Imports --
 use std::path::PathBuf;
 
 // -- Crate Imports --
 use super::steps::{
-    DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SettingsLeft, SignInStart, UninstallChoice, UninstallHands,
+    DataFolder, FolderEnd, LinkPlace, ProgramNames, SettingsLeft, SignInStart, UninstallChoice, UninstallHands,
     UninstallStep, UninstallStop, run_steps,
 };
 use super::taskbar_stops::TaskbarNotBack;
+use crate::app::quit_programs::ProgramsQuit;
 use crate::app::takeover::Settled;
+use crate::ui::Busy::UnsavedEdit;
 
 /// Hands that record each step and answer as told.
 pub(super) struct Recorder {
     pub(super) steps: Vec<String>,
-    pub(super) quits: QuitAnswer,
+    pub(super) quits: ProgramsQuit,
     pub(super) links: Vec<PathBuf>,
     pub(super) settled: Option<Settled>,
     pub(super) sign_in: SignInStart,
@@ -32,7 +33,7 @@ impl Default for Recorder {
     fn default() -> Recorder {
         Recorder {
             steps: Vec::new(),
-            quits: QuitAnswer::Ended,
+            quits: ProgramsQuit::Ended,
             links: Vec::new(),
             settled: Some(Settled::Restored { checked: true }),
             sign_in: SignInStart::Removed,
@@ -61,7 +62,7 @@ impl UninstallHands for Recorder {
         }
     }
 
-    fn quit_running_hexways(&mut self) -> QuitAnswer {
+    fn quit_running_hexways(&mut self) -> ProgramsQuit {
         self.steps.push("quit".to_owned());
         self.quits
     }
@@ -99,6 +100,7 @@ impl UninstallHands for Recorder {
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String> {
         self.did(format!("staged {}", names.join(" "))).map(|()| self.links.clone())
     }
+    fn clear_update(&mut self) { self.steps.push("update".to_owned()) }
 
     fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
         self.did(format!("shortcut {place:?} {name}"))
@@ -132,7 +134,7 @@ impl UninstallHands for Recorder {
     }
 }
 
-pub(super) const KEPT_ORDER: [&str; 14] = [
+pub(super) const KEPT_ORDER: [&str; 15] = [
     "read the record",
     "quit",
     "settle",
@@ -140,13 +142,12 @@ pub(super) const KEPT_ORDER: [&str; 14] = [
     "sign-in",
     "forget recording",
     "file hexway-setup.exe",
-    "staged hexway.exe hexway-setup.exe",
+    "staged hexway.exe hexway-setup.exe", "update",
     "shortcut StartMenu Hexway.lnk",
     "shortcut Desktop Hexway.lnk",
     "apps entry",
     "record",
-    "move aside",
-    "folder",
+    "move aside", "folder",
 ];
 
 #[test]
@@ -164,7 +165,7 @@ fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_befo
     let mut hands = Recorder::default();
     let report = run_steps(&mut hands, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
     let mut expected: Vec<&str> = KEPT_ORDER.to_vec();
-    expected.splice(10..10, TEN_FOLDERS);
+    expected.splice(11..11, TEN_FOLDERS);
     assert_eq!(hands.steps, expected);
     assert_eq!(report.settings, SettingsLeft::Recycled);
 }
@@ -207,21 +208,20 @@ fn removing_the_settings_sends_each_module_s_two_folders_too_and_keeping_them_se
 #[test]
 fn a_hexway_that_will_not_quit_or_a_taskbar_not_free_yet_changes_nothing() {
     for (quits, stop, steps) in [
-        (QuitAnswer::StillRunning, UninstallStop::HexwayRunning, &["read the record", "quit", "settle once"][..]),
-        (QuitAnswer::Unwatched, UninstallStop::HexwayUnwatched, &["read the record", "quit"][..]),
+        (ProgramsQuit::StillRunning, UninstallStop::HexwayRunning, &["read the record", "quit", "settle once"][..]),
+        (ProgramsQuit::Unwatched, UninstallStop::HexwayUnwatched, &["read the record", "quit"][..]),
+        (ProgramsQuit::Busy(UnsavedEdit), UninstallStop::Unsaved(UnsavedEdit), &["read the record", "quit", "settle once"][..]),
     ] {
         let mut running = Recorder { quits, ..Recorder::default() };
         let report = run_steps(&mut running, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, Some(stop));
         assert_eq!(running.steps, steps, "one not asked keeps its taskbar");
     }
-    for (settled, stop) in
-        [
-            (Settled::HolderRuns, UninstallStop::HolderRuns),
-            (Settled::LockHeld, UninstallStop::TaskbarBusy),
-            (Settled::Restored { checked: false }, UninstallStop::TaskbarUnchecked),
-        ]
-    {
+    for (settled, stop) in [
+        (Settled::HolderRuns, UninstallStop::HolderRuns),
+        (Settled::LockHeld, UninstallStop::TaskbarBusy),
+        (Settled::Restored { checked: false }, UninstallStop::TaskbarUnchecked),
+    ] {
         let mut holder = Recorder { settled: Some(settled), ..Recorder::default() };
         let report = run_steps(&mut holder, UninstallChoice::RemoveSettings, TaskbarNotBack::Stops);
         assert_eq!(report.stopped, Some(stop));

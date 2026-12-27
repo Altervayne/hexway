@@ -14,6 +14,10 @@ pub(in crate::ui) enum ButtonId {
     TryAgain,
     /// Opens the confirm before a Hexway that will not quit is ended.
     End,
+    /// Puts back the version from before an update that does not start.
+    PutBack,
+    /// From the page that offers it to the first page.
+    GoOn,
     DownloadPage,
     /// Uninstalls, or opens the confirm when the settings go too.
     Uninstall,
@@ -37,6 +41,8 @@ pub(in crate::ui) enum CheckId {
     Desktop,
     StartWithWindows,
     OpenNow,
+    /// Hexway looks for updates.
+    LookForUpdates,
     RemoveSettings,
     /// Delete the clipboard history Hexboard left on this PC.
     DeleteHistory,
@@ -104,9 +110,17 @@ pub enum InstallerAction {
     Minimize,
     /// Run the page's flow with the first page's boxes: Start with Windows
     /// on a fresh install, the two shortcuts on a fresh install and a
-    /// repair; each carried module's box, bit by bit in the facts' order; and
-    /// whether the clipboard history left on this PC goes.
-    Begin { start_with_windows: bool, start_menu: bool, desktop: bool, modules: u32, delete_history: bool },
+    /// repair; each carried module's box, bit by bit in the facts' order;
+    /// whether the clipboard history left on this PC goes; and whether Hexway
+    /// looks for updates, when the page asked.
+    Begin {
+        start_with_windows: bool,
+        start_menu: bool,
+        desktop: bool,
+        modules: u32,
+        delete_history: bool,
+        look_for_updates: Option<bool>,
+    },
     /// Show Windows' folder picker, titled so.
     ChangeFolder { title: String },
     /// Put Setup's own folder back.
@@ -121,6 +135,10 @@ pub enum InstallerAction {
     TryAgain,
     /// End the Hexway that would not quit.
     EndHexway,
+    /// Put back the version from before the update.
+    PutBack,
+    /// Leave the kept version where it is and show the first page.
+    GoOn,
     /// Close, and open Hexway when `open_now`.
     Finish { open_now: bool },
     RecheckSpace,

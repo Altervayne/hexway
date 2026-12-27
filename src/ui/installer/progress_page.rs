@@ -9,6 +9,7 @@
 use super::copy;
 use super::model::{InstallerFlow, InstallerModel, InstallerProgram, ProgressStep, RunFailure, RunProgress};
 use super::page::{FooterStart, LineLook, PageSpec, ProgressSpec, button, empty_page, line};
+use super::progress_stops::stop_card;
 use super::target::ButtonId;
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
@@ -38,7 +39,6 @@ fn step_words(step: ProgressStep, catalog: &Catalog) -> &str {
     })
 }
 
-
 /// The progress page for `progress`.
 pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, catalog: &Catalog) -> PageSpec {
     let facts = &model.facts;
@@ -50,7 +50,7 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
     // stopped on would be stale.
     let step_shown = matches!(
         progress.failure,
-        None | Some(RunFailure::NotQuitting | RunFailure::TaskbarBusy { .. } | RunFailure::TaskbarUnchecked { .. })
+        None | Some(RunFailure::NotQuitting | RunFailure::Unsaved(_) | RunFailure::NotAnswering(_) | RunFailure::DoesNotStart | RunFailure::TaskbarBusy { .. } | RunFailure::TaskbarUnchecked { .. })
     );
     let note_shown = facts.holding && !uninstalling && progress.failure.is_none();
     page.progress = Some(ProgressSpec {
@@ -71,6 +71,10 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
     let failure = |first: String, second: String| {
         vec![line(first, LineLook::Critical), line(second, LineLook::Quiet)]
     };
+    if let Some((lines, buttons)) = progress.failure.and_then(|failure| stop_card(failure, facts, catalog)) {
+        (page.failure, page.buttons) = (lines, buttons);
+        return page;
+    }
     match progress.failure {
         Some(RunFailure::NotQuitting) => {
             let second = if uninstalling { copy::NOTHING_REMOVED } else { copy::STILL_RUNNING };
@@ -80,6 +84,8 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
                 button(ButtonId::End, catalog.text(copy::END_HEXWAY), ButtonKind::Critical),
                 try_again(),
             ];
+            // An update never ends Hexway.
+            page.buttons.retain(|button| !facts.updating || button.id != ButtonId::End);
         }
         Some(stop @ (RunFailure::TaskbarBusy { .. } | RunFailure::TaskbarUnchecked { .. })) => {
             let (first, second) = match stop {
@@ -103,7 +109,7 @@ pub(super) fn progress_page(model: &InstallerModel, progress: &RunProgress, cata
             page.failure = failure(catalog.text(copy::DISK_FILLED).to_owned(), nothing_or_works);
             page.buttons = vec![button(ButtonId::Close, catalog.text(copy::CLOSE), ButtonKind::Accent).primary().escape()];
         }
-        Some(stop @ (RunFailure::Other | RunFailure::OtherStillRecording)) => {
+        Some(stop) => {
             page.failure = if uninstalling {
                 let recording = (stop == RunFailure::OtherStillRecording).then_some((copy::STILL_RECORDING, LineLook::Quiet));
                 let lines = std::iter::once((copy::UNINSTALL_OTHER, LineLook::Critical)).chain(recording);

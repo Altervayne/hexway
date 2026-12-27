@@ -121,6 +121,8 @@ pub(in crate::ui) enum Target {
     Ring(super::ring_page::RingPart),
     Converter(crate::ui::converter::ConverterTarget),
     ModulesHistory(crate::ui::module_history::WindowTarget),
+    /// A button about Hexway's own update, on About or under a version's notes.
+    Update(crate::ui::update::UpdateAct),
 }
 
 impl Target {

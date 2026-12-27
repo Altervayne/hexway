@@ -16,9 +16,8 @@ use super::facts::{SetupFacts, SetupPlaces, gather};
 use super::module_run::RunPrograms;
 use super::payload::{PayloadProgram, licence_files};
 use super::steps::{RunEnd, SetupHands};
-use super::system_run_harness::{
-    SCRATCH_ROOT, ScratchKey, hands_for, installed, job_for, made, names_in, outside, payload, places, report, run,
-};
+use super::scratch_key_harness::{SCRATCH_ROOT, ScratchKey};
+use super::system_run_harness::{hands_for, installed, job_for, made, names_in, outside, payload, places, report, run};
 use super::test_program::test_program;
 use crate::app::install_folder::{resolved_folder, trusted_record_against};
 use crate::app::start_with_windows::SignInReadings;
@@ -70,7 +69,7 @@ fn an_update_over_an_installed_folder_replaces_the_program_after_its_save_point(
     assert_eq!((update.flow, update.version_change), (InstallerFlow::Update, Some(VersionChange::Upgrade)));
     assert!(!update.shown.other_build && update.shown.start_menu_recorded, "{:?}", update.shown);
     assert_eq!(pinned, [VersionChange::Upgrade], "the save point before the version change");
-    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "no staging or old program left");
+    assert_eq!(names_in(&folder), installed(&["hexway.exe", "install.ini"]), "no staging left, and the same program is no way back");
     let record = trusted_record_against(&folder, None).expect("still the install");
     assert!(record.version == "1.1.0" && !record.interrupted(), "{record:?}");
     assert!(scratch.path.join("Start menu").join(HEXWAY_SHORTCUT).exists(), "the recorded shortcut kept");

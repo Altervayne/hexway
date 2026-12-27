@@ -4,12 +4,13 @@
 //! under `[shell]`, and the tab each tab panel last showed, under
 //! `[open_tabs]`, and when the modules' history was last opened, under
 //! `[history]`, and which modules were added at the last start and how their
-//! list in Settings was left, under `[modules]`. It is state, not intent: it
+//! list in Settings was left, under `[modules]`, and which install's answer on
+//! looking for updates was taken, under `[updates]`. It is state, not intent: it
 //! never roams, keeps no save point, and is written only on the person's act
 //! (dismissing a notice, turning Quiet mode or Focus on or off, keeping the
 //! takeover or turning it off, switching a tab, opening the history, opening or
 //! closing the modules' list) or the first start after a module was added or
-//! removed, never when a screen is plugged in or a time passes. Each writer
+//! removed or Setup ran, never when a screen is plugged in or a time passes. Each writer
 //! touches only its own section. A file that cannot be read counts as empty and
 //! is replaced by the next write; losing it costs a notice shown once more,
 //! turns Quiet mode and Focus off, and brings the Windows taskbar back.
@@ -21,6 +22,7 @@ mod modules_seen;
 mod open_tabs;
 mod quiet_record;
 mod shell_choice;
+mod updates_answered;
 
 pub use history_seen::{HistorySeen, save_history_seen};
 pub use modules_fold::save_modules_fold;
@@ -32,6 +34,7 @@ pub use shell_choice::{
     ShellChoice, ShellWinKeys, WinKeyOwner, installation_of, save_shell_kept, save_shell_keys_off,
     save_shell_off, save_shell_win_keys,
 };
+pub use updates_answered::save_updates_answered;
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -74,6 +77,8 @@ pub struct StateFile {
     pub modules_seen: Option<ModuleSet>,
     /// The modules' list in the Settings rail was left closed.
     pub modules_list_closed: bool,
+    /// The install whose answer on updates is done with, by when it was made.
+    pub updates_answered: Option<i64>,
 }
 
 impl StateFile {
@@ -121,6 +126,7 @@ impl StateFile {
             history_seen,
             modules_seen,
             modules_list_closed,
+            updates_answered: updates_answered::from_document(&document),
         }
     }
 }

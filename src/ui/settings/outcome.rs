@@ -1,7 +1,6 @@
 //! What the settings window asks of the application: a change to commit or
-//! reset, a walk of the history, a caption button, something to open, a
-//! shortcut recorded, Quit. Each input gives back whether to draw and at most
-//! one of these.
+//! reset, a walk of the history, a caption button, something to open, Quit.
+//! Each input gives back whether to draw and at most one of these.
 
 // -- Crate Imports --
 pub use super::hotkey_target::HotkeyTarget;
@@ -65,6 +64,7 @@ pub enum SettingsAction {
     Converter(super::converter_mode::ConverterAction),
     /// What the modules history window asks, by a row's key.
     ModulesHistory(crate::ui::module_history::HistoryAction),
+    Update(crate::ui::update::UpdateAct),
     /// Make a change, live, as one step; `label` names it in the history
     /// ("Bar style to Console"), and a change from the same `coalesce` row
     /// within a moment joins the step before it.

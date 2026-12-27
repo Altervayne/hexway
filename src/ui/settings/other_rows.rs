@@ -225,6 +225,8 @@ pub(super) const ABOUT: &[RowSpec] = &[
         Control::Confirm(copy::QUIT_BUTTON),
     ),
     row(RowId::Version, copy::VERSION, None, Control::Value),
+    row(RowId::Updates, copy::UPDATES, None, Control::Updates),
+    row(RowId::LookForUpdates, copy::LOOK_FOR_UPDATES, Some(SettingKey::LookForUpdates), ON_OFF),
     row(RowId::Uninstall, copy::UNINSTALL, None, Control::Button(copy::UNINSTALL_BUTTON)),
     row(RowId::Licence(LicenceRow::Hexway), copy::LICENCE, None, Control::Button(copy::OPEN)),
     row(RowId::Licence(LicenceRow::ThirdParty), copy::THIRD_PARTY, None, Control::Button(copy::OPEN)),
