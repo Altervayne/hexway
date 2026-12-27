@@ -221,7 +221,7 @@ fn draw_initial(
     context.fill_shape(&plate, Fill::Solid(faded(palette.stroke_strong, alpha)))?;
     let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
     let color: Color = faded(palette.text_primary, alpha);
-    context.draw_text(&initial, TextStyle::CaptionStrong, bounds, color, TextAlignment::Center)
+    context.draw_text_ink_centred(&initial, TextStyle::CaptionStrong, bounds, color)
 }
 
 /// The accent arc on the hub's side of the aimed slot.

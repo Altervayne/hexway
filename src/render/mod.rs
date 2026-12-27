@@ -12,6 +12,7 @@ mod big_image;
 mod canvas;
 mod canvas_path;
 mod canvas_text;
+mod capitals;
 mod color;
 mod composition;
 mod context_text;
@@ -27,6 +28,10 @@ mod glass;
 mod glyph;
 mod hanging;
 mod icon_plate;
+#[cfg(test)]
+mod ink_box;
+#[cfg(test)]
+mod ink_centre_tests;
 mod image;
 mod image_cache;
 mod kept_picture;
@@ -82,6 +87,8 @@ pub use shape::{Fill, Shadow, Shape, ShapeAxis};
 pub use surface::WindowSurface;
 pub use text::MeasureContext;
 pub use text_style::{TextAlignment, TextStyle};
+#[cfg(test)]
+pub use ink_box::ink_middle;
 #[cfg(test)]
 pub use written_text::{WrittenText, texts_of, without_text};
 

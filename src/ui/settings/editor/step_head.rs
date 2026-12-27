@@ -144,7 +144,7 @@ impl SettingsView {
         context.fill_shape(&self.plate(badge, 4.0), Fill::Solid(fill))?;
         context.outline_shape(&self.plate(badge, 4.0), edge)?;
         let number = format!("{:02}", index + 1);
-        context.draw_text(&number, TextStyle::Label, badge, ink, TextAlignment::Center)
+        context.draw_text_ink_centred(&number, TextStyle::Label, badge, ink)
     }
 
     /// Retry, Skip and Stop under the step the run paused on, in `bounds`.

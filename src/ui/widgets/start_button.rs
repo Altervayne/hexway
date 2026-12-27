@@ -232,11 +232,5 @@ fn draw_attention_count(
         },
         Fill::Solid(palette.accent),
     )?;
-    context.draw_text(
-        &text,
-        TextStyle::Label,
-        pill,
-        palette.on_accent,
-        TextAlignment::Center,
-    )
+    context.draw_text_ink_centred(&text, TextStyle::Label, pill, palette.on_accent)
 }

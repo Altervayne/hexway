@@ -184,7 +184,7 @@ impl Start {
             right: centre + width / 2.0,
             ..cell
         };
-        context.draw_text(&words, TextStyle::Label, room, palette.text_secondary, TextAlignment::Center)
+        context.draw_text_ink_centred(&words, TextStyle::Label, room, palette.text_secondary)
     }
 }
 

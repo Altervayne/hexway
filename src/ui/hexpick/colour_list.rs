@@ -177,7 +177,7 @@ fn draw_row(
         let tag = LogicalRect { left: row.right - 62.0, top: row.top + 8.0, right: row.right - 38.0, bottom: row.top + 24.0 };
         context.outline_shape(&Shape::RoundedRect { bounds: tag, radius: 3.0 }, palette.stroke_strong)?;
         let letter = scene.catalog.text(copy::HISTORY_SECOND_MARK);
-        context.draw_text(letter, TextStyle::Label, tag, palette.text_secondary, TextAlignment::Center)?;
+        context.draw_text_ink_centred(letter, TextStyle::Label, tag, palette.text_secondary)?;
     }
     let star = LogicalRect { left: row.right - 30.0, top: row.top + 2.0, right: row.right - 2.0, bottom: row.top + 30.0 };
     let mark = LogicalRect { left: star.left + 8.0, top: star.top + 9.0, right: star.left + 20.0, bottom: star.top + 19.0 };

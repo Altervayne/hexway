@@ -135,7 +135,7 @@ fn draw_second_mark(context: &mut RenderContext<'_>, scene: &Scene<'_>, tag: Log
     let radius = if scene.style == BarStyle::Premium { 3.0 } else { 0.0 };
     context.outline_shape(&Shape::RoundedRect { bounds: tag, radius }, scene.palette.stroke_strong)?;
     let letter = scene.catalog.text(HISTORY_SECOND_MARK);
-    context.draw_text(letter, TextStyle::Label, tag, scene.palette.text_secondary, TextAlignment::Center)
+    context.draw_text_ink_centred(letter, TextStyle::Label, tag, scene.palette.text_secondary)
 }
 
 /// A hexagon in the star's cell: filled with the accent while starred.

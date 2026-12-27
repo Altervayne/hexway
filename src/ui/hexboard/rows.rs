@@ -234,7 +234,7 @@ pub(super) fn draw_badge(
     };
     context.fill_shape(&shape, Fill::Solid(palette.surface_pressed))?;
     let letter: String = app.chars().next().map(upper_letter).into_iter().collect();
-    context.draw_text(&letter, TextStyle::Label, LogicalRect { left: place.left - 2.0, right: place.right + 2.0, ..place }, palette.text_primary, TextAlignment::Center)
+    context.draw_text_ink_centred(&letter, TextStyle::Label, LogicalRect { left: place.left - 2.0, right: place.right + 2.0, ..place }, palette.text_primary)
 }
 
 pub(super) fn tag_width(context: &RenderContext<'_>, words: &str) -> f32 {

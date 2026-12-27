@@ -17,7 +17,7 @@ use super::color::Color;
 use super::geometry::{LogicalRect, LogicalSize};
 use super::render_context::{RenderContext, draw_error};
 use super::shape::Shape;
-use super::text_style::{TextAlignment, TextStyle};
+use super::text_style::TextStyle;
 
 impl RenderContext<'_> {
     /// Draw the image under `key` over the whole of `bounds` (window DIPs), on
@@ -83,8 +83,8 @@ impl RenderContext<'_> {
         Ok(true)
     }
 
-    /// Draw `text` centred in `bounds` (window DIPs), `grown` times as large as
-    /// `style` is.
+    /// Draw `text` with its ink centred in `bounds` (window DIPs), as
+    /// `draw_text_ink_centred` does, `grown` times as large as `style` is.
     pub fn draw_text_grown(
         &mut self,
         text: &str,
@@ -93,11 +93,13 @@ impl RenderContext<'_> {
         color: Color,
     ) -> Result<(), Error> {
         if grown == 1.0 {
-            return self.draw_text(text, style, bounds, color, TextAlignment::Center);
+            return self.draw_text_ink_centred(text, style, bounds, color);
         }
         let brush = self.solid_brush(color)?;
         let size = LogicalSize { width: bounds.width().max(0.0) / grown, height: bounds.height().max(0.0) / grown };
-        let layout = self.device.text_core().create_draw_layout(text, style, size, TextAlignment::Center)?;
+        let (layout, across) = self.ink_centred_layout(text, style, size)?;
+        let (line, baseline) = self.text_line(style);
+        let down = (line + self.device.text_core().capital_height(style)) / 2.0 - baseline;
         let scaled = Matrix3x2 {
             M11: grown,
             M12: 0.0,
@@ -110,7 +112,7 @@ impl RenderContext<'_> {
         // transform, reset to identity after.
         unsafe {
             self.context.SetTransform(&scaled);
-            self.context.DrawTextLayout(Vector2 { X: 0.0, Y: 0.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP);
+            self.context.DrawTextLayout(Vector2 { X: across, Y: down }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP);
             self.context.SetTransform(&Matrix3x2::identity());
         }
         Ok(())

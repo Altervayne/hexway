@@ -81,7 +81,7 @@ pub(super) fn draw_member_row(
         context.fill_shape(&plate, Fill::Solid(fill.with_alpha(fill.alpha * alpha)))?;
         let ink = palette.text_secondary;
         let initial = member.initial.to_string();
-        context.draw_text(&initial, TextStyle::Label, icon, ink.with_alpha(ink.alpha * alpha), TextAlignment::Center)?;
+        context.draw_text_ink_centred(&initial, TextStyle::Label, icon, ink.with_alpha(ink.alpha * alpha))?;
     }
     if open {
         draw_member_badges(context, row, icon, child, look)?;

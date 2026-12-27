@@ -83,13 +83,7 @@ pub(super) fn draw_monogram_hexagon(
         };
         return context.stroke_glyph(glyph, glyph_box, colours.ink, GlyphFinish::Round);
     }
-    context.draw_text(
-        monogram,
-        TextStyle::Label,
-        bounds,
-        colours.ink,
-        TextAlignment::Center,
-    )
+    context.draw_text_ink_centred(monogram, TextStyle::Label, bounds, colours.ink)
 }
 
 /// A hive's mark as its button draws it, `size` wide and tall around
@@ -180,13 +174,7 @@ pub(in crate::ui::bar) fn draw_count(
     };
     context.fill_shape(&pill, Fill::Solid(palette.surface_control))?;
     context.outline_shape(&pill, palette.surface_base)?;
-    context.draw_text(
-        text,
-        TextStyle::Readout,
-        bounds,
-        palette.text_secondary,
-        TextAlignment::Center,
-    )
+    context.draw_text_ink_centred(text, TextStyle::Readout, bounds, palette.text_secondary)
 }
 
 /// The cell at a Wide bar's hive row's far end that folds its member rows

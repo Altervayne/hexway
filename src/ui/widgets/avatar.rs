@@ -13,7 +13,7 @@ use crate::config::{BarStyle, TileIcon};
 use crate::render::theme::Palette;
 use crate::render::{
     DpiScale, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis,
-    TextAlignment, TextStyle,
+    TextStyle,
 };
 use crate::ui::glyphs::glyph_set;
 use crate::ui::glyphs::glyph_tokens::glyph_for_token;
@@ -131,7 +131,7 @@ pub(in crate::ui) fn draw_avatar(
                 bottom: middle + 12.0,
                 ..bounds
             };
-            context.draw_text(letters, letters_style(side), text, palette.text_primary, TextAlignment::Center)?;
+            context.draw_text_ink_centred(letters, letters_style(side), text, palette.text_primary)?;
             return Ok(missing);
         }
     }

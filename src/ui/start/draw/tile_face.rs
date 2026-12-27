@@ -116,7 +116,7 @@ impl Start {
         } else {
             TextStyle::CaptionStrong
         };
-        context.draw_text(letters, style, bounds, ink, TextAlignment::Center)
+        context.draw_text_ink_centred(letters, style, bounds, ink)
     }
 
     /// An icon box's plate: round on premium, chamfered on console, both in

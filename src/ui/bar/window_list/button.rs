@@ -114,7 +114,7 @@ pub(in crate::ui::bar) fn draw_window_button(
                     TextStyle::CaptionStrong
                 };
                 let text = format!("+{}", count.min(99));
-                context.draw_text(&text, style, plate, palette.text_secondary, TextAlignment::Center)?;
+                context.draw_text_ink_centred(&text, style, plate, palette.text_secondary)?;
             }
             Ok(())
         }

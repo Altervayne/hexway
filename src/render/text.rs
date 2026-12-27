@@ -5,6 +5,9 @@
 //! The store of the formats of text at a size of its own (`sized_formats`) is
 //! held here too; that text is laid out in `canvas_text`.
 
+// -- Std Imports --
+use std::cell::OnceCell;
+
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
@@ -55,6 +58,9 @@ pub struct TextCore {
     /// Each style's line height and baseline from the line's top, in
     /// `TextStyle::ALL` order, measured once.
     lines: Vec<(f32, f32)>,
+    /// How high each style's capitals and figures are, in the same order,
+    /// measured when first asked for.
+    pub(super) capitals: [OnceCell<f32>; TextStyle::ALL.len()],
     /// The formats of text at a size of its own, made as asked for.
     pub(super) sized: SizedFormats,
 }
@@ -92,6 +98,7 @@ impl TextCore {
             default_rendering,
             grayscale_rendering,
             lines: Vec::new(),
+            capitals: [const { OnceCell::new() }; TextStyle::ALL.len()],
             sized: SizedFormats::new(collection),
         };
         core.lines = TextStyle::ALL.iter().map(|style| core.measure_line(*style)).collect::<Result<_, _>>()?;

@@ -4,6 +4,7 @@
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NONE;
+use windows::Win32::Graphics::DirectWrite::IDWriteTextLayout;
 use windows_numerics::Vector2;
 
 // -- Crate Imports --
@@ -83,10 +84,13 @@ impl RenderContext<'_> {
         Ok(())
     }
 
-    /// Draw `text` in `style` so the centre of its ink, the glyphs' own box
-    /// rather than the line's, lands on the centre of `bounds` (bar-local
-    /// DIPs). For big digits, whose ink sits above the middle of the line.
-    /// The origin stays on whole device pixels.
+    /// Draw `text`, capitals or figures in `style`, with its ink rather than
+    /// its line centred in `bounds` (bar-local DIPs): the glyphs' own box
+    /// across, and down the height of a capital, so an accent or a tail moves
+    /// no letter off its neighbours' baseline. For a count or a letter in a
+    /// shape, over which a line's box leaves more room than under it. `bounds`
+    /// counts as the shape in it is drawn, on whole pixels, and so does the
+    /// letters' height, and the baseline lands on a whole pixel.
     pub fn draw_text_ink_centred(
         &mut self,
         text: &str,
@@ -94,49 +98,49 @@ impl RenderContext<'_> {
         bounds: LogicalRect,
         color: Color,
     ) -> Result<(), Error> {
+        #[cfg(test)]
+        if super::written_text::note(text, self.measure_text(text, style), bounds, (color, TextAlignment::Center), self.seen_rows()) {
+            return Ok(());
+        }
         let brush = self.solid_brush(color)?;
-        let bounds_size = LogicalSize {
+        let bounds = self.scale.snap_rect(bounds);
+        let size = LogicalSize {
             width: bounds.width().max(0.0),
             height: bounds.height().max(0.0),
         };
-        let layout = self.device.text_core().create_draw_layout(
-            text,
-            style,
-            bounds_size,
-            TextAlignment::Center,
-        )?;
-        // SAFETY: a valid layout reports its ink overhangs.
-        let overhang = unsafe { layout.GetOverhangMetrics() }.map_err(text_error)?;
-        // The overhangs are how far the ink reaches past each side of the
-        // layout box, so a negative one is ink inside it.
-        let ink = LogicalRect {
-            left: -overhang.left,
-            top: -overhang.top,
-            right: bounds_size.width + overhang.right,
-            bottom: bounds_size.height + overhang.bottom,
-        };
-        let (shift_x, shift_y) = ink_centring_shift(bounds_size, ink);
+        let (layout, across) = self.ink_centred_layout(text, style, size)?;
+        let (line, baseline) = self.text_line(style);
+        let baseline = (size.height - line) / 2.0 + baseline;
+        let capital = self.device.text_core().drawn_capital(style, self.scale);
+        let on = self.scale.snap((bounds.top + bounds.bottom + capital) / 2.0);
         let origin = Vector2 {
-            X: self.bar_origin.x + self.scale.snap(bounds.left + shift_x),
-            Y: self.bar_origin.y + self.scale.snap(bounds.top + shift_y),
+            X: self.bar_origin.x + bounds.left + across,
+            Y: self.bar_origin.y + on - baseline,
         };
-        // SAFETY: draws the configured layout within the clipped target, at an
-        // origin snapped to the pixel grid.
+        // SAFETY: draws the configured layout within the clipped target. The
+        // baseline stays snapped (no `NO_SNAP`), on the pixel grid.
         unsafe {
             self.context
                 .DrawTextLayout(origin, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
         }
         Ok(())
     }
+
+    /// `text` in `style` laid out centred in a box of `size`, and how far
+    /// across to move that box so its ink is centred too: a digit's sides and
+    /// the tracking after a last letter are no part of the ink.
+    pub(super) fn ink_centred_layout(&self, text: &str, style: TextStyle, size: LogicalSize) -> Result<(IDWriteTextLayout, f32), Error> {
+        let layout = self.device.text_core().create_draw_layout(text, style, size, TextAlignment::Center)?;
+        // SAFETY: a valid layout reports its ink overhangs.
+        let overhang = unsafe { layout.GetOverhangMetrics() }.map_err(text_error)?;
+        Ok((layout, ink_centring_shift((overhang.left, overhang.right))))
+    }
 }
 
-/// How far to move a layout box so the centre of `ink` (in the box's own
-/// coordinates) lands on the box's centre.
-fn ink_centring_shift(layout: LogicalSize, ink: LogicalRect) -> (f32, f32) {
-    (
-        layout.width / 2.0 - (ink.left + ink.right) / 2.0,
-        layout.height / 2.0 - (ink.top + ink.bottom) / 2.0,
-    )
+/// How far across to move a layout box so its ink stands in its middle, the
+/// ink reaching `past` each side of the box: less than nothing inside it.
+fn ink_centring_shift(past: (f32, f32)) -> f32 {
+    (past.0 - past.1) / 2.0
 }
 
 // #########
@@ -146,35 +150,14 @@ fn ink_centring_shift(layout: LogicalSize, ink: LogicalRect) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::ink_centring_shift;
-    use crate::render::{Color, LogicalRect, LogicalSize, RenderDevice, TextStyle};
-
-    fn layout() -> LogicalSize {
-        LogicalSize { width: 100.0, height: 100.0 }
-    }
-
-    fn ink(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
-        LogicalRect { left, top, right, bottom }
-    }
+    use crate::render::{Color, LogicalRect, RenderDevice, TextStyle};
 
     #[test]
-    fn ink_above_centre_moves_down() {
-        assert_eq!(ink_centring_shift(layout(), ink(40.0, 10.0, 60.0, 50.0)), (0.0, 20.0));
-    }
-
-    #[test]
-    fn ink_below_centre_moves_up() {
-        assert_eq!(ink_centring_shift(layout(), ink(40.0, 60.0, 60.0, 90.0)), (0.0, -25.0));
-    }
-
-    #[test]
-    fn ink_offset_sideways_moves_across() {
-        assert_eq!(ink_centring_shift(layout(), ink(10.0, 40.0, 50.0, 60.0)), (20.0, 0.0));
-        assert_eq!(ink_centring_shift(layout(), ink(60.0, 40.0, 90.0, 60.0)), (-25.0, 0.0));
-    }
-
-    #[test]
-    fn centred_ink_stays_put() {
-        assert_eq!(ink_centring_shift(layout(), ink(30.0, 20.0, 70.0, 80.0)), (0.0, 0.0));
+    fn ink_off_the_middle_moves_across_and_centred_ink_stays_put() {
+        // In a box 100 wide: from 10 to 50, from 60 to 90, from 30 to 70.
+        assert_eq!(ink_centring_shift((-10.0, -50.0)), 20.0);
+        assert_eq!(ink_centring_shift((-60.0, -10.0)), -25.0);
+        assert_eq!(ink_centring_shift((-30.0, -30.0)), 0.0);
     }
 
     /// The bounding box of the inked pixels of `text` drawn centred on ink in

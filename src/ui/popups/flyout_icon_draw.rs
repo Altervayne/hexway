@@ -5,8 +5,7 @@
 use super::flyout::WindowFlyout;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment,
-    TextStyle,
+    Error as RenderError, Fill, LogicalRect, RenderContext, TextStyle,
 };
 use crate::ui::glyphs::waits_for;
 use crate::ui::start::{IconOf, drawn_keys};
@@ -68,12 +67,6 @@ impl WindowFlyout {
         } else {
             TextStyle::CaptionStrong
         };
-        context.draw_text(
-            &initial.to_string(),
-            style,
-            bounds,
-            self.raised_palette(palette).text_secondary,
-            TextAlignment::Center,
-        )
+        context.draw_text_ink_centred(&initial.to_string(), style, bounds, self.raised_palette(palette).text_secondary)
     }
 }

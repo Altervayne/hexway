@@ -11,6 +11,10 @@ use crate::render::{Color, DpiScale, LayerPainter, LogicalSize, RenderDevice, Wr
 /// The least contrast of a text with what it stands on, and of its clearest
 /// pixel in each stretch of `STRETCH`: thin strokes fall a little short.
 const READ: f32 = 4.45;
+/// The same for figures as large as a screen's number, in lines higher than
+/// `LARGE`: their strokes are wide.
+const READ_LARGE: f32 = 3.0;
+const LARGE: f32 = 100.0;
 const CLEAR: f32 = 3.6;
 /// A few letters, in DIPs.
 const STRETCH: f32 = 24.0;
@@ -100,6 +104,7 @@ fn faint(text: &WrittenText, frame: &Frame, ground: &Frame, behind: f32) -> Opti
     let rows = px(text.bounds.top + 2.0, frame.size[1])..px(text.bounds.bottom - 2.0, frame.size[1]);
     let stretch = frame.scale.logical_to_physical(STRETCH) as usize;
     let whole = (columns.len() / stretch).max(1) * stretch;
+    let least = if text.bounds.height() > LARGE { READ_LARGE } else { READ };
     // Most of a ground is one colour, and reckoning a contrast is slow.
     let mut read_on = None;
     for (index, column) in columns.iter().enumerate() {
@@ -109,7 +114,7 @@ fn faint(text: &WrittenText, frame: &Frame, ground: &Frame, behind: f32) -> Opti
                 continue;
             }
             let read = contrast_ratio(laid(text.color, under), under);
-            if read < READ {
+            if read < least {
                 return Some(format!("{:?} over {behind}: {read:.2} on {under:?} at {index}, {row}", text.text));
             }
         }

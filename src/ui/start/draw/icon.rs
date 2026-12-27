@@ -75,20 +75,12 @@ impl Start {
             TextStyle::CaptionStrong
         };
         match glyph {
-            TileGlyph::Letter(letter) => context.draw_text(
-                &letter.to_string(),
-                style,
-                bounds,
-                dim(palette.text_secondary),
-                TextAlignment::Center,
-            ),
-            TileGlyph::Pair(first, second) => context.draw_text(
-                &format!("{first}{second}"),
-                style,
-                bounds,
-                dim(palette.text_secondary),
-                TextAlignment::Center,
-            ),
+            TileGlyph::Letter(letter) => {
+                context.draw_text_ink_centred(&letter.to_string(), style, bounds, dim(palette.text_secondary))
+            }
+            TileGlyph::Pair(first, second) => {
+                context.draw_text_ink_centred(&format!("{first}{second}"), style, bounds, dim(palette.text_secondary))
+            }
             TileGlyph::Glyph(glyph) => {
                 let inset = (side * 0.2).round();
                 let glyph_box = LogicalRect {
