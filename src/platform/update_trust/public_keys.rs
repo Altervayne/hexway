@@ -8,9 +8,9 @@
 //! build without debug assertions, as every release is, stops when it is set.
 
 /// The key releases are signed with.
-const IN_USE: &str = "";
+const IN_USE: &str = "ed3ce40bbae910fa70278faed0a97f99d114e2c61942aef71b01fa3080228971a72e2f5801c8640be0f503223158e8c7444b42d7ef79e232031fca60dfc137bd";
 /// The key kept apart, for the day the other one is lost or stolen.
-const SPARE: &str = "";
+const SPARE: &str = "ca3a0972b34f02870226137ad33a2ef583e32416057bd9e3c41a9fed4d08d28eef55c02b9532b62bfee39c7bf8f5fb4fed7d875a309e6811f65e49b110ca129c";
 
 const PRACTICE: Option<&str> = option_env!("HEXWAY_REHEARSAL_KEY");
 
