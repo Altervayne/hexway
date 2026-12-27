@@ -6,7 +6,7 @@
 //! hive, the buttons flying home. A release before the arm, or off any
 //! target, only reorders. A
 //! button with no window, a pinned app not running, never aims nor is aimed
-//! at.
+//! at, and neither does one of Hexway's own windows, which no hive holds.
 
 // -- Crate Imports --
 use super::Bar;
@@ -48,8 +48,8 @@ impl Bar {
     /// What the ridden button at `ridden` aims at, among the shown buttons at
     /// `places` in the drag's order and the hives; the dragged one is `key`.
     pub(super) fn merge_target(&self, key: u64, ridden: LogicalRect, places: &[LogicalRect]) -> Option<MergeTarget> {
-        let has_windows = |slot: u64| self.window_list.slot(slot).is_some_and(|slot| slot.windows > 0);
-        if !has_windows(key) {
+        let joins = |slot: u64| self.window_list.slot(slot).is_some_and(|slot| slot.windows > 0 && !slot.own);
+        if !joins(key) {
             return None;
         }
         let centre = super::button_drag::centre(ridden);
@@ -66,7 +66,7 @@ impl Bar {
             .order
             .iter()
             .zip(places)
-            .find(|(slot, place)| **slot != key && has_windows(**slot) && self.middle_half(**place, centre))
+            .find(|(slot, place)| **slot != key && joins(**slot) && self.middle_half(**place, centre))
             .map(|(slot, _)| MergeTarget::Button(*slot))
     }
 

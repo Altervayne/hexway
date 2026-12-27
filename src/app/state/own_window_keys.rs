@@ -2,15 +2,14 @@
 //! each window has a key of its own, apart from every app's; a press reads
 //! whether its window is in front, and the click that follows minimizes it
 //! when it was, brings it forward otherwise, and does nothing as the second
-//! click of a double-click. The buttons come first on a bar. Each Hexsnap
-//! editor's key carries its serial, so every open editor has its own.
+//! click of a double-click. Each Hexsnap editor's key carries its serial, so
+//! every open editor has its own. Where the buttons stand is `own_places`'s.
 
 // -- Crate Imports --
 use super::settings_window::Pane;
 use crate::app::windows::clicks::{
     ButtonState, ClickAct, ClickButton, ClickInput, PressActive, decide_click,
 };
-use crate::ui::WindowSlot;
 
 /// The settings window's button and the editor window's, apart from every
 /// app's.
@@ -83,15 +82,6 @@ pub(super) fn own_click(key: u64, press: PressActive, just_acted: bool) -> Click
     decide_click(button, press, input).act
 }
 
-/// A bar's buttons with Hexway's own windows' first: the overflow takes
-/// buttons from the end, so the way back to them stays on the bar.
-pub(super) fn own_first(
-    own: impl Iterator<Item = WindowSlot>,
-    others: impl Iterator<Item = WindowSlot>,
-) -> Vec<WindowSlot> {
-    own.chain(others).collect()
-}
-
 // #########
 // # Tests #
 // #########
@@ -100,49 +90,10 @@ pub(super) fn own_first(
 mod tests {
     use super::{
         CONVERTER_SLOT_KEY, HISTORY_SLOT_KEY, MODULES_SLOT_KEY, OwnWindow, RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click,
-        own_first, own_pane, own_press, own_window, pane_slot_key, snap_editor_slot_key,
+        own_pane, own_press, own_window, pane_slot_key, snap_editor_slot_key,
     };
     use crate::app::state::settings_window::Pane;
     use crate::app::windows::clicks::ClickAct;
-    use crate::ui::WindowSlot;
-
-    fn slot(key: u64) -> WindowSlot {
-        WindowSlot {
-            key,
-            icon: None,
-            initial: 'A',
-            label: String::new(),
-            windows: 1,
-            active: false,
-            front: false,
-            pinned: false,
-            attention: false,
-            watched: false,
-            hung: false,
-            starting: false,
-            children: Vec::new(),
-            hive: None,
-            hive_tab: None,
-            own: own_window(key).is_some(),
-            own_logo: None,
-            face: None,
-            badge: Default::default(),
-        }
-    }
-
-    #[test]
-    fn the_own_buttons_come_first_so_the_overflow_never_takes_them() {
-        let others = (1..=20).map(slot);
-        let own = [slot(SETTINGS_SLOT_KEY), slot(RECORD_SLOT_KEY)];
-        let listed = own_first(own.into_iter(), others);
-        assert_eq!((listed[0].key, listed[1].key), (SETTINGS_SLOT_KEY, RECORD_SLOT_KEY));
-        assert_eq!(listed.len(), 22);
-        let without = own_first(std::iter::empty(), (1..=3).map(slot));
-        assert_eq!(
-            without.iter().map(|slot| slot.key).collect::<Vec<_>>(),
-            [1, 2, 3]
-        );
-    }
 
     #[test]
     fn each_own_button_minimizes_its_window_in_front_brings_it_forward_behind_and_ignores_a_second_click() {
@@ -182,7 +133,5 @@ mod tests {
         }
         assert_ne!(snap_editor_slot_key(1), snap_editor_slot_key(2));
         assert_eq!(own_window(7), None, "an app's button");
-        let listed = own_first([slot(snap_editor_slot_key(3))].into_iter(), (1..=20).map(slot));
-        assert_eq!(listed[0].key, snap_editor_slot_key(3), "first on the bar, past the overflow's reach");
     }
 }

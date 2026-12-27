@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::own_window_keys::{own_press, own_window};
 use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of, still_open_rows};
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::ForeignWindow;
@@ -133,6 +134,11 @@ impl AppState {
             }
             FlyoutChoice::App(key) => {
                 let return_to = self.flyout.return_to;
+                if own_window(key).is_some() {
+                    self.close_flyout(false);
+                    self.on_own_button_click(key, own_press(key, false));
+                    return;
+                }
                 let Some(slot) = self.slot_on(bar, key) else {
                     return;
                 };

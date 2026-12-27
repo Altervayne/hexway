@@ -24,6 +24,8 @@ mod magnify;
 mod magnify_cost_tests;
 mod marks;
 mod metrics;
+#[cfg(test)]
+mod reorder_tests;
 mod spread;
 #[cfg(test)]
 pub(super) mod spread_tests;

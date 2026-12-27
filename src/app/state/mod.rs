@@ -92,6 +92,7 @@ mod module_history;
 mod own_window_entry;
 mod palette_repaint;
 mod own_window_keys;
+mod own_places;
 mod picture_words;
 mod pictures;
 mod placement;

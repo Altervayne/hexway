@@ -1,11 +1,11 @@
-//! The dock's row: Start, then the hives, then the apps with the kept ones
-//! first, then Hexway's own windows, a line between the groups, all on one
-//! centred plate. A row too long for the screen steps the icons down twice,
-//! then folds apps into "+N": closed ones first, then open ones that are
-//! kept, then the rest, each from the row's end. Start, the hives, Hexway's
-//! own windows and the app in front stay, unless nothing else is left to
-//! fold. What folds hangs on the apps' own order, never on a drag's, so a
-//! row holds still while a button is dragged along it.
+//! The dock's row: Start, then the hives, then the apps in the list's order,
+//! Hexway's own windows among them, with a line after the last kept one and
+//! between the groups, all on one centred plate. A row too long for the screen
+//! steps the icons down twice, then folds apps into "+N": closed ones first,
+//! then open ones that are kept, then the rest, each from the row's end. Start,
+//! the hives, Hexway's own windows and the app in front stay, unless nothing
+//! else is left to fold. What folds hangs on the apps' own order, never on a
+//! drag's, so a row holds still while a button is dragged along it.
 
 // -- Crate Imports --
 use super::metrics::{DockPlate, EDGE_GAP, FOOT, IconStep, PADDING, SEPARATOR_ROOM, SIDE_ROOM};
@@ -32,6 +32,13 @@ enum Group {
     App { pinned: bool },
     /// One of Hexway's own windows.
     Own,
+}
+
+impl Group {
+    /// Whether a drag moves its slots along the row.
+    fn moves(&self) -> bool {
+        !matches!(self, Group::Hive)
+    }
 }
 
 /// What the dock's row needs of one slot of the window list.
@@ -92,24 +99,27 @@ enum Place {
 
 /// The row of `slots` in order, with Start when `start`, and the "+N" tile
 /// when `folded`: after the kept apps, before the line that ends them, or
-/// after the other apps when none is kept.
+/// after the other apps when none is kept, before the own windows that end
+/// the row.
 fn row_of(start: bool, slots: &[DockSlot], folded: bool) -> Vec<Place> {
     let of = |wanted: fn(&Group) -> bool| -> Vec<Place> {
         slots.iter().filter(|slot| wanted(&slot.group)).map(|slot| Place::Slot(slot.key)).collect()
     };
     let hives = of(|group| matches!(group, Group::Hive));
-    let own = of(|group| matches!(group, Group::Own));
-    let mut kept = of(|group| matches!(group, Group::App { .. }));
+    let mut kept = of(Group::moves);
     // A drag may have left kept apps after others: the line stands after the
     // last of them.
-    let apps = slots.iter().filter(|slot| matches!(slot.group, Group::App { .. }));
-    let pinned = apps.enumerate().filter(|(_, slot)| slot.group == Group::App { pinned: true }).last().map_or(0, |(at, _)| at + 1);
+    let moving = slots.iter().filter(|slot| slot.group.moves());
+    let pinned = moving.enumerate().filter(|(_, slot)| slot.group == Group::App { pinned: true }).last().map_or(0, |(at, _)| at + 1);
     let mut others = kept.split_off(pinned);
     if folded {
-        let before_line = !kept.is_empty() || others.is_empty();
-        if before_line { &mut kept } else { &mut others }.push(Place::More);
+        if kept.is_empty() {
+            let own = slots.iter().rev().take_while(|slot| slot.group == Group::Own).count();
+            others.insert(others.len() - own, Place::More);
+        } else {
+            kept.push(Place::More);
+        }
     }
-    others.extend(own);
     let head = if start { vec![Place::Start] } else { Vec::new() };
     let mut row = Vec::new();
     for group in [head, hives, kept, others].into_iter().filter(|group| !group.is_empty()) {
@@ -151,7 +161,7 @@ fn fit(start: bool, slots: &[DockSlot], room: f32) -> (Vec<Place>, IconStep) {
 /// `row` with its apps in the order `keys` shows them: a drag moves the
 /// buttons among their places, and the places stay.
 fn in_shown_order(row: &mut [Place], slots: &[DockSlot], keys: &[u64]) {
-    let moves = |key: u64| slots.iter().any(|slot| slot.key == key && matches!(slot.group, Group::App { .. }));
+    let moves = |key: u64| slots.iter().any(|slot| slot.key == key && slot.group.moves());
     let placed: Vec<usize> = (0..row.len()).filter(|at| matches!(row[*at], Place::Slot(key) if moves(key))).collect();
     let shown: Vec<Place> = keys.iter().map(|key| Place::Slot(*key)).filter(|place| placed.iter().any(|at| row[*at] == *place)).collect();
     if shown.len() == placed.len() {

@@ -4,8 +4,7 @@
 //! as a button of its own while it is open, on the bar of the screen it is
 //! on (the main bar's when that screen has none), drawing its logo (an
 //! editor Hexsnap's, the colour history Hexpick's, the rest Hexway's; the
-//! program's icon resource stays for Alt+Tab), first on the bar so the
-//! overflow never takes it. A click goes through the window
+//! program's icon resource stays for Alt+Tab), where `own_places` puts it. A click goes through the window
 //! buttons' click table as a button of one window (`own_window_keys`).
 //! Its menu closes it. Minimize, restore and close are posted, so their
 //! sizes are delivered.
@@ -40,6 +39,11 @@ impl AppState {
             self.own_slot(main, key, handle, self.own_window_name(OwnWindow::SnapEditor(serial)), attention)
         });
         panes.chain(editors).collect()
+    }
+
+    /// The button of the own window with `key`, while it is open.
+    pub(super) fn own_shown(&self, key: u64) -> Option<WindowSlot> {
+        self.own_slots("").into_iter().map(|(_, slot)| slot).find(|slot| slot.key == key)
     }
 
     /// What `own` is called, on its button and on the top bar.

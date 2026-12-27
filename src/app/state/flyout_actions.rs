@@ -39,7 +39,7 @@ impl AppState {
 
     /// What a slot's button shows, as last made for `bar`.
     pub(super) fn shown_slot(&self, bar: WindowHandle, key: u64) -> Option<WindowSlot> {
-        let slot = self.slot_on(bar, key)?;
+        let Some(slot) = self.slot_on(bar, key) else { return self.own_shown(key) };
         let pins = self.settings.session.store().pins().to_vec();
         Some(self.slot_view(&slot, &pins, false, false))
     }

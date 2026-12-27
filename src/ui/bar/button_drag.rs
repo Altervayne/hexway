@@ -209,7 +209,7 @@ impl Bar {
     }
 
     /// The slots a drag can move, in the order shown: the windows' buttons,
-    /// never a hive's or Hexway's own, which keep their places first.
+    /// Hexway's own among them, never a hive's, which keep their places first.
     /// The dock folds slots from anywhere in its row, so there a drag moves
     /// only those it shows.
     pub(super) fn reorderable_keys(&self) -> Vec<u64> {
@@ -267,10 +267,10 @@ impl Bar {
     }
 }
 
-/// Whether a drag can move `slot`: a hive's button and Hexway's own keep
-/// their places at the head of the list.
+/// Whether a drag can move `slot`: a hive's button keeps its place at the
+/// head of the list.
 fn reorderable(slot: &WindowSlot) -> bool {
-    slot.hive.is_none() && !slot.own
+    slot.hive.is_none()
 }
 
 pub(super) fn centre(rect: LogicalRect) -> LogicalPoint {

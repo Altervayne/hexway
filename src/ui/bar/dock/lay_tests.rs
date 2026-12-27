@@ -166,11 +166,11 @@ fn the_app_in_front_hives_and_hexway_s_own_windows_stay_on_the_row() {
     for length in LENGTHS {
         for (pinned, windows) in [(true, 1), (true, 0), (false, 1)] {
             let mut slots = vec![
-                WindowSlot { own: true, ..slot(1, "Settings") },
                 WindowSlot { hive: Some(face.clone()), windows: 0, ..slot(2, "Hive") },
             ];
             slots.extend((10..200).map(|key| app(key, key < 100, 1)));
             slots.push(WindowSlot { front: true, ..app(300, pinned, windows) });
+            slots.push(WindowSlot { own: true, ..slot(1, "Settings") });
             let layout = lay(&slots, length);
             let shown = row(&layout);
             assert!([0, 1, 2, 300, OVERFLOW_KEY].iter().all(|key| shown.contains(key)), "{length} {pinned} {windows}: {shown:?}");

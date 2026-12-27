@@ -1,7 +1,7 @@
-//! Hexway's own button on a bar with the windows' buttons: it never drags,
-//! and a drop counts only the buttons a drag can move, so the order the
-//! application keeps (and the pins it saves) lands where the button was let
-//! go.
+//! Hexway's own button and a hive's on a bar with the windows' buttons: the
+//! own one drags as they do, a hive's never, and a drop counts only the
+//! buttons a drag can move, so the order the application keeps (and the pins
+//! it saves) lands where the button was let go.
 
 // -- Crate Imports --
 use super::hives::HiveFace;
@@ -12,37 +12,25 @@ use crate::config::WindowButtons;
 use crate::render::LogicalPoint;
 
 #[test]
-fn hexways_own_button_never_drags_and_a_drop_counts_only_the_windows_buttons() {
-    let mut bar = laid_out_bar(4);
-    let mut slots: Vec<WindowSlot> = (1..=4).map(|key| slot(key, "a")).collect();
-    slots[0].own = true;
-    bar.set_window_list(view(slots, WindowButtons::Icons));
-    let own = centre(&bar, 1);
-    let past_own = LogicalPoint {
-        x: centre(&bar, 3).x + 10.0,
-        ..own
+fn hexways_own_button_drags_among_the_windows_buttons_and_they_past_it() {
+    let own_bar = || {
+        let mut bar = laid_out_bar(4);
+        let mut slots: Vec<WindowSlot> = (1..=4).map(|key| slot(key, "a")).collect();
+        slots[0].own = true;
+        bar.set_window_list(view(slots, WindowButtons::Icons));
+        bar
     };
-    bar.on_mouse(PointerEvent::Pressed { position: own });
-    bar.on_mouse(PointerEvent::Moved { position: past_own });
-    assert!(!bar.is_dragging(), "Hexway's own button stays put");
-    bar.on_mouse(PointerEvent::Released { position: past_own });
-
-    let last = centre(&bar, 4);
-    let first_window = centre(&bar, 2);
-    let onto = LogicalPoint {
-        x: first_window.x - 10.0,
-        ..first_window
-    };
-    bar.on_mouse(PointerEvent::Pressed { position: last });
-    bar.on_mouse(PointerEvent::Moved { position: onto });
-    assert!(bar.is_dragging());
-    assert_eq!(bar.shown_order(vec![1, 2, 3, 4]), [1, 4, 2, 3]);
-    let dropped = bar.on_mouse(PointerEvent::Released { position: onto });
-    assert_eq!(
-        dropped.reorder,
-        Some((4, 0)),
-        "first among the windows' buttons"
-    );
+    for (dragged, over, past, shown, index) in [(1, 3, 10.0, [2, 3, 1, 4], 2), (4, 1, -10.0, [4, 1, 2, 3], 0)] {
+        let mut bar = own_bar();
+        let onto = centre(&bar, over);
+        let onto = LogicalPoint { x: onto.x + past, ..onto };
+        let from = centre(&bar, dragged);
+        bar.on_mouse(PointerEvent::Pressed { position: from });
+        bar.on_mouse(PointerEvent::Moved { position: onto });
+        assert!(bar.is_dragging());
+        assert_eq!(bar.shown_order(vec![1, 2, 3, 4]), shown);
+        assert_eq!(bar.on_mouse(PointerEvent::Released { position: onto }).reorder, Some((dragged, index)));
+    }
 }
 
 #[test]
