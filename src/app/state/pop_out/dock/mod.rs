@@ -5,6 +5,8 @@
 //! it on a line that grows, and takes no press there from the app beneath.
 
 // Submodules.
+#[cfg(test)]
+mod band_tests;
 mod covers;
 mod edge;
 #[cfg(test)]

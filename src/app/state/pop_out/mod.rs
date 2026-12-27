@@ -20,19 +20,23 @@ mod island_rules;
 mod islands;
 mod overlay;
 mod pointer;
+mod rest;
+#[cfg(test)]
+mod rest_tests;
 mod reveal;
 mod rules;
 
 // -- Crate Imports --
 use crate::config::PopOutSettings;
 use crate::platform::{ScreenRectangle, TimerId};
-use crate::render::{Easing, LogicalPoint, Timing};
+use crate::render::{Easing, Timing};
 use overlay::EdgeOverlay;
+use rest::Rest;
 
 pub(super) use dock::{DockWatch, Turning};
 pub(super) use rules::{pop_band, region_to_edge};
 
-/// A rest on the edge before the bar shows, the linger after the pointer
+/// The next look at a rest on the edge before the bar shows, the linger after the pointer
 /// leaves it, and the end of the slide that hides it: one-shot timers on the
 /// bar's window.
 const REST_TIMER: TimerId = TimerId(40);
@@ -50,8 +54,9 @@ pub(super) struct PopOut {
     pub(super) settings: PopOutSettings,
     /// Whether the bar shows.
     pub(super) shown: bool,
-    /// Where the pointer began resting on the edge, in the bar's DIPs.
-    rest_from: Option<LogicalPoint>,
+    /// The rest under way on the edge: a pointer's, or a dragged file's. A
+    /// dock keeps its pointer's own.
+    rest: Option<Rest>,
     /// Whether the linger before hiding is under way.
     hide_armed: bool,
     /// A bar that just popped out stays out until the pointer first leaves
@@ -80,7 +85,7 @@ impl PopOut {
         PopOut {
             settings,
             shown: true,
-            rest_from: None,
+            rest: None,
             hide_armed: false,
             staying: true,
             aside: false,

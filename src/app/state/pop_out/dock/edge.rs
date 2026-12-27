@@ -33,7 +33,7 @@ impl BarInstance {
     }
 
     /// Those rows, under the dock's own length, in its window's pixels.
-    fn dock_rows_in_window(&self, (dpi, size): (u32, PhysicalSize)) -> Option<ScreenRectangle> {
+    pub(in crate::app::state::pop_out) fn dock_rows_in_window(&self, (dpi, size): (u32, PhysicalSize)) -> Option<ScreenRectangle> {
         let (plate, scale) = (self.bar.dock_rest()?, DpiScale::from_dots_per_inch(dpi));
         let (size, along) = (
             (size.width as i32, size.height as i32),
@@ -63,7 +63,7 @@ pub(super) fn above_row(parts: Vec<ScreenRectangle>, row: i32) -> Vec<ScreenRect
 impl AppState {
     /// Set what takes the pointer on the dock at `index`: what it draws while
     /// it shows, the last rows under its own length while it is away, and
-    /// nothing under a film or while the pointer is on those rows.
+    /// nothing under a film or while a pointer that came on those rows is watched.
     pub(in crate::app::state::pop_out) fn apply_dock_region(&mut self, index: usize) {
         let instance = &self.bars[index];
         let Some((pop, hiding)) = instance.pop.as_ref().and_then(|pop| Some((pop, pop.dock.as_ref()?))) else {

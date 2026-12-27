@@ -31,7 +31,7 @@ impl AppState {
             return;
         }
         pop.shown = true;
-        pop.rest_from = None;
+        pop.rest = None;
         // A dock's line fades as it comes.
         if let Some(overlay) = pop.overlay.as_mut().filter(|_| pop.dock.is_none()) {
             overlay.hide();

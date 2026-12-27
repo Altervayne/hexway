@@ -1,27 +1,19 @@
 //! The rules a popped-out bar follows, pure: the outermost row that takes the
-//! pointer while it hides, the caption corner where a rest takes longer, how
-//! far a rest may wander before it starts again, which way the bar slides,
+//! pointer while it hides, how near them a point is, the caption corner where
+//! a rest takes longer, which way the bar slides,
 //! and which parts take the pointer while it shows or hides, and the band it
 //! spans: along its edge only what the other appbars leave, as a docked bar
 //! gets. Sizes come in as physical pixels or DIPs as named, so every rule is
 //! tested without a window.
 
-// -- Std Imports --
-use std::time::Duration;
-
 // -- Crate Imports --
 use crate::config::DockEdge;
-use crate::platform::ScreenRectangle;
+use crate::platform::{PhysicalPoint, ScreenRectangle};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 
 /// The rows of the screen edge that take the pointer while the bar hides,
 /// in device pixels.
 pub(super) const TRIGGER_ROWS: i32 = 2;
-/// How far, in DIPs, the pointer may move while resting before the rest
-/// starts again.
-pub(super) const REST_REACH: f32 = 8.0;
-/// A rest in a caption corner, where maximized windows keep their buttons.
-pub(super) const CORNER_REST: Duration = Duration::from_secs(1);
 /// The caption corner's length along a top bar and down a right one, in DIPs.
 const TOP_CORNER: f32 = 140.0;
 const RIGHT_CORNER: f32 = 48.0;
@@ -104,9 +96,19 @@ pub(super) fn in_caption_corner(edge: DockEdge, point: LogicalPoint, length: f32
     }
 }
 
-/// Whether a rest that began at `from` still holds at `now`, both in DIPs.
-pub(super) fn rest_holds(from: LogicalPoint, now: LogicalPoint) -> bool {
-    (now.x - from.x).hypot(now.y - from.y) <= REST_REACH
+/// Whether `point` is on one of `rows` or within `reach` of it, all in the
+/// same pixels.
+pub(super) fn near_rows(rows: &[ScreenRectangle], point: PhysicalPoint, reach: i32) -> bool {
+    rows.iter().any(|row| {
+        let along = point.x >= row.left - reach && point.x < row.right + reach;
+        along && point.y >= row.top - reach && point.y < row.bottom + reach
+    })
+}
+
+/// Which of `spans`, each a start and an end in DIPs, is nearest to `along`.
+pub(super) fn nearest_span(spans: impl IntoIterator<Item = (usize, (f32, f32))>, along: f32) -> Option<usize> {
+    let off = |(start, end): (f32, f32)| (start - along).max(along - end).max(0.0);
+    spans.into_iter().min_by(|one, other| off(one.1).total_cmp(&off(other.1))).map(|(which, _)| which)
 }
 
 /// Where a bar `thickness` DIPs thick on `edge` slides to as it hides, and
@@ -202,7 +204,7 @@ pub(super) fn trigger_span(
 #[cfg(test)]
 mod tests {
     use super::{
-        in_caption_corner, islands_to_edge, rest_holds, slide_offset, trigger_row, trigger_span,
+        in_caption_corner, islands_to_edge, nearest_span, slide_offset, trigger_row, trigger_span,
     };
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
@@ -233,8 +235,15 @@ mod tests {
         assert!(in_caption_corner(DockEdge::Right, point(1.0, 20.0), 1080.0));
         assert!(!in_caption_corner(DockEdge::Bottom, point(1900.0, 1.0), 1920.0));
         assert!(!in_caption_corner(DockEdge::Left, point(1.0, 20.0), 1080.0));
-        assert!(rest_holds(point(10.0, 0.0), point(17.0, 3.0)));
-        assert!(!rest_holds(point(10.0, 0.0), point(19.0, 0.0)));
+    }
+
+    #[test]
+    fn a_rest_beside_an_island_is_the_nearest_one_s() {
+        let spans = [(0, (10.0, 120.0)), (2, (128.0, 300.0))];
+        for (along, island) in [(4.0, 0), (60.0, 0), (123.0, 0), (126.0, 2), (200.0, 2), (308.0, 2)] {
+            assert_eq!(nearest_span(spans, along), Some(island), "{along}");
+        }
+        assert_eq!(nearest_span([], 60.0), None, "none hides any more");
     }
 
     #[test]

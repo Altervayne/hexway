@@ -6,17 +6,13 @@
 //! outermost rows under a hidden one; a rest or a press there is that
 //! island's.
 
-// -- Std Imports --
-use std::time::Duration;
-
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::start_lifecycle::StartSource;
 use super::island_rules::{hidden_islands, out_after_reveal};
-use super::rules::{CORNER_REST, in_caption_corner, rest_holds};
 use super::{LEAVE, REST_TIMER, SLID_TIMER};
 use crate::config::IslandsReveal;
-use crate::platform::{MouseButton, MouseEvent, WindowHandle, mouse_button_held};
+use crate::platform::{MouseButton, MouseEvent, WindowHandle};
 use crate::render::{MotionScale, Presence};
 
 impl AppState {
@@ -116,7 +112,7 @@ impl AppState {
         }
         pop.out = out;
         pop.shown = true;
-        pop.rest_from = None;
+        pop.rest = None;
         let handle = self.bars[index].handle;
         handle.stop_timer(SLID_TIMER);
         handle.stop_timer(REST_TIMER);
@@ -173,25 +169,7 @@ impl AppState {
             .filter(|island| hiding.contains(island));
         match (event, island, local, along) {
             (MouseEvent::Moved { .. }, Some(_), Some(local), _) => {
-                if mouse_button_held() {
-                    self.end_island_rest(index);
-                    return true;
-                }
-                let edge = instance.spec.edge;
-                let length = instance.bar.length();
-                let pop = self.bars[index].pop.as_mut().expect("a popped-out bar");
-                if pop.rest_from.is_some_and(|from| rest_holds(from, local)) {
-                    return true;
-                }
-                pop.rest_from = Some(local);
-                let rest = if in_caption_corner(edge, local, length) {
-                    CORNER_REST
-                } else {
-                    Duration::from_millis(u64::from(pop.settings.reveal_delay_on(edge)))
-                };
-                if window.start_interval_timer(REST_TIMER, rest).is_err() {
-                    self.show_islands(index, island);
-                }
+                self.rest_on_rows(index, local);
                 true
             }
             (
@@ -217,20 +195,13 @@ impl AppState {
             }
             (MouseEvent::Pressed { .. }, Some(_), _, _) => true,
             _ => {
-                if matches!(event, MouseEvent::Exited | MouseEvent::CaptureLost) {
-                    self.end_island_rest(index);
+                // The looks tell whether a pointer that left the rows rests on.
+                if event == MouseEvent::CaptureLost {
+                    self.end_rest(index);
                 }
                 self.on_shown_pop_mouse(index, window, event);
                 false
             }
-        }
-    }
-
-    /// The pointer stopped resting on a hidden island's rows.
-    fn end_island_rest(&mut self, index: usize) {
-        self.bars[index].handle.stop_timer(REST_TIMER);
-        if let Some(pop) = self.bars[index].pop.as_mut() {
-            pop.rest_from = None;
         }
     }
 }

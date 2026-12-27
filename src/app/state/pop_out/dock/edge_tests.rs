@@ -44,7 +44,7 @@ impl Fake {
         }
     }
 
-    /// The pointer is at `x` on the last row, or off it, from `now` on.
+    /// The pointer is at `x` on the last row, or off the band, from `now` on.
     fn point(&mut self, now: u64, x: Option<f32>) {
         self.run(now);
         self.pointer.at = x.map(|x| LogicalPoint { x, y: 0.0 });
@@ -96,7 +96,7 @@ impl Fake {
 }
 
 #[test]
-fn a_rest_of_300_ms_brings_it_and_a_wander_starts_it_again() {
+fn a_rest_of_300_ms_brings_it_wherever_it_moves_along_the_edge() {
     let mut dock = Fake::away();
     dock.point(0, Some(900.0));
     assert!(dock.edge.is_out(), "out of the way at the first word");
@@ -108,11 +108,11 @@ fn a_rest_of_300_ms_brings_it_and_a_wander_starts_it_again() {
 
     let mut dock = Fake::away();
     dock.point(0, Some(900.0));
-    dock.point(260, Some(909.0));
-    dock.run(599);
-    assert!(!dock.out, "nine DIPs start it again at the look at 300");
-    dock.run(600);
-    assert!(dock.out);
+    dock.point(260, Some(940.0));
+    dock.run(299);
+    assert!(!dock.out);
+    dock.run(300);
+    assert!(dock.out, "forty DIPs start nothing again");
 }
 
 #[test]
@@ -188,19 +188,19 @@ fn the_edge_steps_aside_before_the_next_look_is_asked_for() {
 
 #[test]
 fn a_dock_called_up_hears_the_pointer_leave_and_one_that_could_not_come_lets_its_line_go() {
-    let meets = body(include_str!("pointer.rs"), "fn dock_meets_pointer(");
+    let meets = body(include_str!("../pointer.rs"), "fn popped_meets_pointer(");
     in_order(
         meets,
         &[
             "if !shown {",
             "self.dock_rest_ended(index);",
             "if !self.pointer_on_bar(index) {",
-            "return self.resettle_dock(index);",
+            "self.resettle_dock(index);",
             "window.hear_leave();",
             "self.on_bar_mouse_input(",
         ],
     );
-    in_order(body(include_str!("../pointer.rs"), "fn on_rest_due("), &["self.show_popped_at(", "self.dock_meets_pointer(index);"]);
+    in_order(body(include_str!("pointer.rs"), "fn follow_edge_step("), &["self.show_popped(index);", "self.popped_meets_pointer(index);"]);
 }
 
 #[test]

@@ -1,18 +1,15 @@
 //! The pointer on a dock that is away or on its way out: the edge that steps
-//! aside for it and the looks that follow it, the dock coming back under it,
-//! and a file held at the edge.
+//! aside for it and the looks that follow it.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::super::AppState;
-use super::super::rules::rest_holds;
+use super::super::rest::REST_BAND;
 use super::edge_watch::{EdgeStep, EdgeWatch, Seen};
 use super::{DockHiding, LOOK_TIMER, PopOut};
-use crate::platform::{
-    MouseEvent, PhysicalPoint, PointerKind, WindowHandle, buttons_since_look, cursor_position, input_is_touch,
-};
+use crate::platform::{MouseEvent, PhysicalPoint, PointerKind, buttons_since_look, input_is_touch};
 use crate::render::LogicalPoint;
 
 impl AppState {
@@ -26,19 +23,9 @@ impl AppState {
     }
 
     /// `point` of the desktop in the DIPs of the bar at `index`.
-    fn on_bar_at(&self, index: usize, point: PhysicalPoint) -> LogicalPoint {
+    pub(in crate::app::state::pop_out) fn on_bar_at(&self, index: usize, point: PhysicalPoint) -> LogicalPoint {
         let origin = self.bars[index].handle.client_origin();
         self.bars[index].surface.to_bar_local(PhysicalPoint { x: point.x - origin.x, y: point.y - origin.y })
-    }
-
-    /// The pointer, while it is on the last rows under the dock at `index`,
-    /// and that dock is away with no film over it.
-    fn pointer_on_edge(&self, index: usize) -> Option<PhysicalPoint> {
-        let instance = &self.bars[index];
-        instance.pop.as_ref().filter(|pop| !pop.shown && !pop.aside)?;
-        let (rows, point) = (instance.dock_edge_rows()?, cursor_position()?);
-        let on = point.x >= rows.left && point.x < rows.right && point.y >= rows.top && point.y < rows.bottom;
-        on.then_some(point)
     }
 
     /// A pointer event on the window of the dock at `index` while it is away or
@@ -74,13 +61,13 @@ impl AppState {
 
     /// The pointer is on the edge of the dock at `index`, if it is: the edge
     /// steps out of its way and its rest begins. Not under a file held there,
-    /// which only an edge in its way hears of.
+    /// which only an edge in its way hears of, nor while its rest lasts.
     pub(super) fn meet_edge(&mut self, index: usize) {
-        let dragged = self.bars[index].pop.as_ref().is_some_and(|pop| pop.dragged_over);
+        let dragged = self.bars[index].pop.as_ref().is_some_and(|pop| pop.dragged_over || pop.rest.is_some());
         if dragged || self.dock_hiding(index).is_none_or(|hiding| hiding.edge.is_out()) {
             return;
         }
-        let Some(point) = self.pointer_on_edge(index) else {
+        let Some(point) = self.pointer_by_rows(index, 0.0) else {
             return;
         };
         let instance = &self.bars[index];
@@ -100,7 +87,7 @@ impl AppState {
         if self.dock_hiding(index).is_none_or(|hiding| !hiding.edge.is_out()) {
             return false;
         }
-        let at = self.pointer_on_edge(index).map(|point| self.on_bar_at(index, point));
+        let at = self.pointer_by_rows(index, REST_BAND).map(|point| self.on_bar_at(index, point));
         let seen = Seen { at, pressed: buttons_since_look().1 };
         let step = self.on_edge(index, |edge| edge.look(Instant::now(), seen));
         self.follow_edge_step(index, step);
@@ -123,7 +110,7 @@ impl AppState {
             }
             Some(EdgeStep::Show) => {
                 self.show_popped(index);
-                return self.dock_meets_pointer(index);
+                return self.popped_meets_pointer(index);
             }
             Some(EdgeStep::Back) => {
                 self.dock_rest_ended(index);
@@ -139,47 +126,5 @@ impl AppState {
             self.dock_rest_ended(index);
             self.apply_dock_region(index);
         }
-    }
-
-    /// The dock at `index` was called up by a pointer at the edge: the icon
-    /// over it answers at once, and its leaving is heard though no move over
-    /// the dock came before. With the pointer gone already the dock lingers and
-    /// goes; where it could not come, its line falls back.
-    pub(in crate::app::state::pop_out) fn dock_meets_pointer(&mut self, index: usize) {
-        let window = self.bars[index].handle;
-        let Some(shown) = self.bars[index].pop.as_ref().filter(|pop| pop.dock.is_some()).map(|pop| pop.shown) else {
-            return;
-        };
-        if !shown {
-            self.dock_rest_ended(index);
-            return window.invalidate_all();
-        }
-        if !self.pointer_on_bar(index) {
-            return self.resettle_dock(index);
-        }
-        window.hear_leave();
-        if let Some(point) = cursor_position() {
-            let origin = window.client_origin();
-            let position = PhysicalPoint { x: point.x - origin.x, y: point.y - origin.y };
-            self.on_bar_mouse_input(window, MouseEvent::Moved { position });
-        }
-    }
-
-    /// A file held over the edge of a dock that is away, moved further than a
-    /// rest may: its rest starts again.
-    pub(in crate::app::state::pop_out) fn restart_wandering_drag(&mut self, over: Option<WindowHandle>) {
-        let Some((index, point)) = self.bars.iter().position(|bar| over == Some(bar.handle)).zip(cursor_position()) else {
-            return;
-        };
-        let local = self.on_bar_at(index, point);
-        let Some(pop) = self.bars[index].pop.as_mut().filter(|pop| pop.dock.is_some() && !pop.shown) else {
-            return;
-        };
-        if pop.dragged_over && pop.rest_from.is_some_and(|from| rest_holds(from, local)) {
-            return;
-        }
-        pop.rest_from = Some(local);
-        // It counts as come anew.
-        pop.dragged_over = false;
     }
 }

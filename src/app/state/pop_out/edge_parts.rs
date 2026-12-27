@@ -9,13 +9,42 @@
 use super::super::AppState;
 use super::super::bar_reservation::never_empty;
 use super::overlay::EdgeOverlay;
-use super::rules::{region_to_edge, trigger_row, trigger_span};
+use super::rules::{near_rows, region_to_edge, trigger_row, trigger_span};
 use crate::config::HiddenLook;
-use crate::platform::ScreenRectangle;
+use crate::platform::{PhysicalPoint, ScreenRectangle, cursor_position};
 use crate::render::{DpiScale, LogicalRect};
 use crate::ui::EdgeLine;
 
 impl AppState {
+    /// The outermost rows that hear the pointer on the bar at `index` while it,
+    /// or an island of it, is away, in its window's pixels.
+    fn hidden_rows(&self, index: usize) -> Vec<ScreenRectangle> {
+        let instance = &self.bars[index];
+        let frame = instance.surface.scale_and_size();
+        if instance.pop.as_ref().is_some_and(|pop| pop.dock.is_some()) {
+            return instance.dock_rows_in_window(frame).into_iter().collect();
+        }
+        let (edge, size) = (instance.spec.edge, (frame.1.width as i32, frame.1.height as i32));
+        if instance.bar.island_rects().is_none() {
+            return vec![trigger_row(edge, size)];
+        }
+        let (scale, spans) = (DpiScale::from_dots_per_inch(frame.0), instance.bar.island_spans());
+        let hiding = self.hiding_islands(index).into_iter().filter_map(|island| spans.get(island).copied());
+        hiding.map(|(start, end)| trigger_span(edge, size, (scale.logical_to_physical(start), scale.logical_to_physical(end)))).collect()
+    }
+
+    /// The pointer, while it is within `reach` DIPs of the rows of the bar at
+    /// `index`, and that bar is away with no film over it. It is looked at
+    /// wherever it is: past the rows no window of the bar is in its way.
+    pub(super) fn pointer_by_rows(&self, index: usize, reach: f32) -> Option<PhysicalPoint> {
+        let instance = &self.bars[index];
+        instance.pop.as_ref().filter(|pop| !pop.aside && (!pop.shown || pop.layered))?;
+        let (point, window) = (cursor_position()?, instance.handle.screen_bounds());
+        let reach = DpiScale::from_dots_per_inch(instance.surface.scale_and_size().0).logical_to_physical(reach);
+        let local = PhysicalPoint { x: point.x - window.left, y: point.y - window.top };
+        near_rows(&self.hidden_rows(index), local, reach).then_some(point)
+    }
+
     /// Set what takes the pointer on the bar at `index`: nothing while it is
     /// aside; on a docked bar its outermost rows while it hides and its whole
     /// band while it shows; on an islands bar each island that shows and the
@@ -37,7 +66,7 @@ impl AppState {
         } else {
             match instance.bar.island_rects() {
                 None if pop.shown => Vec::new(),
-                None => vec![trigger_row(edge, size)],
+                None => self.hidden_rows(index),
                 Some(islands) => {
                     let hiding = self.hiding_islands(index);
                     let shown: Vec<LogicalRect> = islands
@@ -46,16 +75,8 @@ impl AppState {
                         .filter(|(island, _)| !hiding.contains(island))
                         .map(|(_, rect)| *rect)
                         .collect();
-                    let spans = instance.bar.island_spans();
                     let mut parts = region_to_edge(edge, &shown, size, scale);
-                    parts.extend(hiding.iter().filter_map(|island| {
-                        let (start, end) = *spans.get(*island)?;
-                        let span = (
-                            scale.logical_to_physical(start),
-                            scale.logical_to_physical(end),
-                        );
-                        Some(trigger_span(edge, size, span))
-                    }));
+                    parts.extend(self.hidden_rows(index));
                     never_empty(parts, size)
                 }
             }
