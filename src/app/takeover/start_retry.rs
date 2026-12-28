@@ -32,11 +32,14 @@ pub(in crate::app) fn explorer_starting(age: Option<Duration>) -> bool {
 /// Whether a take refused as `refusal` is one an Explorer still starting
 /// causes: auto-hide not read in time or that does not land, a hide that does
 /// not, a tray role not taken, or a probe icon that Explorer's tray did not
-/// read or forward.
+/// read or forward. So is Hexway's tray not first: Explorer raises its own
+/// again on its own, and can still be ahead when one try's wait ends.
 pub(in crate::app) fn retried(refusal: TakeRefusal) -> bool {
     match refusal {
         TakeRefusal::StateUnread | TakeRefusal::StateNotApplied | TakeRefusal::NotHidden | TakeRefusal::NoTray => true,
-        TakeRefusal::WindowsChanged(touch) => matches!(touch, ShellTouch::IconLayouts | ShellTouch::Forwarding),
+        TakeRefusal::WindowsChanged(touch) => {
+            matches!(touch, ShellTouch::FirstTray | ShellTouch::IconLayouts | ShellTouch::Forwarding)
+        }
         TakeRefusal::NoGuardian | TakeRefusal::NoRecord => false,
     }
 }
@@ -163,12 +166,8 @@ mod tests {
         }
         assert!(retried(TakeRefusal::WindowsChanged(ShellTouch::IconLayouts)));
         assert!(retried(TakeRefusal::WindowsChanged(ShellTouch::Forwarding)));
-        for refusal in [
-            TakeRefusal::NoGuardian,
-            TakeRefusal::NoRecord,
-            TakeRefusal::WindowsChanged(ShellTouch::AppbarCopy),
-            TakeRefusal::WindowsChanged(ShellTouch::FirstTray),
-        ] {
+        assert!(retried(TakeRefusal::WindowsChanged(ShellTouch::FirstTray)), "Explorer's tray was raised over it");
+        for refusal in [TakeRefusal::NoGuardian, TakeRefusal::NoRecord, TakeRefusal::WindowsChanged(ShellTouch::AppbarCopy)] {
             assert!(!retried(refusal), "{refusal:?}");
         }
     }

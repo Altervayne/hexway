@@ -2,8 +2,11 @@
 //! back from the record; a hold whose holder still runs is left to it; a
 //! record that cannot be read, or none while the taskbar is hidden, changes
 //! no persistent setting and only shows the taskbar; another installation's
-//! record is set aside. After an end that was not clean, Hexway never hides
-//! the taskbar again by itself: the person decides. Pure.
+//! record is set aside. A taskbar that reads hidden once the last hold was
+//! given back clean is no lost hold, since only a checked give-back is
+//! recorded: it is shown, and the record keeps its clean end. After an end
+//! that was not clean, Hexway never hides the taskbar again by itself: the
+//! person decides. Pure.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -31,6 +34,9 @@ pub(in crate::app) enum Recovery {
     /// A hold may exist but its original is unknown: show the taskbar and
     /// change no setting, setting the record aside when there is one.
     ShowOnly { set_aside: Option<SetAside> },
+    /// The last hold was given back clean, yet the taskbar reads hidden:
+    /// show it, and leave the record's clean end as it is.
+    ShowGivenBack,
     /// Another installation's held record: set aside, nothing changed.
     Foreign,
 }
@@ -46,6 +52,7 @@ pub(in crate::app) fn recovery_of(
 ) -> Recovery {
     let hold = match read {
         RecordRead::Here(RestoreRecord { hold: Some(hold), .. }) | RecordRead::Newer(hold) => *hold,
+        RecordRead::Here(RestoreRecord { last_end: Some(LastEnd::Clean), .. }) if taskbar_hidden => return Recovery::ShowGivenBack,
         RecordRead::Absent | RecordRead::Here(_) if taskbar_hidden => return Recovery::ShowOnly { set_aside: None },
         RecordRead::Absent | RecordRead::Here(_) => return Recovery::Nothing,
         RecordRead::Foreign if taskbar_hidden => return Recovery::ShowOnly { set_aside: Some(SetAside::Foreign) },
@@ -108,6 +115,10 @@ pub(in crate::app) fn settle(
             give_back(hands, None, LastEnd::Unknown);
             Settled::ShownOnly
         }
+        Recovery::ShowGivenBack => {
+            hands.show_taskbars();
+            Settled::Nothing
+        }
         Recovery::Foreign => {
             hands.set_record_aside(SetAside::Foreign);
             Settled::Foreign
@@ -168,6 +179,19 @@ mod tests {
             Recovery::ShowOnly { set_aside: Some(SetAside::Foreign) },
             "another PC's note over a hidden taskbar: shown, no setting changed"
         );
+    }
+
+    #[test]
+    fn a_hidden_taskbar_after_a_clean_end_is_no_hold_and_after_any_other_end_is_the_persons() {
+        let gone = |_: &Hold| false;
+        let ended = |end| RecordRead::Here(RestoreRecord { last_end: end, ..RestoreRecord::default() });
+        assert_eq!(recovery_of(&ended(Some(LastEnd::Clean)), gone, Some(1), true), Recovery::ShowGivenBack);
+        assert_eq!(recovery_of(&ended(Some(LastEnd::Clean)), gone, Some(1), false), Recovery::Nothing);
+        for end in [None, Some(LastEnd::Crash), Some(LastEnd::Hang), Some(LastEnd::Unknown)] {
+            assert_eq!(recovery_of(&ended(end), gone, Some(1), true), Recovery::ShowOnly { set_aside: None }, "{end:?}");
+        }
+        let held = RecordRead::Here(RestoreRecord { hold: Some(HOLD), last_end: Some(LastEnd::Clean), ..RestoreRecord::default() });
+        assert_eq!(recovery_of(&held, gone, Some(3), true), Recovery::Restore { original: 2 }, "a hold is written with a clean end");
     }
 
     #[test]

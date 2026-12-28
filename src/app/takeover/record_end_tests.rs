@@ -52,6 +52,24 @@ fn a_clean_quit_explorer_did_not_confirm_is_recorded_clean_by_whoever_settles_it
 }
 
 #[test]
+fn a_start_after_a_clean_quit_takes_again_though_the_taskbar_reads_hidden() {
+    let folder = ScratchDirectory::new("record_end_auto_hidden");
+    // The Hexway that quits, then a setup, then the new Hexway.
+    let path = folder.path.join("shell-restore.ini");
+    RestoreFile::new(path.clone()).write_hold(HERE, &HOLD).expect("held");
+    assert!(give_back(&mut hands_on(&path, 0), Some(2), WayBack::Quit.last_end()).recorded);
+    for (settler, hidden) in [("setup", false), ("setup", true), ("start", true)] {
+        let mut settling = Recorder { hidden, ..hands_on(&path, 0) };
+        let read = settling.read_record();
+        let settled = settle(&mut settling, &read, WayBack::NextLaunch.last_end(), |_, _| false);
+        assert!(may_take(settled) && !settling.hidden, "{settler}");
+        assert_eq!(last_end(&path), Some(LastEnd::Clean), "{settler}");
+        assert!(may_take_by_itself(last_end(&path)), "{settler}");
+        assert!(!steps(&settling).iter().any(|step| step.starts_with("set") || step.starts_with("release")), "{settler}");
+    }
+}
+
+#[test]
 fn a_hexway_ended_with_no_give_back_is_recorded_as_its_settler_takes_it() {
     let folder = ScratchDirectory::new("record_end_crash");
     let path = folder.path.join("shell-restore.ini");
