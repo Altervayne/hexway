@@ -20,7 +20,9 @@ for (const name of ['download', 'source']) {
     problems.push(`scripts/site/facts.js: ${name} is not an https address`);
   }
 }
-if (facts.version && facts.screenshots && facts.version !== facts.screenshots) {
+// A small release keeps the pictures of the one it mends.
+const series = (version) => version.split('.').slice(0, 2).join('.');
+if (facts.version && facts.screenshots && series(facts.version) !== series(facts.screenshots)) {
   problems.push(`scripts/site/facts.js: the pictures show ${facts.screenshots}, the download is ${facts.version}`);
 }
 
