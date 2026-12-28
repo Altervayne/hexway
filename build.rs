@@ -60,6 +60,10 @@ const PROGRAMS: [(&str, &str, &str, Icons); 5] = [
     ("hexspan", "hexspan.exe", "Hexspan", HEXSPAN_ICONS),
 ];
 
+/// The main thread's stack, in bytes. The linker's own 1 MB is too little for a
+/// Hexway built with debug assertions, which overflowed it at its start.
+const MAIN_STACK_BYTES: usize = 8 * 1024 * 1024;
+
 /// The version resource's own id.
 const VERSION_ID: u16 = 1;
 
@@ -75,6 +79,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed={DOWNLOAD_PAGE_VARIABLE}");
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let version = std::env::var("CARGO_PKG_VERSION").expect("Cargo sets the package version");
+    println!("cargo:rustc-link-arg-bins=/STACK:{MAIN_STACK_BYTES}");
     for (bin, file_name, description, icon_files) in PROGRAMS {
         let words = VersionWords {
             numbers: version_numbers(&version),
