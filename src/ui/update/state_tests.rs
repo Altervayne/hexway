@@ -199,6 +199,8 @@ fn each_failure_stays_until_answered() {
         UpdateFailure::NoRoom,
         UpdateFailure::FolderClosed,
         UpdateFailure::SetupBlocked,
+        UpdateFailure::SetupHeldBack,
+        UpdateFailure::SetupGone,
         UpdateFailure::Administrator,
     ] {
         let mut state = found(now);

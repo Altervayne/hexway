@@ -78,7 +78,7 @@ impl Bench {
             connection: Cell::new(Some(ConnectionNow { internet: true, metered: false })),
             small: RefCell::new(Err(WebGetError::NoNetwork(0))),
             file: RefCell::new(Err(WebGetError::NoNetwork(0))),
-            start: Cell::new(Err(StartRefused::Missing)),
+            start: Cell::new(Err(StartRefused::Missing(2))),
             elevated: Cell::new(false),
             setup_runs: Cell::new(false),
             asked: RefCell::default(),

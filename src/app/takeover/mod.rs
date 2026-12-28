@@ -52,7 +52,7 @@ pub(in crate::app) use band_push::{
     steps_allowed,
 };
 pub(in crate::app) use band_push_log::{
-    BandsLog, BarBand, LOG_FILE_NAME, PushReport, PushedEdge, edge_name, look_label, occupant_text, report_lines, taskbar_text,
+    BandsLog, BarBand, LOG_CAP, LOG_FILE_NAME, PushReport, PushedEdge, append_capped, edge_name, look_label, occupant_text, report_lines, taskbar_text,
 };
 pub use commands::restore_shell;
 pub(in crate::app) use failure_lines::{

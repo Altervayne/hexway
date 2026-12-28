@@ -5875,6 +5875,8 @@ not_signed = Le fichier ne porte pas la signature de Hexway : il a été supprim
 no_room = Il n'y a pas assez de place sur le disque. Libérez-en, puis réessayez.
 folder = Hexway ne peut pas écrire dans son dossier de mise à jour. Téléchargez-la vous-même.
 blocked = Windows a bloqué la mise à jour. Téléchargez-la et installez-la vous-même.
+held_back = Windows n'a pas laissé Hexway lancer l'installation. Quittez Hexway, rouvrez-le, puis mettez à jour.
+gone = Le fichier de la mise à jour a disparu. Un antivirus l'a peut-être supprimé. Rien n'a changé.
 administrator = Hexway est lancé en administrateur : il ne peut pas se mettre à jour. Rien n'a changé.
 not_finished = L'installation n'a pas terminé la mise à jour. Hexway {running} continue.
 

@@ -44,6 +44,10 @@ pub enum UpdateFailure {
     FolderClosed,
     /// Windows refused to start Setup.
     SetupBlocked,
+    /// Windows lets this run of Hexway start nothing that outlives it.
+    SetupHeldBack,
+    /// Setup's file is gone since it was checked.
+    SetupGone,
     /// Hexway runs as administrator, where Setup refuses to start.
     Administrator,
     /// Setup ended before the new version was in place.
@@ -61,12 +65,15 @@ impl UpdateFailure {
     /// Trying again helps, or only the page does.
     pub fn remedy(self) -> Remedy {
         match self {
-            UpdateFailure::ConnectionLost | UpdateFailure::NotSigned | UpdateFailure::NoRoom | UpdateFailure::NotFinished => {
-                Remedy::TryAgain
-            }
+            UpdateFailure::ConnectionLost
+            | UpdateFailure::NotSigned
+            | UpdateFailure::NoRoom
+            | UpdateFailure::SetupGone
+            | UpdateFailure::NotFinished => Remedy::TryAgain,
             UpdateFailure::ProxyPassword
             | UpdateFailure::FolderClosed
             | UpdateFailure::SetupBlocked
+            | UpdateFailure::SetupHeldBack
             | UpdateFailure::Administrator => Remedy::DownloadPage,
         }
     }

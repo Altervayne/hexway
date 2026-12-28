@@ -1,12 +1,18 @@
 //! Setup's start: what was asked for is written down first, for the next
 //! start to say how it ended, and Setup is started where Windows says the held
-//! file is, with nothing beside it that it could load.
+//! file is, with nothing beside it that it could load. A start Windows refuses
+//! leaves one line with its error code in `update.log`, beside `update.ini`.
 
 // -- Crate Imports --
 use super::Updater;
 use super::folder::{clear_waiting, holds_only};
+use crate::app::takeover::{LOG_CAP, append_capped, unix_now};
 use crate::config::{UpdateUnderWay, UpdateVersion};
+use crate::platform::StartRefused;
 use crate::ui::UpdateFailure;
+
+/// The log's file name, beside `update.ini`.
+const LOG_FILE_NAME: &str = "update.log";
 
 impl Updater {
     /// Start the Setup held for `version`; the process it runs as.
@@ -32,10 +38,7 @@ impl Updater {
         }
         self.settled = true;
         let started = if holds_only(&folder, &version.setup_file()) {
-            (self.reach.start)(&setup, &folder).map_err(|refused| {
-                eprintln!("hexway: Windows did not start the update's Setup: {refused:?}");
-                UpdateFailure::SetupBlocked
-            })
+            (self.reach.start)(&setup, &folder).map_err(|refused| self.start_refused(version, refused))
         } else {
             eprintln!("hexway: another file lay beside the update's Setup, so it was not started");
             self.held = None;
@@ -47,6 +50,27 @@ impl Updater {
         }
         started
     }
+
+    /// Windows refused to start the Setup of `version`: keep why, and say
+    /// what the person can do.
+    fn start_refused(&mut self, version: UpdateVersion, refused: StartRefused) -> UpdateFailure {
+        let line = format!("hexway: Windows did not start the Setup of {version}: {refused:?} (unix time {})", unix_now());
+        eprintln!("{line}");
+        if let Some(log) = self.places.record.as_ref().map(|record| record.with_file_name(LOG_FILE_NAME)) {
+            if let Err(error) = append_capped(&log, &format!("{line}\r\n"), LOG_CAP) {
+                eprintln!("hexway: the update's log could not be written: {error}");
+            }
+        }
+        match refused {
+            StartRefused::Breakaway(_) => UpdateFailure::SetupHeldBack,
+            StartRefused::Missing(_) => {
+                // Trying again downloads it again.
+                self.held = None;
+                UpdateFailure::SetupGone
+            }
+            StartRefused::Blocked(_) => UpdateFailure::SetupBlocked,
+        }
+    }
 }
 
 // #########
@@ -57,6 +81,7 @@ impl Updater {
 mod tests {
     use super::super::update_harness::{Bench, notice, version};
     use super::super::{UpdateOutcome, UpdateRequest};
+    use super::LOG_FILE_NAME;
     use crate::config::{UpdateUnderWay, change_update_record, load_update_record};
     use crate::platform::StartRefused;
     use crate::ui::UpdateFailure;
@@ -95,11 +120,27 @@ mod tests {
     #[test]
     fn a_start_windows_refuses_is_not_under_way_and_can_be_tried_again() {
         let mut bench = holding("start_refused");
-        bench.start(Err(StartRefused::Blocked));
+        bench.start(Err(StartRefused::Blocked(4551)));
         assert_eq!(bench.updater.start(version("1.4.1")), Err(UpdateFailure::SetupBlocked));
         assert_eq!(load_update_record(bench.record()).under_way, None);
         bench.start(Ok(42));
         assert_eq!(bench.updater.start(version("1.4.1")), Ok(42));
+    }
+
+    #[test]
+    fn a_refused_start_says_what_the_person_can_do_and_keeps_windows_error_code() {
+        let mut bench = holding("start_reasons");
+        let log = bench.record().unwrap().with_file_name(LOG_FILE_NAME);
+        bench.start(Err(StartRefused::Breakaway(1168)));
+        assert_eq!(bench.updater.start(version("1.4.1")), Err(UpdateFailure::SetupHeldBack));
+        bench.start(Err(StartRefused::Missing(225)));
+        assert_eq!(bench.updater.start(version("1.4.1")), Err(UpdateFailure::SetupGone));
+        assert!(bench.updater.held.is_none(), "downloaded again by the next try");
+        let kept = std::fs::read_to_string(log).unwrap();
+        let lines: Vec<&str> = kept.lines().collect();
+        assert_eq!(lines.len(), 2, "{kept}");
+        assert!(lines[0].contains("the Setup of 1.4.1: Breakaway(1168) (unix time "), "{kept}");
+        assert!(lines[1].contains("Missing(225)"), "{kept}");
     }
 
     #[test]

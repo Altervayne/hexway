@@ -7710,6 +7710,8 @@ not_signed = The file does not carry Hexway's signature, so it was deleted. Noth
 no_room = There is not enough room on the disk. Free some, then try again.
 folder = Hexway cannot write in its update folder. You can download the update yourself.
 blocked = Windows blocked the update. You can download it and install it yourself.
+held_back = Windows did not let Hexway start Setup. Quit Hexway, open it again, then update.
+gone = The update's file is gone. An antivirus may have removed it. Nothing changed.
 administrator = Hexway runs as administrator, so it cannot update itself. Nothing changed.
 # {running}: the version running, "1.4.0".
 not_finished = Setup did not finish the update. Hexway {running} still runs.

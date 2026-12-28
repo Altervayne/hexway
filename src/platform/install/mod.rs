@@ -20,6 +20,9 @@ mod recycle_bin;
 mod running_programs;
 mod setup_lock;
 mod shortcut;
+mod start_from_shell;
+#[cfg(test)]
+mod start_from_job_tests;
 mod start_program;
 mod start_seen;
 

@@ -78,6 +78,8 @@ pub(in crate::ui) fn every_card() -> Vec<(&'static str, CardShown)> {
         ("no room", F::NoRoom),
         ("folder", F::FolderClosed),
         ("blocked", F::SetupBlocked),
+        ("held back", F::SetupHeldBack),
+        ("gone", F::SetupGone),
         ("administrator", F::Administrator),
         ("not finished", F::NotFinished),
     ];

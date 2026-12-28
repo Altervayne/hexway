@@ -111,6 +111,7 @@ impl SetupDriver {
         match start_program(&program, &self.facts.folder) {
             Ok(_) => Reply::Close,
             Err(refused) => {
+                self.report.note(format!("hexway: Hexway did not start: {refused:?}"));
                 let case = match &self.model.page {
                     InstallerPage::Finish(case) => *case,
                     _ => FinishCase::default(),
@@ -148,9 +149,9 @@ fn closes_by_itself(case: &FinishCase) -> bool {
 /// What a start Windows refused leaves the person to do.
 pub(super) fn finish_problem(refused: StartRefused) -> FinishProblem {
     match refused {
-        StartRefused::Breakaway => FinishProblem::Breakaway,
-        StartRefused::Missing => FinishProblem::NotOpened(NotOpened::Removed),
-        StartRefused::Blocked => FinishProblem::NotOpened(NotOpened::Blocked),
+        StartRefused::Breakaway(_) => FinishProblem::Breakaway,
+        StartRefused::Missing(_) => FinishProblem::NotOpened(NotOpened::Removed),
+        StartRefused::Blocked(_) => FinishProblem::NotOpened(NotOpened::Blocked),
     }
 }
 

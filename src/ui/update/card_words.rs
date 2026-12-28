@@ -149,7 +149,11 @@ fn wait_words(why: UpdateWait) -> TextKey {
 fn failure_title(why: UpdateFailure) -> TemplateKey<1> {
     match why {
         UpdateFailure::NotSigned => REFUSED,
-        UpdateFailure::SetupBlocked | UpdateFailure::Administrator | UpdateFailure::NotFinished => NOT_INSTALLED,
+        UpdateFailure::SetupBlocked
+        | UpdateFailure::SetupHeldBack
+        | UpdateFailure::SetupGone
+        | UpdateFailure::Administrator
+        | UpdateFailure::NotFinished => NOT_INSTALLED,
         UpdateFailure::ConnectionLost
         | UpdateFailure::ProxyPassword
         | UpdateFailure::NoRoom
@@ -166,6 +170,8 @@ fn failure_words(why: UpdateFailure, running: &str, catalog: &Catalog) -> String
         UpdateFailure::NoRoom => TextKey::new("update.failure.no_room"),
         UpdateFailure::FolderClosed => TextKey::new("update.failure.folder"),
         UpdateFailure::SetupBlocked => TextKey::new("update.failure.blocked"),
+        UpdateFailure::SetupHeldBack => TextKey::new("update.failure.held_back"),
+        UpdateFailure::SetupGone => TextKey::new("update.failure.gone"),
         UpdateFailure::Administrator => TextKey::new("update.failure.administrator"),
     };
     catalog.text(plain).to_owned()
