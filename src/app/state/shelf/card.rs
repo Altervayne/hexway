@@ -228,6 +228,7 @@ impl AppState {
     fn act_on_card_outcome(&mut self, outcome: CardOutcome) {
         if outcome.redraw {
             self.draw_notch_now();
+            self.follow_shelf_run();
         }
         let Some(act) = outcome.act else {
             return;

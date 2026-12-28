@@ -129,7 +129,7 @@ mod tests {
             }
         });
         let mut lanes = Lanes::new(icons.expect("spawned"), thumbnails.expect("spawned"));
-        let thumbnail = |key| ImageryJob { key, work: ImageryWork::Thumbnail { path: "a.png".into(), pixels: 48 } };
+        let thumbnail = |key| ImageryJob { key, work: ImageryWork::Thumbnail { path: "a.png".into(), size: (136, 96) } };
         for key in [1, 2, 3] {
             assert!(lanes.queue(thumbnail(key), Priority::InView));
         }

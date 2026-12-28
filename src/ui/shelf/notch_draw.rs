@@ -3,6 +3,7 @@
 //! takes the pointer, and a frame of it.
 
 // -- Crate Imports --
+use super::card::ShelfCard;
 use super::card_ink::CardInk;
 use super::cells::{CellMark, HANGING_ROW, draw_cells};
 use super::notch::{FLAT_HEIGHT, NotchFrame, OVERSHOOT, ShelfNotch, Stage};
@@ -49,10 +50,13 @@ impl ShelfNotch {
 
     /// Where its window shows and takes the pointer: the band, and under it
     /// each row of pixels as far as the outline goes. While it changes size,
-    /// the larger of the two.
+    /// the larger of the two; while files are dragged over an open card, all of
+    /// that, so that the drag stays on it wherever it was.
     pub fn reach(&self, scale: DpiScale, frame: &NotchFrame<'_>) -> Vec<LogicalRect> {
         let skin = self.skin(frame);
-        let outline = self.outline(self.farthest(), &skin);
+        let size = self.farthest();
+        let under = self.card.as_ref().filter(|_| self.stage.receives() && self.is_open()).map_or(size, ShelfCard::hangs);
+        let outline = self.outline((size.0.max(under.0), size.1.max(under.1)), &skin);
         let (pixel, half) = (scale.device_pixel(), (self.band.height - outline.line));
         let mut parts = vec![LogicalRect { left: 0.0, top: 0.0, right: self.band.width, bottom: self.band.height }];
         let mut row = scale.logical_to_physical(self.band.height);

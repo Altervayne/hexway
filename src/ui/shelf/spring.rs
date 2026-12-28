@@ -29,6 +29,12 @@ impl Spring {
         self.value != self.target || self.speed != 0.0
     }
 
+    /// The largest it gets if pulled back from here: its speed takes it no
+    /// farther before the drag has stopped it.
+    pub(super) fn farthest(&self) -> f32 {
+        self.value + self.speed.max(0.0) / DRAG
+    }
+
     pub(super) fn land(&mut self) {
         *self = Spring::at(self.target);
     }

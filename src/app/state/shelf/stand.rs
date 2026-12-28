@@ -10,13 +10,13 @@ use super::super::AppState;
 use super::NotchInstance;
 use crate::config::BarStyle;
 use crate::platform::{PhysicalSize, ScreenRectangle};
-use crate::render::{DpiScale, LogicalSize};
+use crate::render::{DpiScale, Error, LogicalSize};
 use crate::ui::ShelfNotch;
 
 /// The notch's window over the bar's window `band` at `dpi`: from the same corner, as
-/// wide, and as far down as the notch hangs.
-pub(super) fn notch_placement(band: ScreenRectangle, dpi: u32) -> ScreenRectangle {
-    let height = DpiScale::from_dots_per_inch(dpi).logical_to_physical(ShelfNotch::window_height());
+/// wide, and `high`.
+pub(super) fn notch_placement(band: ScreenRectangle, dpi: u32, high: f32) -> ScreenRectangle {
+    let height = DpiScale::from_dots_per_inch(dpi).logical_to_physical(high);
     ScreenRectangle { bottom: band.top + height, ..band }
 }
 
@@ -24,6 +24,22 @@ pub(super) fn notch_placement(band: ScreenRectangle, dpi: u32) -> ScreenRectangl
 pub(super) fn fills(window: ScreenRectangle, screen: ScreenRectangle) -> bool {
     let (across, down) = ((window.left + window.right) / 2, (window.top + window.bottom) / 2);
     (screen.left..screen.right).contains(&across) && (screen.top..screen.bottom).contains(&down)
+}
+
+impl NotchInstance {
+    /// Move the window to `placed` at `dpi`, the picture in it as large.
+    fn stand_at(&mut self, placed: ScreenRectangle, dpi: u32) -> Result<(), Error> {
+        self.handle.move_keeping_order(placed);
+        (self.placed, self.dpi) = (placed, dpi);
+        self.surface.resize(PhysicalSize { width: placed.width() as u32, height: placed.height() as u32 }, dpi)
+    }
+
+    /// Make the window as high as the notch needs by now: tall for a card,
+    /// and no taller than its words and its tile once that has closed.
+    pub(super) fn fit_window(&mut self) -> Result<(), Error> {
+        let placed = notch_placement(self.placed, self.dpi, self.notch.window_height());
+        if placed == self.placed { Ok(()) } else { self.stand_at(placed, self.dpi) }
+    }
 }
 
 impl AppState {
@@ -47,7 +63,9 @@ impl AppState {
         // Over all the bar draws, which may be more than it reserves.
         let (handle, dpi, band) = (bar.handle, bar.dpi, bar.handle.screen_bounds());
         let console = bar.spec.ui_spec().aesthetic == BarStyle::Console;
-        let placed = notch_placement(band, dpi);
+        let high = self.shelf.notch.as_ref().map_or_else(ShelfNotch::closed_window_height, |instance| instance.notch.window_height());
+        let placed = notch_placement(band, dpi, high);
+        let below = bar.monitor_bounds.bottom - band.top;
         if self.shelf.notch.is_none() {
             match NotchInstance::new(&self.render_device, handle, (placed, dpi), console) {
                 Ok(made) => self.shelf.notch = Some(made),
@@ -65,14 +83,12 @@ impl AppState {
         instance.bar = handle;
         let mut resized = Ok(());
         if (instance.placed, instance.dpi) != (placed, dpi) || !instance.shown {
-            instance.handle.move_keeping_order(placed);
-            resized = instance.surface.resize(PhysicalSize { width: placed.width() as u32, height: placed.height() as u32 }, dpi);
-            (instance.placed, instance.dpi) = (placed, dpi);
+            resized = instance.stand_at(placed, dpi);
         }
         let scale = DpiScale::from_dots_per_inch(dpi);
         let band = LogicalSize { width: scale.physical_to_logical(band.width()), height: scale.physical_to_logical(band.height()) };
         instance.notch.follow_motion(self.motion_scale);
-        instance.notch.follow_bar(console, band);
+        instance.notch.follow_bar(console, band, scale.physical_to_logical(below));
         if let Err(error) = resized {
             self.note_render_failure("notch resize failed", &error);
         }

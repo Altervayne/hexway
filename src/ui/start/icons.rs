@@ -12,7 +12,7 @@ use super::tiles::{merging_icon_side, placements};
 use crate::config::{StartItem, StartPage, StartTile, TileSize, TileTarget};
 use crate::render::DpiScale;
 
-pub use super::icon_identity::{HeldRevision, IconOf, IconRequest, icon_key};
+pub use super::icon_identity::{FileVersion, HeldRevision, IconOf, IconRequest, icon_key};
 
 /// What a tile's icon is of, if it has one: an app, or a path; for a tile
 /// whose app `apps` no longer holds, what it shows in its place.

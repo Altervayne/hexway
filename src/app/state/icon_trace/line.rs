@@ -72,7 +72,7 @@ pub(super) fn describe(work: &ImageryWork) -> Described {
         }
         ImageryWork::WindowIcon { pixels, .. } => (Kind::WindowIcon, None, *pixels, None),
         // No source: a thumbnail's file is not named.
-        ImageryWork::Thumbnail { pixels, .. } => (Kind::Picture, None, *pixels, None),
+        ImageryWork::Thumbnail { size, .. } => (Kind::Picture, None, size.0, None),
         ImageryWork::Picture { size, .. } | ImageryWork::AccountPicture { size } => (Kind::Picture, None, size.0, None),
         ImageryWork::Art { pixels, .. } => (Kind::Picture, None, *pixels, None),
         ImageryWork::TrayPicture { pixels, .. } => (Kind::Tray, None, *pixels, None),
@@ -128,7 +128,7 @@ pub(super) fn anonymous_id(kind: &str, text: &str) -> String {
 pub(super) fn source_id(source: &IconSource) -> String {
     match source {
         IconSource::App(name) => anonymous_id("app", name),
-        IconSource::Path(path) => anonymous_id("path", path.trim()),
+        IconSource::Path(path) | IconSource::File(path) => anonymous_id("path", path.trim()),
         IconSource::Jump(JumpIcon::Location { path, index }) => anonymous_id("jump", &format!("{path}#{index}")),
         IconSource::Jump(JumpIcon::Item(bytes)) => anonymous_id("jump-item", &format!("{bytes:?}")),
     }
@@ -153,7 +153,7 @@ pub(super) fn source_facts(source: &IconSource) -> (String, &'static str) {
     let drive = match source {
         IconSource::App(name) if name.contains('!') => "packaged",
         IconSource::App(name) => on_drive(name),
-        IconSource::Path(path) => on_drive(path.trim()),
+        IconSource::Path(path) | IconSource::File(path) => on_drive(path.trim()),
         IconSource::Jump(JumpIcon::Location { path, .. }) => on_drive(path),
         IconSource::Jump(JumpIcon::Item(_)) => "unknown",
     };

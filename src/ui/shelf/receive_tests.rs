@@ -104,7 +104,8 @@ fn over_an_open_card_it_receives_and_the_card_is_back_once_the_drag_leaves_or_dr
         let open = desk.foot();
         desk.drag(true);
         desk.pass(ms(120));
-        assert!(desk.notch.stage.receives() && desk.notch.is_open() && desk.foot() < open);
+        assert!(desk.notch.stage.receives() && desk.notch.is_open() && desk.notch.height.value < open - 50.0);
+        assert_eq!(desk.foot(), open, "the drag stays on it where the card was");
         if drops {
             desk.notch.end_drag(desk.now);
         } else {

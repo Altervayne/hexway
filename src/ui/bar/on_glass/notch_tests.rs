@@ -86,7 +86,7 @@ pub(super) fn four() -> ShelfContent {
 /// The notch's window on its own, as premultiplied rows.
 pub(super) fn drawn(device: &RenderDevice, notch: &ShelfNotch, frame: &NotchFrame<'_>, dpi: u32) -> (Vec<u8>, [u32; 2]) {
     let scale = DpiScale::from_dots_per_inch(dpi);
-    let size = [BAND.width, ShelfNotch::window_height()].map(|length| scale.logical_to_physical(length) as u32);
+    let size = [BAND.width, notch.window_height()].map(|length| scale.logical_to_physical(length) as u32);
     let pixels = device.draw_pixels_at((size[0], size[1]), dpi, |context| notch.draw(context, frame)).expect("a frame");
     (pixels.bytes().to_vec(), size)
 }

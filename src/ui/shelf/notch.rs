@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::card::{CARD_FOOT, ShelfCard};
+use super::card::ShelfCard;
 use super::outline::{NOTCH_REST_WIDTH, REST_HEIGHT};
 use super::receive::Tile;
 use super::spring::Spring;
@@ -68,6 +68,8 @@ pub struct ShelfNotch {
     pub(super) console: bool,
     /// The band it hangs from: how high, and across the whole window.
     pub(super) band: LogicalSize,
+    /// How high the screen is under the band's top.
+    screen_high: f32,
     pub(super) files: usize,
     pub(super) words: Words,
     /// What it opens into, kept while that goes out of sight.
@@ -83,7 +85,8 @@ pub struct ShelfNotch {
     pub(super) pointed: bool,
     pub(super) width: Spring,
     pub(super) height: Spring,
-    /// The sizes it set out from, which its window holds until it is there.
+    /// The sizes it set out from, or was still on its way to, which its window
+    /// holds until it is there.
     pub(super) from: (f32, f32),
     /// How far the words, the card and the tile have come into sight, to 1.
     pub(super) said: f32,
@@ -100,6 +103,7 @@ impl ShelfNotch {
         ShelfNotch {
             console,
             band,
+            screen_high: 0.0,
             files: 0,
             words: Words::default(),
             card: None,
@@ -120,10 +124,29 @@ impl ShelfNotch {
         }
     }
 
-    /// How high its window is: the deepest it hangs, and what it goes past
-    /// that.
-    pub fn window_height() -> f32 {
-        (CARD_FOOT + (CARD_FOOT - FLAT_HEIGHT) * OVERSHOOT).ceil() + 1.0
+    /// How high its window has to be: as deep as it hangs, and what it goes
+    /// past that. Without a card, one height for all it does.
+    pub fn window_height(&self) -> f32 {
+        let carded = self.card.as_ref().map_or(0.0, |card| card.hangs().1.max(self.from.1));
+        ShelfNotch::holding(carded.max(ShelfNotch::closed_depth()))
+    }
+
+    /// How high the window of one that is closed is.
+    pub fn closed_window_height() -> f32 {
+        ShelfNotch::holding(ShelfNotch::closed_depth())
+    }
+
+    fn closed_depth() -> f32 {
+        Tile::hangs().1.max(WORDS_FOOT)
+    }
+
+    fn holding(depth: f32) -> f32 {
+        (depth + (depth - FLAT_HEIGHT) * OVERSHOOT).ceil() + 1.0
+    }
+
+    /// The screen a card is laid out on.
+    pub(super) fn screen(&self) -> LogicalSize {
+        LogicalSize { width: self.band.width, height: self.screen_high }
     }
 
     /// Whether it lies over a maximized window, so that at rest nothing hangs
@@ -136,8 +159,10 @@ impl ShelfNotch {
         changed
     }
 
-    /// Take the bar's look and size. Returns whether it draws otherwise.
-    pub fn follow_bar(&mut self, console: bool, band: LogicalSize) -> bool {
+    /// Take the bar's look and size, and how high the screen is under its top.
+    /// Returns whether it draws otherwise.
+    pub fn follow_bar(&mut self, console: bool, band: LogicalSize, screen_high: f32) -> bool {
+        self.screen_high = screen_high;
         let changed = (self.console, self.band) != (console, band);
         (self.console, self.band) = (console, band);
         if changed {
@@ -199,7 +224,7 @@ impl ShelfNotch {
     pub(super) fn set_out(&mut self, now: Instant) {
         let (width, height) = self.size_of(self.stage);
         if (self.width.target, self.height.target) != (width, height) {
-            self.from = (self.width.value, self.height.value);
+            self.from = (self.width.farthest(), self.height.farthest());
             (self.width.target, self.height.target) = (width, height);
         }
         if !self.motion.travels() {

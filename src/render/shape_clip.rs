@@ -38,17 +38,17 @@ impl RenderContext<'_> {
         self.in_layer(self.on_surface(placed.bounds()), (Some(geometry), transform), None, body)
     }
 
-    /// Run `body` with drawing clipped to `bounds` and as strong, across them,
-    /// as the alpha of `stops`.
-    pub fn with_fade_across(
+    /// Run `body` with drawing clipped to `bounds` and as strong, down them, as
+    /// the alpha of `stops`.
+    pub fn with_fade_down(
         &mut self,
         bounds: LogicalRect,
         stops: &[Stop],
         body: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let bounds = self.scale.snap_rect(bounds);
-        let at = |x: f32| Vector2 { X: self.bar_origin.x + x, Y: 0.0 };
-        let brush = self.stops_brush(stops, (at(bounds.left), at(bounds.right)))?;
+        let at = |y: f32| Vector2 { X: 0.0, Y: self.bar_origin.y + y };
+        let brush = self.stops_brush(stops, (at(bounds.top), at(bounds.bottom)))?;
         self.in_layer(self.on_surface(bounds), (None, Matrix3x2::identity()), Some(brush), body)
     }
 
@@ -125,10 +125,10 @@ mod tests {
         let stops = [(0.0, white.with_alpha(0.0)), (0.5, white), (1.0, white)];
         let drawn = device
             .draw_pixels(SIDE, 96, |context| {
-                context.with_fade_across(whole(), &stops, |context| context.fill_shape(&Shape::Rect(whole()), crate::render::Fill::Solid(white)))
+                context.with_fade_down(whole(), &stops, |context| context.fill_shape(&Shape::Rect(whole()), crate::render::Fill::Solid(white)))
             })
             .expect("drawn");
-        let alpha = |x: usize| drawn.bytes()[(16 * SIDE as usize + x) * 4 + 3];
+        let alpha = |y: usize| drawn.bytes()[(y * SIDE as usize + 16) * 4 + 3];
         assert!(alpha(0) < 12 && (90..170).contains(&alpha(8)) && alpha(20) == 255, "{} {} {}", alpha(0), alpha(8), alpha(20));
     }
 

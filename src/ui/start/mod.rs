@@ -103,7 +103,7 @@ pub use events::{
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
 pub use self::{app_faces::button_face, geometry::{START_SIZE, rows_within, start_size}};
-pub use icons::{HeldRevision, IconOf, IconRequest, page_icon_requests};
+pub use icons::{FileVersion, HeldRevision, IconOf, IconRequest, page_icon_requests};
 pub use jump_lists::{JumpAsk, StartJumpList, jump_heading};
 pub use notch::head_overhang;
 pub(crate) use icons::icon_key;

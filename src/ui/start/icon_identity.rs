@@ -14,6 +14,9 @@ pub enum IconOf {
     App(String),
     /// A file, folder or program.
     Path(String),
+    /// A file or folder, its icon no larger than it was made: one smaller than
+    /// asked comes at its own size.
+    File(String),
     /// Another app's window's own icon, by the window's handle bits and the
     /// process it belongs to; `revision` moves each time the window redraws,
     /// so a changed icon is read again. `earlier` is, for each pixel size, the
@@ -35,9 +38,16 @@ pub enum IconOf {
     AccountPicture { width: u32, height: u32, generation: u32 },
     /// A jump list item's own icon.
     Jump(JumpIcon),
-    /// The thumbnail of a file, as it was when last written at `written` with
-    /// `bytes` in it.
-    Thumbnail { path: String, written: u64, bytes: u64 },
+    /// The thumbnail of a file, fitting a box `height` pixels high.
+    Thumbnail { file: FileVersion, height: u32 },
+}
+
+/// A file as it was when last written at `written`, with `bytes` in it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FileVersion {
+    pub path: String,
+    pub written: u64,
+    pub bytes: u64,
 }
 
 /// A revision of a window's own icon whose image the device holds at `pixels`.
@@ -87,13 +97,17 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             part(b"p");
             part(&text(path));
         }
+        IconOf::File(path) => {
+            part(b"f");
+            part(&text(path));
+        }
         IconOf::Window { bits, process_id, revision, earlier: _ } => {
             part(b"w");
             part(&bits.to_le_bytes());
             part(&process_id.to_le_bytes());
             part(&revision.to_le_bytes());
         }
-        // The width is the request's pixel count, last.
+        // The width is the request's pixel count, last, as a thumbnail's is.
         IconOf::Picture {
             name,
             width: _,
@@ -126,8 +140,9 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             part(b"d");
             part(bytes);
         }
-        IconOf::Thumbnail { path, written, bytes } => {
+        IconOf::Thumbnail { file: FileVersion { path, written, bytes }, height } => {
             part(b"t");
+            part(&height.to_le_bytes());
             part(&written.to_le_bytes());
             part(&bytes.to_le_bytes());
             part(&text(path));

@@ -29,7 +29,7 @@ fn the_window_starts_at_the_bar_s_corner_as_wide_on_any_screen_and_scale() {
     for dpi in [96, 120, 144, 192] {
         let height = DpiScale::from_dots_per_inch(dpi).logical_to_physical(32.0);
         let band = ScreenRectangle { left: -1920, top: 40, right: 0, bottom: 40 + height };
-        let placed = notch_placement(band, dpi);
+        let placed = notch_placement(band, dpi, ShelfNotch::closed_window_height());
         assert_eq!((placed.left, placed.top, placed.right), (-1920, 40, 0), "{dpi}");
         assert!(placed.bottom > band.bottom, "{dpi}");
     }
@@ -86,6 +86,16 @@ fn while_start_or_a_panel_is_open_the_notch_stays_at_rest_under_the_pointer() {
     }
     assert!(body(include_str!("pointer.rs"), "fn on_notch_mouse(").contains("MouseEvent::Moved { .. } => !quiet"));
     assert!(body(include_str!("../glass/panels.rs"), "fn after_panel_frame(").contains("self.quiet_notch();"), "one opened by a key");
+}
+
+#[test]
+fn its_window_is_as_high_as_the_notch_needs_before_each_frame_and_low_once_closed() {
+    in_order(body(include_str!("frame.rs"), "fn draw_notch_now("), &["instance.notch.step(Instant::now());", "instance.fit_window();", "instance.glass.draw(", "set_hit_region(&cut);"]);
+    for dpi in [96, 144, 192, 288] {
+        let band = ScreenRectangle { left: 0, top: 0, right: 3840, bottom: 96 };
+        let closed = notch_placement(band, dpi, ShelfNotch::closed_window_height());
+        assert!(closed.height() as f32 <= 226.0 * dpi as f32 / 96.0, "{dpi}: {closed:?}");
+    }
 }
 
 #[test]

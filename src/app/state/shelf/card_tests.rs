@@ -110,7 +110,7 @@ fn a_look_dims_only_what_is_certainly_gone_and_asks_for_no_icon_where_nothing_an
     let slot = |presence, bytes| slot_of(&file, Some(SeenFile { presence, bytes, written: Some(5) }), (120, 0), Catalog::english());
     let there = slot(PathPresence::Present, Some(2048));
     assert_eq!((there.gone, there.detail[0].as_str()), (false, "2 KB, 2 min ago"));
-    assert_eq!(there.icon, Some(IconOf::Path("C:\\a\\Plan.pdf".to_owned())));
+    assert_eq!(there.icon, Some(IconOf::File("C:\\a\\Plan.pdf".to_owned())));
     let gone = slot(PathPresence::Missing, None);
     assert_eq!((gone.gone, gone.icon.is_none(), gone.detail), (true, true, vec!["Moved or deleted".to_owned()]));
     assert!(slot(PathPresence::DriveUnavailable, None).gone);
@@ -191,4 +191,11 @@ fn the_clipboard_is_read_on_a_paste_alone_and_no_file_is_looked_at_on_this_threa
         assert_eq!(count(touch), 0, "{touch}");
     }
     in_order(body(include_str!("content.rs"), "fn look_at_shelf("), &["self.ask_endings(&paths);", "ImageryWork::LookAtFiles"]);
+}
+
+/// The card moves along the shelf on a wheel or a key, and nothing else asks
+/// for the images of the files that come near.
+#[test]
+fn a_card_that_moved_on_asks_for_the_images_of_what_came_near() {
+    in_order(body(CARD, "fn act_on_card_outcome("), &["if outcome.redraw {", "self.draw_notch_now();", "self.follow_shelf_run();"]);
 }

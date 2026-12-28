@@ -21,19 +21,25 @@ const FRAME: NotchFrame<'static> = NotchFrame { palette: &Palette::CORRIDOR, gla
 
 fn slot(name: &str) -> ShelfSlot {
     let detail = vec!["1.2 MB, 4 min ago".to_owned(), "4 min ago".to_owned()];
-    ShelfSlot { name: name.to_owned(), detail, gone: false, away: false, folder: false, icon: Some(IconOf::Path(format!("C:\\{name}"))), thumbnail: None }
+    ShelfSlot { name: name.to_owned(), detail, gone: false, away: false, folder: false, icon: Some(IconOf::File(format!("C:\\{name}"))), thumbnail: None }
 }
 
 pub(super) fn holding(files: usize) -> ShelfContent {
     ShelfContent { slots: (0..files).map(|index| slot(&format!("file {index}.txt"))).collect(), notice: None }
 }
 
-/// An open notch of `content` on a screen `width` wide, and the instant it
-/// rests.
+/// An open notch of `content` on a screen `width` wide and 1080 high, and the
+/// instant it rests.
 pub(super) fn opened(content: &ShelfContent, width: f32, motion: MotionScale) -> (ShelfNotch, Instant) {
+    opened_on(content, (width, 1080.0), motion)
+}
+
+pub(super) fn opened_on(content: &ShelfContent, (width, high): (f32, f32), motion: MotionScale) -> (ShelfNotch, Instant) {
     let device = RenderDevice::new().expect("a render device");
-    let mut notch = ShelfNotch::new(false, LogicalSize { width, height: 32.0 });
+    let band = LogicalSize { width, height: 32.0 };
+    let mut notch = ShelfNotch::new(false, band);
     notch.follow_motion(motion);
+    notch.follow_bar(false, band, high);
     notch.open(content, (Catalog::english(), &device.text_core().measure_context()), Instant::now());
     let mut now = Instant::now();
     for _ in 0..400 {
@@ -81,10 +87,10 @@ fn add_files_and_paste_stand_whole_in_every_language_whatever_the_card_says() {
         let all: Vec<_> = std::iter::once(None).chain(notices.into_iter().chain(undone).map(Some)).collect();
         for (width, files) in [(1024.0, 0), (1024.0, 1), (1024.0, 50), (1365.0, 5), (2560.0, 50)] {
             for notice in &all {
-                let card = ShelfCard::new(holding(files).slots, notice.as_ref(), width, (catalog, &measure));
+                let card = ShelfCard::new(holding(files).slots, notice.as_ref(), LogicalSize { width, height: 720.0 }, (catalog, &measure));
                 let place = format!("{language:?} {width} {files} {notice:?}");
                 let (wide, foot) = card.hangs();
-                assert!(wide <= width - 40.0 && foot <= 215.0, "{place}: {wide} x {foot}");
+                assert!(wide <= width - 40.0 && foot <= 720.0 * 0.7 + 0.01, "{place}: {wide} x {foot}");
                 let (text, style, says) = &card.says;
                 assert!(says.right - says.left >= measure.measure_text(text, *style).width - 0.5, "{place}: what it says is cut");
                 let parts: Vec<_> = card.head_parts().collect();
@@ -101,7 +107,7 @@ fn add_files_and_paste_stand_whole_in_every_language_whatever_the_card_says() {
                 assert!(from <= width - edge - 19.0, "{place}: past the card's edge");
             }
         }
-        let plain = ShelfCard::new(holding(1).slots, None, 1024.0, (catalog, &measure));
+        let plain = ShelfCard::new(holding(1).slots, None, LogicalSize { width: 1024.0, height: 720.0 }, (catalog, &measure));
         assert!(plain.head_parts().any(|part| part == CardPart::Clear), "{language:?}: with nothing said, Clear is there");
     }
 }
@@ -123,25 +129,6 @@ fn the_line_under_a_name_is_whole_in_every_language_with_its_size_left_out_if_ne
             assert!(fits, "{language:?}: {lines:?}");
         }
     }
-}
-
-#[test]
-fn it_shows_four_to_seven_files_and_the_rest_by_the_wheel() {
-    for (width, files, shown) in [(1024.0, 1, 4), (1024.0, 5, 5), (1024.0, 20, 7), (700.0, 20, 5), (2560.0, 50, 7)] {
-        let (notch, _) = opened(&holding(files), width, MotionScale::Off);
-        assert_eq!(card(&notch).hangs(), (24.0 + shown as f32 * 112.0, 215.0), "{width} {files}");
-    }
-    let (mut notch, _) = opened(&holding(9), 1365.0, MotionScale::Off);
-    let nothing = CardOutcome::default();
-    assert_eq!(notch.card_pointer(CardPointer::Wheel(1.0)), nothing, "at its start");
-    assert!(notch.card_pointer(CardPointer::Wheel(-1.0)).redraw);
-    for _ in 0..5 {
-        notch.card_pointer(CardPointer::Wheel(-1.0));
-    }
-    assert_eq!(notch.card_pointer(CardPointer::Wheel(-1.0)), nothing, "at its end");
-    let card = card(&notch);
-    assert_eq!(card.in_sight().end, 9);
-    assert!((card.slot_bounds(8).right - (card.run().right - 14.0)).abs() < 0.01);
 }
 
 #[test]
@@ -178,7 +165,7 @@ fn every_part_is_reached_by_the_keyboard_and_escape_closes() {
         let card = card(&notch);
         let Some(CardPart::Slot(index)) = card.focused else { panic!("a slot") };
         let (bounds, run) = (card.slot_bounds(index), card.run());
-        assert!(bounds.left >= run.left && bounds.right <= run.right, "{index} is in sight");
+        assert!(bounds.top >= run.top && bounds.bottom <= run.bottom, "{index} is in sight");
     }
     assert_eq!(notch.card_key(CardKey::Press).act, Some(CardAct::Open(8)));
     assert_eq!(notch.card_key(CardKey::Remove).act, Some(CardAct::Remove(8)));
@@ -238,7 +225,7 @@ fn over_a_maximized_window_it_hangs_nothing_below_the_bar_and_still_opens() {
     assert_eq!(foot(&notch), 32.0);
     let device = RenderDevice::new().expect("a render device");
     notch.open(&holding(2), (Catalog::english(), &device.text_core().measure_context()), now);
-    assert!(foot(&notch) >= 215.0);
+    assert!(foot(&notch) >= 263.0);
     notch.fold(now);
     assert_eq!(foot(&notch), 32.0);
     assert!(notch.lie_flat(false, now) && foot(&notch) >= 39.0);
@@ -249,44 +236,16 @@ fn its_window_holds_the_card_whatever_its_springs_do_and_clicks_reach_it_on_its_
     let device = RenderDevice::new().expect("a render device");
     let mut notch = ShelfNotch::new(false, LogicalSize { width: 1365.0, height: 32.0 });
     let mut now = Instant::now();
+    notch.follow_bar(false, LogicalSize { width: 1365.0, height: 32.0 }, 768.0);
     notch.open(&holding(9), (Catalog::english(), &device.text_core().measure_context()), now);
     while let Some(wait) = notch.wait(now, false) {
         now += wait;
         notch.step(now);
         let reach = notch.reach(DpiScale::from_dots_per_inch(144), &FRAME);
         let foot = reach.iter().map(|part| part.bottom).fold(0.0, f32::max);
-        assert!(foot <= ShelfNotch::window_height(), "{foot}");
+        assert!(foot <= notch.window_height(), "{foot}");
     }
     let reach = notch.reach(DpiScale::from_dots_per_inch(144), &FRAME);
     let within = |x: f32, y: f32| reach.iter().any(|part| part.contains(LogicalPoint { x, y }));
-    assert!(within(1365.0 / 2.0, 200.0) && !within(200.0, 100.0) && !within(1365.0 / 2.0, 217.0));
-}
-
-#[test]
-fn only_files_that_answer_have_their_icons_asked_for() {
-    let mut content = holding(3);
-    content.slots[1].icon = None;
-    let (mut notch, now) = opened(&content, 1024.0, MotionScale::Off);
-    let scale = DpiScale::from_dots_per_inch(144);
-    let asked = notch.icon_requests(scale);
-    assert_eq!((asked.len(), asked[0].pixels), (2, 72));
-    assert!(notch.draws_any(&[asked[1].key], scale) && !notch.draws_any(&[7], scale));
-    notch.fold(now);
-    assert!(notch.icon_requests(scale).is_empty(), "none while it is closed");
-}
-
-#[test]
-fn a_file_asks_for_its_icon_and_its_thumbnail_and_a_changed_file_for_another() {
-    let requests = |written, bytes| {
-        let mut content = holding(1);
-        content.slots[0].thumbnail = Some(IconOf::Thumbnail { path: "C:\\a.png".to_owned(), written, bytes });
-        let (notch, _) = opened(&content, 1920.0, MotionScale::Off);
-        notch.icon_requests(DpiScale::from_dots_per_inch(144))
-    };
-    let first = requests(1, 2);
-    assert_eq!(first.iter().map(|request| request.pixels).collect::<Vec<_>>(), [72, 72], "at the pixels it is drawn at");
-    assert_ne!(first[0].key, first[1].key);
-    assert_eq!(requests(1, 2)[1].key, first[1].key);
-    assert_ne!(requests(3, 2)[1].key, first[1].key, "written again");
-    assert_ne!(requests(1, 4)[1].key, first[1].key, "another size");
+    assert!(within(1365.0 / 2.0, 440.0) && !within(200.0, 100.0) && !within(1365.0 / 2.0, 447.0));
 }

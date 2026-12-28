@@ -14,11 +14,11 @@ use crate::platform::ImagePixels;
 use crate::render::{DpiScale, LogicalPoint, RenderDevice, Stop};
 
 use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY};
-use crate::ui::{CardKey, CardNotice, CardPointer, IconOf, NotchFrame, ShelfContent, ShelfFacts, ShelfNotch, ShelfSlot, shelf_detail};
+use crate::ui::{CardKey, CardNotice, CardPointer, FileVersion, IconOf, NotchFrame, ShelfContent, ShelfFacts, ShelfNotch, ShelfSlot, shelf_detail};
 
 /// What a sheet shows, and how much of the window's height it needs.
 const STAGES: [(&str, f32); 12] =
-    [("growing", 90.0), ("folding", 90.0), ("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0), ("thumbnails", 222.0)];
+    [("growing", 90.0), ("folding", 90.0), ("receive", 164.0), ("dragged", 270.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 270.0), ("keyboard", 270.0), ("cleared", 100.0), ("empty", 100.0), ("thumbnails", 270.0)];
 
 /// An icon as a shell gives one: a coloured disc on nothing.
 fn icon(side: u32, key: u64) -> ImagePixels {
@@ -41,7 +41,7 @@ fn files(catalog: &Catalog) -> Vec<ShelfSlot> {
             gone,
             away: false,
             folder,
-            icon: icon.then(|| IconOf::Path(name.to_owned())),
+            icon: icon.then(|| IconOf::File(name.to_owned())),
             thumbnail: None,
         }
     };
@@ -74,8 +74,8 @@ fn pictured(catalog: &Catalog) -> Vec<ShelfSlot> {
         }
         let path = path.to_string_lossy().into_owned();
         (slot.name, slot.gone, slot.folder) = (name.to_owned(), false, false);
-        slot.icon = Some(IconOf::Path(path.clone()));
-        slot.thumbnail = (width > 0).then_some(IconOf::Thumbnail { path, written: 1, bytes: 1 });
+        slot.icon = Some(IconOf::File(path.clone()));
+        slot.thumbnail = (width > 0).then_some(FileVersion { path, written: 1, bytes: 1 });
     }
     slots
 }
@@ -145,7 +145,7 @@ fn the_notch_is_written_as_pictures() {
                 let notch = staged(&device, (style, catalog), stage);
                 for request in notch.icon_requests(scale) {
                     let made = match &request.of {
-                        IconOf::Thumbnail { path, .. } => match crate::platform::file_thumbnail(path.as_ref(), request.pixels) {
+                        IconOf::Thumbnail { file, height } => match crate::platform::file_thumbnail(file.path.as_ref(), (request.pixels, *height)) {
                             crate::platform::IconResult::Pixels(pixels) => pixels,
                             none => panic!("no thumbnail: {none:?}"),
                         },

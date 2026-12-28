@@ -23,12 +23,13 @@ fn half_clear(width: u32, height: u32) -> ImagePixels {
 }
 
 #[test]
-fn windows_makes_a_picture_s_thumbnail_in_its_proportions_with_its_clear_parts() {
+fn windows_makes_a_picture_s_thumbnail_in_its_proportions_with_its_clear_parts_and_enlarges_none() {
     let _apartment = ComApartment::enter_single_threaded();
     let scratch = ScratchDirectory::new("thumbnail_png");
-    for (name, size, made) in [("wide.png", (200, 100), (48, 24)), ("tall.png", (100, 200), (24, 48))] {
+    let cases = [("wide.png", (400, 200), (136, 68)), ("tall.png", (200, 400), (48, 96)), ("photo.png", (400, 300), (128, 96)), ("small.png", (40, 30), (40, 30))];
+    for (name, size, made) in cases {
         let path = scratch.write(name, &encode_image(&half_clear(size.0, size.1)).expect("a PNG"));
-        let IconResult::Pixels(pixels) = file_thumbnail(&path, 48) else {
+        let IconResult::Pixels(pixels) = file_thumbnail(&path, (136, 96)) else {
             panic!("no thumbnail for {name}");
         };
         assert_eq!((pixels.width(), pixels.height()), made, "{name}");
@@ -43,7 +44,7 @@ fn a_type_with_no_handler_a_folder_and_a_missing_file_have_no_thumbnail() {
     let scratch = ScratchDirectory::new("thumbnail_none");
     let odd = scratch.write("notes.hexway-no-such-type", b"words");
     for path in [odd, scratch.path.clone(), scratch.path.join("gone.png")] {
-        assert_eq!(file_thumbnail(&path, 48), IconResult::Unavailable, "{path:?}");
+        assert_eq!(file_thumbnail(&path, (136, 96)), IconResult::Unavailable, "{path:?}");
     }
 }
 
@@ -64,10 +65,11 @@ fn a_network_path_and_a_shortcut_are_never_asked_and_a_cloud_file_only_the_cache
 #[test]
 fn a_thumbnail_larger_than_asked_is_shrunk_in_proportion() {
     let _apartment = ComApartment::enter_single_threaded();
-    let shrunk = fitted(half_clear(96, 54), 48).expect("shrunk");
-    assert_eq!((shrunk.width(), shrunk.height()), (48, 27));
-    let kept = fitted(half_clear(16, 8), 48).expect("kept");
-    assert_eq!((kept.width(), kept.height()), (16, 8));
+    let sizes = [((272, 153), (136, 77)), ((153, 272), (54, 96)), ((200, 150), (128, 96)), ((136, 97), (135, 96)), ((900, 2), (136, 1)), ((136, 96), (136, 96)), ((16, 8), (16, 8))];
+    for ((width, height), made) in sizes {
+        let pixels = fitted(half_clear(width, height), (136, 96)).expect("a picture");
+        assert_eq!((pixels.width(), pixels.height()), made, "{width} x {height}");
+    }
 }
 
 #[test]

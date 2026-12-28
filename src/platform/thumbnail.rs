@@ -46,14 +46,15 @@ const NOT_HERE: u32 = 0x0000_1000 | 0x0004_0000 | 0x0040_0000;
 /// The endings of files that point elsewhere.
 const POINTERS: [&str; 4] = ["lnk", "url", "library-ms", "search-ms"];
 
-/// The thumbnail of the file at `path`, fitting a square `pixels` wide. The
-/// path is taken as it is. Blocks: call it off the UI thread.
-pub fn file_thumbnail(path: &Path, pixels: u32) -> IconResult {
+/// The thumbnail of the file at `path`, fitting `room` pixels across and down,
+/// and no larger than the file's own picture. The path is taken as it is.
+/// Blocks: call it off the UI thread.
+pub fn file_thumbnail(path: &Path, room: (u32, u32)) -> IconResult {
     let Some(flags) = flags_for(path) else {
         return IconResult::Unavailable;
     };
-    let (path, side) = (path.to_path_buf(), pixels.clamp(1, 512));
-    within(LIMIT, &OUT, MOST_OUT, move || made(path, side, flags)).flatten().map_or(IconResult::Unavailable, IconResult::Pixels)
+    let (path, room) = (path.to_path_buf(), (room.0.clamp(1, 512), room.1.clamp(1, 512)));
+    within(LIMIT, &OUT, MOST_OUT, move || made(path, room, flags)).flatten().map_or(IconResult::Unavailable, IconResult::Pixels)
 }
 
 /// What to ask Windows for the file at `path` with, or `None` when it is not
@@ -76,27 +77,30 @@ fn flags_of(attributes: u32) -> SIIGBF {
 }
 
 /// The shell's thumbnail, on a thread that has entered COM.
-fn made(path: PathBuf, side: u32, flags: SIIGBF) -> Option<ImagePixels> {
-    let square = SIZE { cx: side as i32, cy: side as i32 };
+fn made(path: PathBuf, room: (u32, u32), flags: SIIGBF) -> Option<ImagePixels> {
+    let size = SIZE { cx: room.0 as i32, cy: room.1 as i32 };
     // SAFETY: COM calls on this thread's apartment with a NUL-terminated name
     // that outlives them; the bitmap handed over is freed by `bitmap_bytes`.
     let bitmap = unsafe {
         let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path.as_os_str()), None).ok()?;
-        factory.GetImage(square, flags).ok()?
+        factory.GetImage(size, flags).ok()?
     };
     let (width, height, bytes) = bitmap_bytes(bitmap)?;
-    fitted(ImagePixels::from_bgra(width, height, bytes)?, side)
+    fitted(ImagePixels::from_bgra(width, height, bytes)?, room)
 }
 
 /// `pixels` as they are, or shrunk in proportion when a handler made them
-/// larger than the square asked for.
-fn fitted(pixels: ImagePixels, side: u32) -> Option<ImagePixels> {
-    let longest = pixels.width().max(pixels.height());
-    if longest <= side {
+/// larger than the `room` asked for.
+fn fitted(pixels: ImagePixels, room: (u32, u32)) -> Option<ImagePixels> {
+    let (width, height) = (pixels.width(), pixels.height());
+    if width <= room.0 && height <= room.1 {
         return Some(pixels);
     }
-    let shrunk = |length: u32| ((u64::from(length) * u64::from(side) + u64::from(longest) / 2) / u64::from(longest)).max(1) as u32;
-    scale_image(&pixels, shrunk(pixels.width()), shrunk(pixels.height())).ok()
+    // The length that leaves the room the most decides: `within` over `whole`.
+    let wide = u64::from(width) * u64::from(room.1) >= u64::from(height) * u64::from(room.0);
+    let (within, whole) = if wide { (room.0, width) } else { (room.1, height) };
+    let shrunk = |length: u32| ((u64::from(length) * u64::from(within) + u64::from(whole) / 2) / u64::from(whole)).max(1) as u32;
+    scale_image(&pixels, shrunk(width), shrunk(height)).ok()
 }
 
 /// What `work` gives on a thread of its own within `limit`, unless `most`

@@ -64,7 +64,7 @@ impl RecheckReach {
     pub(in crate::app::state) fn allows(self, work: &ImageryWork) -> bool {
         match self {
             RecheckReach::Nothing => false,
-            RecheckReach::Files => matches!(work, ImageryWork::Icon { source: IconSource::Path(_) | IconSource::Jump(_), .. }),
+            RecheckReach::Files => matches!(work, ImageryWork::Icon { source: IconSource::Path(_) | IconSource::File(_) | IconSource::Jump(_), .. }),
             RecheckReach::All => true,
         }
     }

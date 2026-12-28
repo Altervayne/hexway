@@ -25,7 +25,7 @@ use crate::ui::copy::{
     SHELF_REMOVED, SHELF_TEMPORARY, SHELF_TOO_LARGE, SHELF_UNREAD, without_marks,
 };
 use crate::ui::file_size_words;
-use crate::ui::{CardNotice, IconOf, ShelfContent, ShelfFacts, ShelfSlot, ShelfSummary, shelf_detail};
+use crate::ui::{CardNotice, FileVersion, IconOf, ShelfContent, ShelfFacts, ShelfSlot, ShelfSummary, shelf_detail};
 
 /// The imagery job key the looks at the shelf's files travel under.
 const SHELF_LOOKS: u64 = 5;
@@ -97,13 +97,13 @@ pub(super) fn slot_of(file: &ShelfFile, seen: Option<SeenFile>, clock: (i64, i64
     let answers = matches!(presence, PathPresence::Present | PathPresence::Folder);
     let version = seen.filter(|_| presence == PathPresence::Present).and_then(|seen| Some((seen.written?, seen.bytes?)));
     ShelfSlot {
-        thumbnail: version.map(|(written, bytes)| IconOf::Thumbnail { path: file.path.to_string_lossy().into_owned(), written, bytes }),
+        thumbnail: version.map(|(written, bytes)| FileVersion { path: file.path.to_string_lossy().into_owned(), written, bytes }),
         name: shown_name(&file.path),
         detail: shelf_detail(facts, clock, catalog),
         gone: facts.missing || facts.drive_absent,
         away: false,
         folder: presence == PathPresence::Folder,
-        icon: answers.then(|| IconOf::Path(file.path.to_string_lossy().into_owned())),
+        icon: answers.then(|| IconOf::File(file.path.to_string_lossy().into_owned())),
     }
 }
 

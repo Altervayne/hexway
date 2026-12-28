@@ -33,6 +33,8 @@ pub enum IconSource {
     App(String),
     /// A file, folder or program; `%VAR%` expands here.
     Path(String),
+    /// A path as well, an icon smaller than asked given at its own size.
+    File(String),
     /// A jump list item's own icon.
     Jump(JumpIcon),
 }
@@ -62,7 +64,7 @@ pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResul
         IconSource::App(parsing_name) => {
             format!("shell:AppsFolder\\{}", expand_environment_variables(parsing_name))
         }
-        IconSource::Path(path) => {
+        IconSource::Path(path) | IconSource::File(path) => {
             let expanded = expand_environment_variables(path.trim());
             if is_network_path(&expanded) {
                 return IconResult::Unavailable;
@@ -75,11 +77,23 @@ pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResul
     // SAFETY: a COM call on this thread's apartment with a NUL-terminated
     // name that outlives it.
     let factory = unsafe { SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(PCWSTR(wide.as_ptr()), None) };
-    factory.map_or(IconResult::Unavailable, |factory| factory_icon(&factory, pixels, pass))
+    let Ok(factory) = factory else {
+        return IconResult::Unavailable;
+    };
+    match source {
+        IconSource::File(_) => unframed_icon(&factory, pixels, pass, |small, _| Some(small)),
+        _ => factory_icon(&factory, pixels, pass),
+    }
 }
 
 /// The icon `factory` makes, `pixels` square, in the pass `pass`.
 pub(in crate::platform) fn factory_icon(factory: &IShellItemImageFactory, pixels: u32, pass: IconPass) -> IconResult {
+    unframed_icon(factory, pixels, pass, |small, side| small.stretched(side))
+}
+
+/// The icon `factory` makes at `pixels`, or, for one that holds nothing so
+/// large, what `fill` makes of its small one for that side.
+fn unframed_icon(factory: &IShellItemImageFactory, pixels: u32, pass: IconPass, fill: fn(ImagePixels, u32) -> Option<ImagePixels>) -> IconResult {
     let flags = match pass {
         IconPass::Cached => SIIGBF_ICONONLY | SIIGBF_INCACHEONLY,
         IconPass::Full => SIIGBF_ICONONLY,
@@ -89,7 +103,7 @@ pub(in crate::platform) fn factory_icon(factory: &IShellItemImageFactory, pixels
     match answer {
         IconResult::Pixels(image) if looks_framed(&image) => match factory_image(factory, UNFRAMED_SIDE, flags, pass) {
             IconResult::Pixels(small) if is_framed(&image, &small) => {
-                small.stretched(side).map_or(IconResult::Unavailable, IconResult::Pixels)
+                fill(small, side).map_or(IconResult::Unavailable, IconResult::Pixels)
             }
             // The full pass settles what the cache cannot.
             IconResult::NotCached => IconResult::NotCached,
@@ -196,6 +210,17 @@ mod tests {
             };
             assert_eq!((icon.width(), icon.height()), (side, side));
             assert!(!looks_framed(&icon), "{side}");
+        }
+    }
+
+    #[test]
+    fn a_file_s_small_icon_comes_at_its_own_size_and_a_large_one_as_asked() {
+        let _apartment = ComApartment::enter_single_threaded();
+        for (path, side, made) in [(r"%SystemRoot%\hh.exe", 64, 48), (r"%SystemRoot%\hh.exe", 128, 48), (r"%SystemRoot%\explorer.exe", 128, 128)] {
+            let IconResult::Pixels(icon) = shell_icon(&IconSource::File(path.to_owned()), side, IconPass::Full) else {
+                panic!("an icon of {path} at {side}");
+            };
+            assert_eq!((icon.width(), icon.height()), (made, made), "{path} at {side}");
         }
     }
 }

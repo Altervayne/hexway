@@ -48,7 +48,7 @@ pub(in crate::app::state) fn stamp_of(work: &ImageryWork) -> StampOf {
             Some((family, _)) => StampOf::Package(family.to_owned()),
             None => link_target.clone().map_or(StampOf::Nothing, StampOf::File),
         },
-        IconSource::Path(path) | IconSource::Jump(JumpIcon::Location { path, .. }) => StampOf::File(path.clone()),
+        IconSource::Path(path) | IconSource::File(path) | IconSource::Jump(JumpIcon::Location { path, .. }) => StampOf::File(path.clone()),
         IconSource::Jump(JumpIcon::Item(_)) => StampOf::Nothing,
     }
 }

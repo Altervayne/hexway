@@ -131,7 +131,7 @@ fn with_notch(device: &RenderDevice, look: &Look, bar: &Bar, palette: Palette, (
     let glass = if let Look::Glass(glass, _) = look { Some(Rc::clone(glass)) } else { None };
     let tint = glass.as_deref().map(|glass| bar.glass_tint(glass)).unwrap_or_default();
     let frame = NotchFrame { palette: &palette, glass: glass.as_deref(), tint: &tint };
-    let size = [length, ShelfNotch::window_height()].map(|length| scale.logical_to_physical(length) as u32);
+    let size = [length, notch.window_height()].map(|length| scale.logical_to_physical(length) as u32);
     device.draw_pixels_at((size[0], size[1]), dpi, |context| notch.draw(context, &frame)).expect("a drawn notch")
 }
 

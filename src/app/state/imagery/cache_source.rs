@@ -27,7 +27,7 @@ pub(in crate::app::state) fn cache_source(work: &ImageryWork) -> Option<CacheSou
     };
     Some(match source {
         IconSource::App(name) => CacheSource { kind: CachedKind::App, hash: source_hash(&[b"app", &lower(name)]) },
-        IconSource::Path(path) => CacheSource { kind: CachedKind::Path, hash: source_hash(&[b"path", &lower(path)]) },
+        IconSource::Path(path) | IconSource::File(path) => CacheSource { kind: CachedKind::Path, hash: source_hash(&[b"path", &lower(path)]) },
         IconSource::Jump(JumpIcon::Location { path, index }) => CacheSource {
             kind: CachedKind::JumpLocation,
             hash: source_hash(&[b"location", &index.to_le_bytes(), &lower(path)]),
@@ -41,7 +41,7 @@ pub(in crate::app::state) fn cache_source(work: &ImageryWork) -> Option<CacheSou
 /// answered, so it goes to the shell alone.
 pub(in crate::app::state) fn pack_asked_first(work: &ImageryWork) -> Option<CacheSource> {
     match work {
-        ImageryWork::Icon { source: IconSource::App(_) | IconSource::Path(_), pass: IconPass::Full, .. } => None,
+        ImageryWork::Icon { source: IconSource::App(_) | IconSource::Path(_) | IconSource::File(_), pass: IconPass::Full, .. } => None,
         _ => cache_source(work),
     }
 }

@@ -58,6 +58,7 @@ impl AppState {
         instance.tint = look.as_deref().zip(bar).map(|(look, bar)| bar.bar.glass_tint(look)).unwrap_or_default();
         instance.notch.follow_motion(self.motion_scale);
         instance.notch.step(Instant::now());
+        let fitted = instance.fit_window();
         let (notch, tint) = (&instance.notch, instance.tint.as_slice());
         let frame = |on: bool| NotchFrame { palette: &palette, glass: look.as_deref().filter(|_| on), tint };
         let studio = look.is_some().then_some(&self.glass.studio);
@@ -80,6 +81,9 @@ impl AppState {
                 instance.window.show();
                 instance.shown = true;
             }
+        }
+        if let Err(error) = &fitted {
+            self.note_render_failure("notch resize failed", error);
         }
         if let Err(error) = &drawn {
             self.note_render_failure("notch draw failed", error);

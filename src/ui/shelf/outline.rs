@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn it_only_narrows_on_its_way_down_and_a_larger_one_holds_a_smaller() {
         for cut in [false, true] {
-            let sizes = [(132.0, 39.0), (172.0, 50.0), (240.0, 69.0), (380.0, 95.0), (800.0, 215.0)];
+            let sizes = [(132.0, 39.0), (172.0, 50.0), (240.0, 69.0), (380.0, 95.0), (1080.0, 263.0), (1080.0, 721.0)];
             for pair in sizes.windows(2) {
                 let [small, large] = [pair[0], pair[1]].map(|(width, height)| hanging(width, height, (31.5, 500.0), cut));
                 assert!(large.left.windows(2).all(|two| two[0].x <= two[1].x + 0.01 && two[0].y <= two[1].y + 0.01), "{cut} {:?}", pair[1]);

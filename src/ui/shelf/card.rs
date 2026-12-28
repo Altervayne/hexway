@@ -1,13 +1,11 @@
 //! The card the notch opens into: a head row with the shelf's name or what
-//! just happened, and what can be done; under it a slot per file. With
+//! just happened, and what can be done; under it a slot per file (`rows`). With
 //! nothing on the shelf it is one line. Pure of the application: it says what
 //! was pressed (`CardAct`) and draws what it is given.
 
-// -- Std Imports --
-use std::ops::Range;
-
 // -- Crate Imports --
-use super::slots::{PITCH, RUN_INSET, SLOT, ShelfSlot, Slot, remove_button};
+use super::rows::{Rows, SCREEN_SIDES};
+use super::slots::{ShelfSlot, Slot};
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, MeasureContext, TextStyle};
 use crate::ui::IconRequest;
@@ -15,17 +13,9 @@ use crate::ui::copy::{SHELF_ADD, SHELF_CLEAR, SHELF_EMPTY, SHELF_NAME, SHELF_PAS
 
 /// Where the card starts under the screen's top, its content under the line.
 pub(super) const TOP: f32 = 43.0;
-/// How high it is with files on the shelf, and with none.
-const HIGH: f32 = 172.0;
+/// How high and wide it is with no files.
 const LINE_HIGH: f32 = 52.0;
 const LINE_WIDE: f32 = 380.0;
-/// The slots it shows at least and at most, and the room beside it that
-/// decides between.
-const FEWEST: usize = 4;
-const MOST: usize = 7;
-const BESIDE: f32 = 120.0;
-const SIDES: f32 = 24.0;
-const SCREEN_SIDES: f32 = 40.0;
 /// The head row and what stands in it.
 const HEAD: f32 = 32.0;
 const HEAD_SIDES: f32 = 20.0;
@@ -33,13 +23,9 @@ const HEAD_GAP: f32 = 12.0;
 const BUTTON_HIGH: f32 = 26.0;
 const BUTTON_SIDES: f32 = 10.0;
 pub(super) const BUTTON_ROUND: f32 = 6.0;
-const SLOTS_TOP: f32 = 36.0;
 
 const TITLE: TextStyle = TextStyle::BarValue;
 pub(super) const SAYS: TextStyle = TextStyle::Body;
-
-/// How far down the open card hangs with files on it.
-pub(super) const CARD_FOOT: f32 = TOP + HIGH;
 
 /// What just happened, in the place of the shelf's name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,10 +76,17 @@ pub(super) struct ShelfCard {
     pub(super) says: (String, TextStyle, LogicalRect),
     pub(super) buttons: Vec<Button>,
     size: LogicalSize,
-    left: f32,
+    pub(super) left: f32,
+    pub(super) rows: Rows,
+    /// How far the rows went up.
     pub(super) scroll: f32,
     pub(super) hovered: Option<CardPart>,
     pub(super) pressed: Option<CardPart>,
+    /// Where the pointer is, while it is on the card.
+    pub(super) pointer: Option<LogicalPoint>,
+    /// A remove button that came under the pointer as the files moved up: it
+    /// does nothing until the pointer has left it.
+    pub(super) came_under: Option<LogicalRect>,
     /// Where the button went down, until it comes up or a drag begins.
     pub(super) pressed_at: Option<LogicalPoint>,
     /// A drag began since the button went down: its release is no click.
@@ -103,8 +96,8 @@ pub(super) struct ShelfCard {
 }
 
 impl ShelfCard {
-    /// The card of `slots` and `notice` on a screen `across` wide.
-    pub(super) fn new(slots: Vec<ShelfSlot>, notice: Option<&CardNotice>, across: f32, (catalog, measure): (&Catalog, &MeasureContext<'_>)) -> ShelfCard {
+    /// The card of `slots` and `notice` on `screen`.
+    pub(super) fn new(slots: Vec<ShelfSlot>, notice: Option<&CardNotice>, screen: LogicalSize, (catalog, measure): (&Catalog, &MeasureContext<'_>)) -> ShelfCard {
         let slots: Vec<Slot> = slots.into_iter().map(|slot| Slot::of(slot, measure)).collect();
         let wide = |text: &str, style| measure.measure_text(text, style).width.ceil();
         let button = |part, key| (part, catalog.text(key).to_owned(), wide(catalog.text(key), SAYS) + 2.0 * BUTTON_SIDES);
@@ -114,7 +107,9 @@ impl ShelfCard {
         let text = notice.map_or_else(|| catalog.text(if slots.is_empty() { SHELF_EMPTY } else { SHELF_NAME }).to_owned(), |notice| notice.text.clone());
         let style = if notice.is_none() && !slots.is_empty() { TITLE } else { SAYS };
         let says = wide(&text, style);
+        let across = screen.width;
         let mut card = ShelfCard {
+            rows: Rows::new(slots.len(), screen),
             slots,
             says: (text, style, LogicalRect { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }),
             buttons: Vec::new(),
@@ -123,23 +118,23 @@ impl ShelfCard {
             scroll: 0.0,
             hovered: None,
             pressed: None,
+            pointer: None,
+            came_under: None,
             pressed_at: None,
             dragged: false,
             focused: None,
         };
-        let widest = across - SCREEN_SIDES;
         if card.slots.is_empty() {
             let row: Vec<_> = undo.into_iter().chain(adds).collect();
             let length = says + line(&row);
-            card.size.width = LINE_WIDE.max(length + 2.0 * HEAD_SIDES).min(widest);
+            card.size.width = LINE_WIDE.max(length + 2.0 * HEAD_SIDES).min(across - SCREEN_SIDES);
             card.left = (across - card.size.width) / 2.0;
             // The row stands a little over the middle, as the foot is round.
             let at = (across - length) / 2.0;
             card.lay_row((TOP, LINE_HIGH - 6.0), (at, at + says), row, at + says + HEAD_GAP);
             return card;
         }
-        let shown = (((across - BESIDE) / PITCH) as usize).min(card.slots.len()).clamp(FEWEST, MOST);
-        card.size = LogicalSize { width: (SIDES + shown as f32 * PITCH).min(widest), height: HIGH };
+        card.size = card.rows.card_size();
         card.left = (across - card.size.width) / 2.0;
         let (start, end) = (card.left + HEAD_SIDES, card.left + card.size.width - HEAD_SIDES);
         let mut row = adds.to_vec();
@@ -177,11 +172,17 @@ impl ShelfCard {
         (self.size.width, TOP + self.size.height)
     }
 
-    /// Keep where the pointer, the keyboard and the run were on `before`.
+    /// Keep where the pointer, the keyboard and the rows were on `before`.
     pub(super) fn follow(&mut self, before: &ShelfCard) {
-        self.scroll = before.scroll.min(self.longest_scroll());
-        (self.hovered, self.focused) = (None, before.focused.and_then(|part| self.nearest(part)));
-        self.dragged = before.dragged;
+        self.scroll_to(before.scroll);
+        self.focused = before.focused.and_then(|part| self.nearest(part));
+        // Only files that moved bring the keyboard's into sight: the wheel may
+        // have left it.
+        if let Some(CardPart::Slot(index)) = self.focused.filter(|_| self.slots.len() != before.slots.len()) {
+            self.show_slot(index);
+        }
+        (self.dragged, self.pointer) = (before.dragged, before.pointer);
+        self.came_under = self.button_come_under(before);
     }
 
     /// `part`, or what stands in its place once it is gone.
@@ -195,58 +196,6 @@ impl ShelfCard {
 
     pub(super) fn head_parts(&self) -> impl DoubleEndedIterator<Item = CardPart> + '_ {
         self.buttons.iter().map(|button| button.part)
-    }
-
-    /// Where the run of slots shows.
-    pub(super) fn run(&self) -> LogicalRect {
-        let top = TOP + SLOTS_TOP;
-        LogicalRect { left: self.left, top, right: self.left + self.size.width, bottom: top + SLOT.1 }
-    }
-
-    pub(super) fn longest_scroll(&self) -> f32 {
-        (self.slots.len() as f32 * PITCH - (PITCH - SLOT.0) + 2.0 * RUN_INSET - self.size.width).max(0.0)
-    }
-
-    /// Where the slot at `index` stands.
-    pub(super) fn slot_bounds(&self, index: usize) -> LogicalRect {
-        let left = self.left + RUN_INSET - self.scroll + index as f32 * PITCH;
-        let top = TOP + SLOTS_TOP;
-        LogicalRect { left, top, right: left + SLOT.0, bottom: top + SLOT.1 }
-    }
-
-    /// The slots any part of which shows.
-    pub(super) fn in_sight(&self) -> Range<usize> {
-        let first = ((self.scroll - RUN_INSET) / PITCH).max(0.0) as usize;
-        let last = ((self.scroll + self.size.width - RUN_INSET) / PITCH).ceil().max(0.0) as usize;
-        first.min(self.slots.len())..last.min(self.slots.len())
-    }
-
-    /// Move the run by `by`. Returns whether it moved.
-    pub(super) fn scroll_by(&mut self, by: f32) -> bool {
-        let before = std::mem::replace(&mut self.scroll, 0.0);
-        self.scroll = (before + by).clamp(0.0, self.longest_scroll());
-        self.scroll != before
-    }
-
-    /// Bring the slot at `index` whole into sight, clear of the fades.
-    pub(super) fn show_slot(&mut self, index: usize) {
-        let bounds = self.slot_bounds(index);
-        let clear = PITCH / 2.0;
-        let (start, end) = (self.left + clear, self.left + self.size.width - clear);
-        if bounds.left < start {
-            self.scroll_by(bounds.left - start);
-        } else if bounds.right > end {
-            self.scroll_by(bounds.right - end);
-        }
-    }
-
-    /// What stands at `point`.
-    pub(super) fn part_at(&self, point: LogicalPoint) -> Option<CardPart> {
-        if let Some(button) = self.buttons.iter().find(|button| button.bounds.contains(point)) {
-            return Some(button.part);
-        }
-        let index = self.in_sight().find(|index| self.run().contains(point) && self.slot_bounds(*index).contains(point))?;
-        Some(if remove_button(self.slot_bounds(index)).contains(point) { CardPart::Remove(index) } else { CardPart::Slot(index) })
     }
 
     /// The file a move of the pointer to `point` begins to drag: its slot was
@@ -276,6 +225,6 @@ impl ShelfCard {
     }
 
     pub(super) fn icon_requests(&self, scale: DpiScale) -> Vec<IconRequest> {
-        self.slots.iter().flat_map(|slot| [slot.icon_request(scale), slot.thumbnail_request(scale)]).flatten().collect()
+        self.slots[self.near(scale)].iter().flat_map(|slot| [slot.icon_request(scale), slot.thumbnail_request(scale)]).flatten().collect()
     }
 }

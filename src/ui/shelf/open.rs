@@ -3,12 +3,13 @@
 //! it is told to fold.
 
 // -- Std Imports --
+use std::ops::Range;
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::card::{CardAct, CardNotice, CardPart, ShelfCard};
 use super::notch::{ShelfNotch, Stage};
-use super::slots::{PITCH, ShelfSlot};
+use super::slots::ShelfSlot;
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalPoint, MeasureContext};
 use crate::ui::IconRequest;
@@ -73,7 +74,7 @@ impl ShelfNotch {
 
     /// Open at `now` on `content`.
     pub fn open(&mut self, content: &ShelfContent, (catalog, measure): (&Catalog, &MeasureContext<'_>), now: Instant) {
-        self.card = Some(ShelfCard::new(content.slots.clone(), content.notice.as_ref(), self.band.width, (catalog, measure)));
+        self.card = Some(ShelfCard::new(content.slots.clone(), content.notice.as_ref(), self.screen(), (catalog, measure)));
         (self.pointed, self.turns, self.stage) = (false, None, Stage::Open);
         self.set_out(now);
     }
@@ -83,7 +84,7 @@ impl ShelfNotch {
         let Some(before) = self.card.take().filter(|_| self.is_open()) else {
             return false;
         };
-        let mut card = ShelfCard::new(content.slots.clone(), content.notice.as_ref(), self.band.width, (catalog, measure));
+        let mut card = ShelfCard::new(content.slots.clone(), content.notice.as_ref(), self.screen(), (catalog, measure));
         card.follow(&before);
         self.card = Some(card);
         self.set_out(now);
@@ -99,11 +100,17 @@ impl ShelfNotch {
     /// Bring the first of its files into sight.
     pub fn show_first(&mut self) {
         if let Some(card) = &mut self.card {
-            card.scroll = 0.0;
+            card.scroll_to(0.0);
         }
     }
 
-    /// What the card needs of the workers to show its files' icons.
+    /// The files of the open card in sight or about to be, by their places.
+    pub fn near(&self, scale: DpiScale) -> Option<Range<usize>> {
+        self.card.as_ref().filter(|_| self.is_open()).map(|card| card.near(scale))
+    }
+
+    /// What the card needs of the workers to show the icons and thumbnails of
+    /// the files near.
     pub fn icon_requests(&self, scale: DpiScale) -> Vec<IconRequest> {
         self.card.as_ref().filter(|_| self.is_open()).map(|card| card.icon_requests(scale)).unwrap_or_default()
     }
@@ -119,6 +126,9 @@ impl ShelfNotch {
         let Some(card) = self.card.as_mut().filter(|_| self.stage == Stage::Open) else {
             return CardOutcome::NOTHING;
         };
+        if let CardPointer::Moved(point) | CardPointer::Pressed(point) | CardPointer::Released(point) = event {
+            card.point_at(point);
+        }
         match event {
             CardPointer::Moved(point) => {
                 if let Some(index) = card.drag_to(point, distance) {
@@ -129,7 +139,7 @@ impl ShelfNotch {
                 CardOutcome { redraw: changed, act: None }
             }
             CardPointer::Left => {
-                (card.pressed_at, card.dragged) = (None, false);
+                (card.pointer, card.pressed_at, card.dragged) = (None, None, false);
                 CardOutcome { redraw: card.hovered.take().is_some() | card.pressed.take().is_some(), act: None }
             }
             CardPointer::Pressed(point) => {
@@ -151,7 +161,7 @@ impl ShelfNotch {
                 CardOutcome::asks(pressed.filter(|pressed| on == Some(*pressed)).and_then(|part| card.act_of(part)))
             }
             CardPointer::Wheel(notches) => {
-                let moved = card.scroll_by(-notches * PITCH);
+                let moved = card.turn(-notches);
                 if moved {
                     card.hovered = None;
                 }
@@ -204,7 +214,8 @@ impl ShelfCard {
             (CardPart::Slot(index), CardKey::Right) => CardPart::Slot((index + 1).min(last)),
             (CardPart::Slot(_), CardKey::First) => CardPart::Slot(0),
             (CardPart::Slot(_), CardKey::Last) => CardPart::Slot(last),
-            (CardPart::Slot(_), CardKey::Up) => heads[0],
+            (CardPart::Slot(index), CardKey::Up) => self.across_rows(index, false).map_or(heads[0], CardPart::Slot),
+            (CardPart::Slot(index), CardKey::Down) => CardPart::Slot(self.across_rows(index, true).unwrap_or(index)),
             (_, CardKey::Down) if head.is_some() => first,
             (_, CardKey::Next | CardKey::Back) => {
                 let place = head.unwrap_or_else(|| heads.len() + if let CardPart::Slot(index) = from { index } else { 0 });

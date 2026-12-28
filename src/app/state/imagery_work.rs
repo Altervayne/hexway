@@ -40,8 +40,8 @@ pub(in crate::app) enum ImageryWork {
         /// network path, the app has no icon, as a path there has none.
         link_target: Option<String>,
     },
-    /// The thumbnail of the file at `path`, for a square box of `pixels`.
-    Thumbnail { path: PathBuf, pixels: u32 },
+    /// The thumbnail of the file at `path`, for a box of `size` pixels.
+    Thumbnail { path: PathBuf, size: (u32, u32) },
     /// A window's own icon.
     WindowIcon { window: ForeignWindow, pixels: u32 },
     /// A stored picture, for a box of exactly this many pixels.
@@ -129,7 +129,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Some(target) if behind_network(target) => IconResult::Unavailable,
             _ => shell_icon(source, *pixels, *pass),
         }),
-        ImageryWork::Thumbnail { path, pixels } => ImageryResult::Pixels(file_thumbnail(path, *pixels)),
+        ImageryWork::Thumbnail { path, size } => ImageryResult::Pixels(file_thumbnail(path, *size)),
         ImageryWork::WindowIcon { window, pixels } => ImageryResult::Pixels(window_icon(*window, *pixels)),
         ImageryWork::Picture { path, size, fit } => {
             ImageryResult::Pixels(match decode_picture(path, *size, *fit) {
@@ -211,8 +211,8 @@ pub(in crate::app) fn work_of(
             pass: IconPass::Cached,
             link_target: link_of(name),
         },
-        IconOf::Path(path) => ImageryWork::Icon {
-            source: IconSource::Path(path.clone()),
+        IconOf::Path(path) | IconOf::File(path) => ImageryWork::Icon {
+            source: if matches!(of, IconOf::File(_)) { IconSource::File(path.clone()) } else { IconSource::Path(path.clone()) },
             pixels,
             pass: IconPass::Cached,
             link_target: None,
@@ -234,7 +234,7 @@ pub(in crate::app) fn work_of(
             let pass = if matches!(icon, JumpIcon::Location { .. }) { IconPass::Full } else { IconPass::Cached };
             ImageryWork::Icon { source: IconSource::Jump(icon.clone()), pixels, pass, link_target: None }
         }
-        IconOf::Thumbnail { path, .. } => ImageryWork::Thumbnail { path: PathBuf::from(path), pixels },
+        IconOf::Thumbnail { file, height } => ImageryWork::Thumbnail { path: PathBuf::from(&file.path), size: (pixels, *height) },
     })
 }
 

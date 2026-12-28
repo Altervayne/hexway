@@ -1,6 +1,5 @@
 //! What the open card shows of the shelf, as the application gives it, and the
-//! run of slots: one per file, side by side, the ones past the card's edge
-//! under a fade until the wheel or the keyboard brings them in.
+//! slots: one per file, with its picture, its name and what is known of it.
 
 // -- Crate Imports --
 use super::card_ink::CardInk;
@@ -9,20 +8,21 @@ use crate::render::{DpiScale, Error as RenderError, GlyphFinish, LogicalRect, Me
 use crate::ui::glyphs::glyph_edit::{CLOSE, FOLDER};
 use crate::ui::glyphs::glyph_set::PAGE;
 use crate::ui::start::icon_key;
-use crate::ui::{IconOf, IconRequest};
+use crate::ui::{FileVersion, IconOf, IconRequest};
 
-/// A slot, and from one to the next.
-pub(super) const SLOT: (f32, f32) = (108.0, 134.0);
-pub(super) const PITCH: f32 = 112.0;
-/// What the run keeps free at each end.
-pub(super) const RUN_INSET: f32 = 14.0;
-/// Where a slot's parts stand in it.
-const FACE_FOOT: f32 = 70.0;
-const FACE: f32 = 48.0;
-const NAME_TOP: f32 = 78.0;
+pub(super) const SLOT: (f32, f32) = (172.0, 178.0);
+/// Where a slot's parts stand in it: the room for its picture, which one in
+/// any proportions stands in the middle of, as an icon does at its own size,
+/// then its words, on the same lines in every slot.
+const FACE_TOP: f32 = 6.0;
+const FACE: (f32, f32) = (160.0, 112.0);
+const ICON: f32 = 64.0;
+const NAME_TOP: f32 = 122.0;
 const LINE: f32 = 16.0;
 const TEXT_SIDES: f32 = 6.0;
 const DETAIL_SIDES: f32 = 1.0;
+/// The bytes of a slot's images, for each device pixel a logical one has.
+pub(super) const SLOT_BYTES: f32 = (FACE.0 * FACE.1 + ICON * ICON) * 4.0;
 const REMOVE: (f32, f32) = (5.0, 22.0);
 const REMOVE_GLYPH: f32 = 12.0;
 pub(super) const SLOT_ROUND: f32 = 10.0;
@@ -51,7 +51,7 @@ pub struct ShelfSlot {
     pub icon: Option<IconOf>,
     /// The thumbnail to ask for, for a file; it takes the icon's place once
     /// it is here.
-    pub thumbnail: Option<IconOf>,
+    pub thumbnail: Option<FileVersion>,
 }
 
 /// A slot laid out: its words measured once.
@@ -73,12 +73,13 @@ impl Slot {
 
     /// What to ask of the workers for its icon.
     pub(super) fn icon_request(&self, scale: DpiScale) -> Option<IconRequest> {
-        face_request(self.shown.icon.as_ref()?, scale)
+        Some(request(self.shown.icon.clone()?, scale.logical_to_physical(ICON) as u32))
     }
 
     /// And for its thumbnail.
     pub(super) fn thumbnail_request(&self, scale: DpiScale) -> Option<IconRequest> {
-        face_request(self.shown.thumbnail.as_ref()?, scale)
+        let [width, height] = [FACE.0, FACE.1].map(|length| scale.logical_to_physical(length) as u32);
+        Some(request(IconOf::Thumbnail { file: self.shown.thumbnail.clone()?, height }, width))
     }
 
     /// Draw it in `bounds`, `lit` with the pointer or the keyboard on it,
@@ -116,8 +117,9 @@ impl Slot {
     /// Its thumbnail; until one comes and where none will, its icon, and
     /// without that what kind of thing it is.
     fn draw_face(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, ink: &CardInk<'_>, strength: f32) -> Result<(), RenderError> {
-        let left = (bounds.left + bounds.right - FACE) / 2.0;
-        let face = LogicalRect { left, top: bounds.top + FACE_FOOT - FACE, right: left + FACE, bottom: bounds.top + FACE_FOOT };
+        let left = (bounds.left + bounds.right - FACE.0) / 2.0;
+        let top = bounds.top + FACE_TOP;
+        let face = LogicalRect { left, top, right: left + FACE.0, bottom: top + FACE.1 };
         if let Some(request) = self.thumbnail_request(context.dpi_scale())
             && draw_thumbnail(context, request.key, face, ink, strength)?
         {
@@ -130,13 +132,12 @@ impl Slot {
         }
         let glyph = if self.shown.folder { &FOLDER } else { &PAGE };
         let colour = ink.quiet.with_alpha(ink.quiet.alpha * strength);
-        context.stroke_glyph(glyph, within(face, FACE - 8.0), colour, GlyphFinish::Round)
+        context.stroke_glyph(glyph, within(face, ICON - 8.0), colour, GlyphFinish::Round)
     }
 }
 
-fn face_request(of: &IconOf, scale: DpiScale) -> Option<IconRequest> {
-    let pixels = scale.logical_to_physical(FACE) as u32;
-    Some(IconRequest { key: icon_key(of, pixels), of: of.clone(), pixels })
+fn request(of: IconOf, pixels: u32) -> IconRequest {
+    IconRequest { key: icon_key(&of, pixels), of, pixels }
 }
 
 /// Draw the thumbnail under `key` in the middle of `face`, in its own
