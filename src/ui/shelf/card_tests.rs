@@ -21,7 +21,7 @@ const FRAME: NotchFrame<'static> = NotchFrame { palette: &Palette::CORRIDOR, gla
 
 fn slot(name: &str) -> ShelfSlot {
     let detail = vec!["1.2 MB, 4 min ago".to_owned(), "4 min ago".to_owned()];
-    ShelfSlot { name: name.to_owned(), detail, gone: false, away: false, folder: false, icon: Some(IconOf::Path(format!("C:\\{name}"))) }
+    ShelfSlot { name: name.to_owned(), detail, gone: false, away: false, folder: false, icon: Some(IconOf::Path(format!("C:\\{name}"))), thumbnail: None }
 }
 
 pub(super) fn holding(files: usize) -> ShelfContent {
@@ -273,4 +273,20 @@ fn only_files_that_answer_have_their_icons_asked_for() {
     assert!(notch.draws_any(&[asked[1].key], scale) && !notch.draws_any(&[7], scale));
     notch.fold(now);
     assert!(notch.icon_requests(scale).is_empty(), "none while it is closed");
+}
+
+#[test]
+fn a_file_asks_for_its_icon_and_its_thumbnail_and_a_changed_file_for_another() {
+    let requests = |written, bytes| {
+        let mut content = holding(1);
+        content.slots[0].thumbnail = Some(IconOf::Thumbnail { path: "C:\\a.png".to_owned(), written, bytes });
+        let (notch, _) = opened(&content, 1920.0, MotionScale::Off);
+        notch.icon_requests(DpiScale::from_dots_per_inch(144))
+    };
+    let first = requests(1, 2);
+    assert_eq!(first.iter().map(|request| request.pixels).collect::<Vec<_>>(), [72, 72], "at the pixels it is drawn at");
+    assert_ne!(first[0].key, first[1].key);
+    assert_eq!(requests(1, 2)[1].key, first[1].key);
+    assert_ne!(requests(3, 2)[1].key, first[1].key, "written again");
+    assert_ne!(requests(1, 4)[1].key, first[1].key, "another size");
 }

@@ -97,7 +97,7 @@ impl AppState {
                 continue;
             }
             self.icons.in_flight.retain(|key| *key != job.key);
-            if retired_window_icon(&job, &self.icons.window_keys) {
+            if retired_window_icon(&job, &self.icons.window_keys) || self.thumbnail_freed(&job) {
                 continue;
             }
             let window_icon = matches!(job.work, ImageryWork::WindowIcon { .. });

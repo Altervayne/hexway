@@ -14,18 +14,21 @@ use super::bar_instance::BarInstance;
 use super::bar_spec::BarSpec;
 use super::placement::docked_placement;
 use super::pop_out::{pop_band, region_to_edge};
-use crate::config::DockEdge;
+use crate::config::{BarPart, DockEdge};
 use crate::error::Error;
 use crate::platform::{PhysicalSize, PopOutRefusal, ScreenRectangle};
 use crate::render::{DpiScale, LogicalRect};
 
 /// The band a bar of `spec` asks for on `monitor_bounds` at `dpi`, before any
-/// other bar moves it, and how far its window reaches past it, in pixels.
+/// other bar moves it, and how far its window reaches past it, in pixels. A top
+/// bar beside a dock reserves a pixel less than it draws, so a maximized window
+/// meets it with no gap line.
 pub(super) fn band_on(spec: &BarSpec, monitor_bounds: ScreenRectangle, dpi: u32) -> (ScreenRectangle, i32) {
     let scale = DpiScale::from_dots_per_inch(dpi);
     let thickness = scale.logical_to_physical(spec.band_thickness_logical);
     let overhang = scale.logical_to_physical(spec.ui_spec().overhang());
-    (docked_placement(monitor_bounds, spec.edge, thickness), overhang)
+    let lap = i32::from(spec.part == BarPart::TopBar);
+    (docked_placement(monitor_bounds, spec.edge, thickness - lap), overhang + lap)
 }
 
 /// What is left of a bar's window on `edge`, whose surface draws at a DPI and

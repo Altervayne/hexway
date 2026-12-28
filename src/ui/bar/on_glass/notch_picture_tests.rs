@@ -17,8 +17,8 @@ use crate::ui::copy::{SHELF_CLEARED, SHELF_FILES_ONLY};
 use crate::ui::{CardKey, CardNotice, CardPointer, IconOf, NotchFrame, ShelfContent, ShelfFacts, ShelfNotch, ShelfSlot, shelf_detail};
 
 /// What a sheet shows, and how much of the window's height it needs.
-const STAGES: [(&str, f32); 11] =
-    [("growing", 90.0), ("folding", 90.0), ("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0)];
+const STAGES: [(&str, f32); 12] =
+    [("growing", 90.0), ("folding", 90.0), ("receive", 164.0), ("dragged", 222.0), ("rest", 44.0), ("flat", 44.0), ("hover", 74.0), ("card", 222.0), ("keyboard", 222.0), ("cleared", 100.0), ("empty", 100.0), ("thumbnails", 222.0)];
 
 /// An icon as a shell gives one: a coloured disc on nothing.
 fn icon(side: u32, key: u64) -> ImagePixels {
@@ -42,6 +42,7 @@ fn files(catalog: &Catalog) -> Vec<ShelfSlot> {
             away: false,
             folder,
             icon: icon.then(|| IconOf::Path(name.to_owned())),
+            thumbnail: None,
         }
     };
     let mut files = vec![
@@ -54,6 +55,45 @@ fn files(catalog: &Catalog) -> Vec<ShelfSlot> {
     ];
     files.extend((1..6).map(|index| of(&format!("scan {index}.png"), Some(1024 * 700), 10 * 24 * hour, (false, false, true))));
     files
+}
+
+/// Pictures of every shape, and a file with none, as PNGs written for Windows
+/// to make their thumbnails of.
+fn pictured(catalog: &Catalog) -> Vec<ShelfSlot> {
+    let _apartment = crate::platform::ComApartment::enter_single_threaded();
+    let folder = std::env::temp_dir().join(format!("hexway-thumbnail-pictures-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a scratch folder");
+    let names = ["landscape.png", "portrait.png", "transparent.png", "notes.txt", "white page.png", "dark photo.png"];
+    let sizes = [(320, 180), (180, 320), (256, 256), (0, 0), (300, 220), (300, 220)];
+    let mut slots = files(catalog);
+    slots.truncate(names.len());
+    for ((slot, name), (width, height)) in slots.iter_mut().zip(names).zip(sizes) {
+        let path = folder.join(name);
+        if width > 0 {
+            std::fs::write(&path, crate::platform::encode_image(&painted(name, width, height)).expect("a PNG")).expect("written");
+        }
+        let path = path.to_string_lossy().into_owned();
+        (slot.name, slot.gone, slot.folder) = (name.to_owned(), false, false);
+        slot.icon = Some(IconOf::Path(path.clone()));
+        slot.thumbnail = (width > 0).then_some(IconOf::Thumbnail { path, written: 1, bytes: 1 });
+    }
+    slots
+}
+
+/// A sky over a field; a black ring on nothing; a plain white or dark page.
+fn painted(name: &str, width: u32, height: u32) -> ImagePixels {
+    let pixel = |x: u32, y: u32| match name {
+        "white page.png" => [255, 255, 255, 255],
+        "dark photo.png" => [36, 30, 28, 255],
+        "transparent.png" => {
+            let from = (x.abs_diff(width / 2).pow(2) + y.abs_diff(height / 2).pow(2)).isqrt();
+            if (width / 4..width * 7 / 16).contains(&from) { [0, 0, 0, 255] } else { [0; 4] }
+        }
+        _ if y < height * 3 / 5 => [230, 170, 90, 255],
+        _ => [60, 130, 70, 255],
+    };
+    let bytes = (0..height).flat_map(|y| (0..width).flat_map(move |x| pixel(x, y)));
+    ImagePixels::new(width, height, bytes.collect()).expect("a picture")
 }
 
 /// The notch of `stage`, still.
@@ -74,6 +114,7 @@ fn staged(device: &RenderDevice, (style, catalog): (BarStyle, &Catalog), stage: 
         }
         "cleared" => opened(device, own(0), catalog, &ShelfContent { slots: Vec::new(), notice: said(SHELF_CLEARED, true) }),
         "empty" => opened(device, own(0), catalog, &ShelfContent::default()),
+        "thumbnails" => opened(device, own(3), catalog, &ShelfContent { slots: pictured(catalog), notice: None }),
         "keyboard" => {
             let mut notch = opened(device, own(3), catalog, &ShelfContent { slots: files(catalog), notice: said(SHELF_FILES_ONLY, false) });
             for _ in 0..8 {
@@ -103,7 +144,14 @@ fn the_notch_is_written_as_pictures() {
             for (_, style, palette, glass) in looks() {
                 let notch = staged(&device, (style, catalog), stage);
                 for request in notch.icon_requests(scale) {
-                    device.upload_image(request.key, &icon(request.pixels, request.key)).expect("an uploaded icon");
+                    let made = match &request.of {
+                        IconOf::Thumbnail { path, .. } => match crate::platform::file_thumbnail(path.as_ref(), request.pixels) {
+                            crate::platform::IconResult::Pixels(pixels) => pixels,
+                            none => panic!("no thumbnail: {none:?}"),
+                        },
+                        _ => icon(request.pixels, request.key),
+                    };
+                    device.upload_image(request.key, &made).expect("an uploaded picture");
                 }
                 let mut bar = lent_bar(style, glass.as_ref());
                 let look = glass.as_ref().map_or(palette, |glass| glass.bar);

@@ -1,5 +1,6 @@
 //! An app's or a file's icon at an exact pixel size, from the shell's image
-//! factory, as premultiplied BGRA. Two passes: the first answers only from the
+//! factory, as premultiplied BGRA. Its framed answer above 48 px is
+//! replaced, as `framed_icon` tells it. Two passes: the first answers only from the
 //! shell's own icon cache, which is quick, and the second extracts what the
 //! first missed. A jump list item's own icon is made in `jump_lists`. A
 //! network path is never touched: one dead share would hold every icon
@@ -13,11 +14,12 @@ use windows::Win32::Graphics::Gdi::{
     DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::UI::Shell::{
-    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
+    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
 };
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
+use super::framed_icon::{UNFRAMED_SIDE, is_framed, looks_framed};
 use super::image_pixels::{ImagePixels, to_premultiplied};
 use super::jump_lists::jump_icon;
 use super::path_probe::is_network_path;
@@ -82,7 +84,24 @@ pub(in crate::platform) fn factory_icon(factory: &IShellItemImageFactory, pixels
         IconPass::Cached => SIIGBF_ICONONLY | SIIGBF_INCACHEONLY,
         IconPass::Full => SIIGBF_ICONONLY,
     };
-    let side = pixels.clamp(1, 512) as i32;
+    let side = pixels.clamp(1, 512);
+    let answer = factory_image(factory, side, flags, pass);
+    match answer {
+        IconResult::Pixels(image) if looks_framed(&image) => match factory_image(factory, UNFRAMED_SIDE, flags, pass) {
+            IconResult::Pixels(small) if is_framed(&image, &small) => {
+                small.stretched(side).map_or(IconResult::Unavailable, IconResult::Pixels)
+            }
+            // The full pass settles what the cache cannot.
+            IconResult::NotCached => IconResult::NotCached,
+            _ => IconResult::Pixels(image),
+        },
+        other => other,
+    }
+}
+
+/// What `factory` hands over for `side` pixels, as it is.
+fn factory_image(factory: &IShellItemImageFactory, side: u32, flags: SIIGBF, pass: IconPass) -> IconResult {
+    let side = side as i32;
     // SAFETY: a COM call on this thread's apartment; the bitmap it hands over
     // is freed below.
     let bitmap = unsafe { factory.GetImage(SIZE { cx: side, cy: side }, flags) };
@@ -154,4 +173,29 @@ pub(in crate::platform) fn bitmap_bytes(bitmap: HBITMAP) -> Option<(u32, u32, Ve
     }
     let bytes = pixels.flatten()?;
     Some((width as u32, height as u32, bytes))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{IconPass, IconResult, IconSource, shell_icon};
+    use crate::platform::ComApartment;
+    use crate::platform::framed_icon::looks_framed;
+
+    /// `hh.exe` ships with Windows and holds no icon above 48 px.
+    #[test]
+    fn a_program_with_no_large_icon_is_given_no_frame() {
+        let _apartment = ComApartment::enter_single_threaded();
+        let source = IconSource::Path(r"%SystemRoot%\hh.exe".to_owned());
+        for side in [49, 64, 96, 256] {
+            let IconResult::Pixels(icon) = shell_icon(&source, side, IconPass::Full) else {
+                panic!("an icon at {side}");
+            };
+            assert_eq!((icon.width(), icon.height()), (side, side));
+            assert!(!looks_framed(&icon), "{side}");
+        }
+    }
 }

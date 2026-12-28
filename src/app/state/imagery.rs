@@ -34,6 +34,7 @@ mod reask_tests;
 mod save_schedule;
 mod shell_lanes;
 mod slow_sources;
+mod thumbnail_lanes;
 mod window_icon_keys;
 #[cfg(test)]
 mod work_tests;

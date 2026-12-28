@@ -69,7 +69,9 @@ impl AppState {
                 bar_status(&self.status.shown, shows, chip, &naming)
             })
             .collect();
+        let mut heard = false;
         for (bar, status) in self.bars.iter_mut().zip(statuses) {
+            heard |= bar.bar.set_heard_volume(self.status.shown.sound.volume);
             let sound = bar.bar.set_sound(status.volume, status.device);
             if bar.bar.set_media(status.media) | sound {
                 bar.handle.invalidate_all();
@@ -77,6 +79,9 @@ impl AppState {
         }
         self.refresh_bar_connection();
         self.refresh_bar_indicators();
+        if heard {
+            self.refresh_hover_card();
+        }
         for index in 0..self.bars.len() {
             self.request_bar_images(index);
         }

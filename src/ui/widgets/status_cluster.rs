@@ -50,6 +50,9 @@ pub(in crate::ui) struct ClusterState {
     /// The output's name and kind, on a bar that writes words.
     pub(in crate::ui) device: Option<(ShownText, OutputKind)>,
     pub(in crate::ui) network: NetworkShown,
+    /// The volume as the system holds it, which the card says: a bar that
+    /// writes no words draws only the glyph's step of it.
+    pub(in crate::ui) heard: VolumeShown,
     /// Nothing is connected and no radio is on.
     pub(in crate::ui) airplane: bool,
     pub(in crate::ui) battery: Option<BatteryShown>,

@@ -9,6 +9,7 @@
 use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::os::windows::ffi::OsStringExt;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -98,6 +99,8 @@ pub struct SeenFile {
     pub presence: PathPresence,
     /// Its size, for a file.
     pub bytes: Option<u64>,
+    /// When a file was last written, in 100 ns since 1601.
+    pub written: Option<u64>,
 }
 
 /// Look at each of `paths`, taken as it is: no variable is expanded, and
@@ -132,14 +135,14 @@ fn says_not_there(error: &std::io::Error) -> bool {
 
 fn look_within(paths: Vec<PathBuf>, limit: Duration, look: impl Fn(&Path) -> SeenFile + Send + 'static) -> Vec<(PathBuf, SeenFile)> {
     let found = answers_within(paths.clone(), limit, move |path: &PathBuf| look(path));
-    let unknown = SeenFile { presence: PathPresence::Unknown, bytes: None };
+    let unknown = SeenFile { presence: PathPresence::Unknown, bytes: None, written: None };
     let found = found.into_iter().chain(std::iter::repeat(unknown));
     paths.into_iter().zip(found).collect()
 }
 
 fn look_at(path: &Path) -> SeenFile {
     let shown = path.to_string_lossy();
-    let presence = |presence| SeenFile { presence, bytes: None };
+    let presence = |presence| SeenFile { presence, bytes: None, written: None };
     if is_network_path(&shown) {
         return presence(PathPresence::Unknown);
     }
@@ -148,7 +151,7 @@ fn look_at(path: &Path) -> SeenFile {
     }
     match std::fs::metadata(path) {
         Ok(found) if found.is_dir() => presence(PathPresence::Folder),
-        Ok(found) => SeenFile { presence: PathPresence::Present, bytes: Some(found.len()) },
+        Ok(found) => SeenFile { presence: PathPresence::Present, bytes: Some(found.len()), written: Some(found.last_write_time()) },
         Err(error) if says_not_there(&error) => presence(PathPresence::Missing),
         // Something is there that says nothing of itself, or a drive that
         // does not answer.
@@ -298,7 +301,7 @@ mod tests {
             if path == Path::new("2") {
                 let _ = held.lock().unwrap().recv();
             }
-            SeenFile { presence: PathPresence::Present, bytes: Some(1) }
+            SeenFile { presence: PathPresence::Present, bytes: Some(1), written: None }
         };
         let found = look_within(["1", "2", "3"].map(PathBuf::from).to_vec(), Duration::from_secs(1), look);
         let presences: Vec<_> = found.iter().map(|(_, look)| look.presence).collect();

@@ -35,6 +35,9 @@ pub enum IconOf {
     AccountPicture { width: u32, height: u32, generation: u32 },
     /// A jump list item's own icon.
     Jump(JumpIcon),
+    /// The thumbnail of a file, as it was when last written at `written` with
+    /// `bytes` in it.
+    Thumbnail { path: String, written: u64, bytes: u64 },
 }
 
 /// A revision of a window's own icon whose image the device holds at `pixels`.
@@ -122,6 +125,12 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
         IconOf::Jump(JumpIcon::Item(bytes)) => {
             part(b"d");
             part(bytes);
+        }
+        IconOf::Thumbnail { path, written, bytes } => {
+            part(b"t");
+            part(&written.to_le_bytes());
+            part(&bytes.to_le_bytes());
+            part(&text(path));
         }
     }
     part(&pixels.to_le_bytes());

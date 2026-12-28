@@ -107,7 +107,7 @@ fn a_list_that_could_not_be_read_is_read_again_as_the_card_opens_and_shows_once_
 #[test]
 fn a_look_dims_only_what_is_certainly_gone_and_asks_for_no_icon_where_nothing_answers() {
     let file = ShelfFile { path: PathBuf::from("C:\\a\\Plan.pdf"), added: Some(0), own_copy: false };
-    let slot = |presence, bytes| slot_of(&file, Some(SeenFile { presence, bytes }), (120, 0), Catalog::english());
+    let slot = |presence, bytes| slot_of(&file, Some(SeenFile { presence, bytes, written: Some(5) }), (120, 0), Catalog::english());
     let there = slot(PathPresence::Present, Some(2048));
     assert_eq!((there.gone, there.detail[0].as_str()), (false, "2 KB, 2 min ago"));
     assert_eq!(there.icon, Some(IconOf::Path("C:\\a\\Plan.pdf".to_owned())));

@@ -1,5 +1,6 @@
 //! What is on the shelf, as it shows: the record (`saving` holds it), what a
-//! look at each file found, and the icons of those that are there. The looks
+//! look at each file found, and the icons and thumbnails of those that are
+//! there. The looks
 //! run on the reads worker, for a while at most, and never touch a network
 //! path: a file nothing answered for is shown as it is on the shelf, with no
 //! icon.
@@ -94,7 +95,9 @@ pub(super) fn slot_of(file: &ShelfFile, seen: Option<SeenFile>, clock: (i64, i64
         drive_absent: presence == PathPresence::DriveUnavailable,
     };
     let answers = matches!(presence, PathPresence::Present | PathPresence::Folder);
+    let version = seen.filter(|_| presence == PathPresence::Present).and_then(|seen| Some((seen.written?, seen.bytes?)));
     ShelfSlot {
+        thumbnail: version.map(|(written, bytes)| IconOf::Thumbnail { path: file.path.to_string_lossy().into_owned(), written, bytes }),
         name: shown_name(&file.path),
         detail: shelf_detail(facts, clock, catalog),
         gone: facts.missing || facts.drive_absent,
@@ -189,7 +192,7 @@ impl AppState {
             instance.notch.show(&content, (catalog, &measure), Instant::now());
         }
         self.draw_notch_now();
-        self.request_shelf_icons();
+        self.follow_shelf_images();
     }
 
     /// Ask what became of each file on the shelf, and first, as no disk holds
@@ -211,13 +214,6 @@ impl AppState {
         self.shelf.seen = seen;
         if self.shelf_card_open() {
             self.show_shelf();
-        }
-    }
-
-    pub(super) fn request_shelf_icons(&mut self) {
-        let wanted = self.shelf.notch.as_ref().map(|instance| instance.notch.icon_requests(DpiScale::from_dots_per_inch(instance.dpi)));
-        if let Some(wanted) = wanted.filter(|wanted| !wanted.is_empty()) {
-            self.request_icons(wanted);
         }
     }
 

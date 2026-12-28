@@ -80,6 +80,11 @@ impl Bar {
         self.spec.shows(crate::config::BarModule::QuickSettings)
     }
 
+    /// The volume the cluster's card says; whether it changed.
+    pub fn set_heard_volume(&mut self, volume: VolumeShown) -> bool {
+        std::mem::replace(&mut self.status.cluster.borrow_mut().heard, volume) != volume
+    }
+
     /// The network, whether no radio is on, and the battery, as the cluster
     /// draws them.
     pub fn set_connection(&mut self, network: NetworkShown, airplane: bool, battery: Option<BatteryShown>) -> bool {

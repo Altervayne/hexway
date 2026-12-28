@@ -1,12 +1,12 @@
-//! The imagery workers as the UI thread holds them: two shell lanes for
-//! icons and pictures (`shell_lanes`), and one plain worker that reads the
-//! Windows account, the names programs give themselves and whether the quick
-//! ring's files are there, in order, so a read never waits behind a slow
-//! icon and never holds one up. An icon the icon pack keeps is looked up
-//! there before it is queued for the lanes (`pack_route`); the pack's worker is the supervisor's to stop. A third
-//! lane, opened late, checks icons drawn from the pack against their sources
-//! and serves the jobs of sources noted as slow (`recheck`). All of them
-//! wake the host, which outlives them, and stop with the others at quit.
+//! The imagery workers as the UI thread holds them: two shell lanes for icons
+//! and pictures and two for file thumbnails (`thumbnail_lanes`), and one plain
+//! worker that reads the Windows account, the names programs give themselves and
+//! whether the quick ring's files are there, in order, so a read never waits
+//! behind a slow icon and never holds one up. An icon the icon pack keeps is
+//! looked up there before it is queued for the lanes (`pack_route`); the pack's
+//! worker is the supervisor's to stop. A recheck lane, opened late, checks icons
+//! drawn from the pack against their sources and serves the jobs of sources noted
+//! as slow (`recheck`). All wake the host, which outlives them, and stop at quit.
 
 // -- Std Imports --
 use std::sync::{Arc, PoisonError};
@@ -22,7 +22,7 @@ use super::icon_cache_worker::{CacheSenses, spawn_icon_cache};
 use super::job_queue::Priority;
 use super::pack_route::PackRoute;
 use super::recheck::{RECHECK_NAME, RecheckLane, RecheckReach, is_slow_source, spawn_recheck_lane};
-use super::shell_lanes::ShellLanes;
+use super::thumbnail_lanes::Lanes;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, STOP_DEADLINE, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::session_end::SessionEndWork;
 use crate::config::{PackEnvironment, icon_pack_path};
@@ -37,7 +37,7 @@ const READS_NAME: &str = "reads";
 
 /// The imagery workers and the queues they answer through.
 pub(in crate::app) struct ImageryWorker {
-    lanes: ShellLanes,
+    lanes: Lanes,
     reads: RequestWorker<ImageryJob>,
     read_outcomes: OutcomeQueue<ImageryOutcome>,
     /// Answers given on the UI thread, without a worker.
@@ -74,7 +74,7 @@ impl AppState {
             }
             None => None,
         };
-        let lanes = ShellLanes::spawn(&LANE_NAMES, notify, |name| traced(name, serve)).map_err(crate::app::Error::from)?;
+        let lanes = Lanes::spawn(&LANE_NAMES, notify, |name| traced(name, serve)).map_err(crate::app::Error::from)?;
         let read_outcomes = outcome_queue();
         // In order, each answer as it comes: the account is not held behind
         // a long read of the programs.
@@ -148,9 +148,9 @@ impl ImageryWorker {
     /// Imagery workers of their parts, for a test: no host is woken, and the
     /// recheck lane never starts.
     #[cfg(test)]
-    pub(in crate::app::state) fn of_parts(lanes: ShellLanes, reads: RequestWorker<ImageryJob>, read_outcomes: OutcomeQueue<ImageryOutcome>, pack: PackRoute) -> ImageryWorker {
+    pub(in crate::app::state) fn of_parts(lanes: super::shell_lanes::ShellLanes, reads: RequestWorker<ImageryJob>, read_outcomes: OutcomeQueue<ImageryOutcome>, pack: PackRoute) -> ImageryWorker {
         let recheck = RecheckLane::unstarted();
-        ImageryWorker { lanes, reads, read_outcomes, settled: Vec::new(), pack, recheck, host: None, wake_at: None }
+        ImageryWorker { lanes: Lanes::beside(lanes), reads, read_outcomes, settled: Vec::new(), pack, recheck, host: None, wake_at: None }
     }
 
     /// Let the rechecks `reach` allows go out on the recheck lane.

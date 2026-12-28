@@ -38,7 +38,7 @@ impl Desk {
     }
 
     fn open(&mut self, files: usize) {
-        let slot = ShelfSlot { name: "a.txt".to_owned(), detail: vec![String::new()], gone: false, away: false, folder: false, icon: None };
+        let slot = ShelfSlot { name: "a.txt".to_owned(), detail: vec![String::new()], gone: false, away: false, folder: false, icon: None, thumbnail: None };
         let content = ShelfContent { slots: vec![slot; files], notice: None };
         self.notch.open(&content, (Catalog::english(), &self.device.text_core().measure_context()), self.now);
     }

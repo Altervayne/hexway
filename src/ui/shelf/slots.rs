@@ -27,6 +27,7 @@ const REMOVE: (f32, f32) = (5.0, 22.0);
 const REMOVE_GLYPH: f32 = 12.0;
 pub(super) const SLOT_ROUND: f32 = 10.0;
 const REMOVE_ROUND: f32 = 6.0;
+const THUMBNAIL_ROUND: f32 = 4.0;
 /// How strong the picture of a file that is gone is drawn.
 const GONE: f32 = 0.45;
 /// And how strong all of a slot is while its file is dragged away.
@@ -48,6 +49,9 @@ pub struct ShelfSlot {
     pub folder: bool,
     /// Its icon, once something answers there.
     pub icon: Option<IconOf>,
+    /// The thumbnail to ask for, for a file; it takes the icon's place once
+    /// it is here.
+    pub thumbnail: Option<IconOf>,
 }
 
 /// A slot laid out: its words measured once.
@@ -69,9 +73,12 @@ impl Slot {
 
     /// What to ask of the workers for its icon.
     pub(super) fn icon_request(&self, scale: DpiScale) -> Option<IconRequest> {
-        let of = self.shown.icon.clone()?;
-        let pixels = scale.logical_to_physical(FACE) as u32;
-        Some(IconRequest { key: icon_key(&of, pixels), of, pixels })
+        face_request(self.shown.icon.as_ref()?, scale)
+    }
+
+    /// And for its thumbnail.
+    pub(super) fn thumbnail_request(&self, scale: DpiScale) -> Option<IconRequest> {
+        face_request(self.shown.thumbnail.as_ref()?, scale)
     }
 
     /// Draw it in `bounds`, `lit` with the pointer or the keyboard on it,
@@ -106,11 +113,16 @@ impl Slot {
         Ok(())
     }
 
-    /// Its icon, or until one comes and where none will, what kind of thing it
-    /// is.
+    /// Its thumbnail; until one comes and where none will, its icon, and
+    /// without that what kind of thing it is.
     fn draw_face(&self, context: &mut RenderContext<'_>, bounds: LogicalRect, ink: &CardInk<'_>, strength: f32) -> Result<(), RenderError> {
         let left = (bounds.left + bounds.right - FACE) / 2.0;
         let face = LogicalRect { left, top: bounds.top + FACE_FOOT - FACE, right: left + FACE, bottom: bounds.top + FACE_FOOT };
+        if let Some(request) = self.thumbnail_request(context.dpi_scale())
+            && draw_thumbnail(context, request.key, face, ink, strength)?
+        {
+            return Ok(());
+        }
         if let Some(request) = self.icon_request(context.dpi_scale())
             && context.draw_image(request.key, face, strength * ink.shown)?
         {
@@ -120,6 +132,31 @@ impl Slot {
         let colour = ink.quiet.with_alpha(ink.quiet.alpha * strength);
         context.stroke_glyph(glyph, within(face, FACE - 8.0), colour, GlyphFinish::Round)
     }
+}
+
+fn face_request(of: &IconOf, scale: DpiScale) -> Option<IconRequest> {
+    let pixels = scale.logical_to_physical(FACE) as u32;
+    Some(IconRequest { key: icon_key(of, pixels), of: of.clone(), pixels })
+}
+
+/// Draw the thumbnail under `key` in the middle of `face`, in its own
+/// proportions, its corners as the skin has them, on a faint plate that shows
+/// through its clear parts and inside an edge that sets it off a ground of its
+/// own colour. Returns false, and draws nothing, when it is not here.
+fn draw_thumbnail(context: &mut RenderContext<'_>, key: u64, face: LogicalRect, ink: &CardInk<'_>, strength: f32) -> Result<bool, RenderError> {
+    let Some((width, height)) = context.image_size(key) else {
+        return Ok(false);
+    };
+    let scale = context.dpi_scale();
+    let pixel = scale.device_pixel();
+    let (width, height) = (width as f32 * pixel, height as f32 * pixel);
+    let left = scale.snap((face.left + face.right - width) / 2.0);
+    let top = scale.snap((face.top + face.bottom - height) / 2.0);
+    let bounds = LogicalRect { left, top, right: left + width, bottom: top + height };
+    ink.fill_plate(context, bounds, THUMBNAIL_ROUND, false)?;
+    context.fill_shape_with_image(&ink.shape(bounds, THUMBNAIL_ROUND), key, strength * ink.shown)?;
+    ink.outline(context, bounds, THUMBNAIL_ROUND)?;
+    Ok(true)
 }
 
 /// A box `side` wide in the middle of `bounds`.

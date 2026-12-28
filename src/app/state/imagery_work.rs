@@ -4,7 +4,7 @@
 //! window, under a short timeout), a tray icon, an app's overlay icon or a
 //! thumbnail toolbar button's icon from the tray's own copy, a tile's own
 //! picture decoded for the exact box it fills, a media session's art decoded
-//! from memory for its box, the Windows account (its name, policies and
+//! from memory for its box, a file's thumbnail, the Windows account (its name, policies and
 //! power offer, and its picture for the avatar), the names programs give
 //! themselves, whether files are there, and a picked picture imported into the images folder (caps
 //! checked, shrunk, encoded as PNG, then written once under its content
@@ -24,7 +24,7 @@ use crate::config::{expand_environment_variables, image_file, store_image};
 use crate::jump::JumpIcon;
 use crate::platform::{
     ForeignWindow, IconPass, IconResult, IconSource, PathPresence, PictureFit, SeenFile, decode_art, decode_picture,
-    import_picture, is_dangerous_ending, is_network_path, look_at_files, probe_path, read_account_picture, shell_icon, window_icon,
+    file_thumbnail, import_picture, is_dangerous_ending, is_network_path, look_at_files, probe_path, read_account_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
@@ -40,6 +40,8 @@ pub(in crate::app) enum ImageryWork {
         /// network path, the app has no icon, as a path there has none.
         link_target: Option<String>,
     },
+    /// The thumbnail of the file at `path`, for a square box of `pixels`.
+    Thumbnail { path: PathBuf, pixels: u32 },
     /// A window's own icon.
     WindowIcon { window: ForeignWindow, pixels: u32 },
     /// A stored picture, for a box of exactly this many pixels.
@@ -127,6 +129,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Some(target) if behind_network(target) => IconResult::Unavailable,
             _ => shell_icon(source, *pixels, *pass),
         }),
+        ImageryWork::Thumbnail { path, pixels } => ImageryResult::Pixels(file_thumbnail(path, *pixels)),
         ImageryWork::WindowIcon { window, pixels } => ImageryResult::Pixels(window_icon(*window, *pixels)),
         ImageryWork::Picture { path, size, fit } => {
             ImageryResult::Pixels(match decode_picture(path, *size, *fit) {
@@ -231,6 +234,7 @@ pub(in crate::app) fn work_of(
             let pass = if matches!(icon, JumpIcon::Location { .. }) { IconPass::Full } else { IconPass::Cached };
             ImageryWork::Icon { source: IconSource::Jump(icon.clone()), pixels, pass, link_target: None }
         }
+        IconOf::Thumbnail { path, .. } => ImageryWork::Thumbnail { path: PathBuf::from(path), pixels },
     })
 }
 

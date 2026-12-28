@@ -35,7 +35,7 @@ impl<'a> CardInk<'a> {
         if self.skin.console { GlyphFinish::Square } else { GlyphFinish::Round }
     }
 
-    fn shape(&self, bounds: LogicalRect, radius: f32) -> Shape {
+    pub(super) fn shape(&self, bounds: LogicalRect, radius: f32) -> Shape {
         if self.skin.console { Shape::Rect(bounds) } else { Shape::RoundedRect { bounds, radius } }
     }
 

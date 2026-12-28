@@ -71,6 +71,8 @@ pub(super) fn describe(work: &ImageryWork) -> Described {
             (kind, Some(*pass), *pixels, Some(source.clone()))
         }
         ImageryWork::WindowIcon { pixels, .. } => (Kind::WindowIcon, None, *pixels, None),
+        // No source: a thumbnail's file is not named.
+        ImageryWork::Thumbnail { pixels, .. } => (Kind::Picture, None, *pixels, None),
         ImageryWork::Picture { size, .. } | ImageryWork::AccountPicture { size } => (Kind::Picture, None, size.0, None),
         ImageryWork::Art { pixels, .. } => (Kind::Picture, None, *pixels, None),
         ImageryWork::TrayPicture { pixels, .. } => (Kind::Tray, None, *pixels, None),

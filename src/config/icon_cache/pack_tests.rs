@@ -172,3 +172,13 @@ fn each_icon_is_due_a_full_check_a_week_after_its_last_one() {
     assert_eq!(pack.facts(3).map(|facts| (facts.full_check_day, facts.last_used_day)), Some((TODAY, TODAY)));
     assert_eq!(pack.due_full_check(TODAY + FULL_CHECK_DAYS), [1, 2, 3]);
 }
+
+#[test]
+fn a_pack_of_the_first_layout_is_thrown_away_whole() {
+    let scratch = ScratchDirectory::new("icon_pack_first_layout");
+    let (path, _) = three_entry_pack(&scratch);
+    let mut bytes = std::fs::read(&path).expect("the pack");
+    bytes[4..8].copy_from_slice(&1u32.to_le_bytes());
+    std::fs::write(&path, bytes).expect("written");
+    assert!(read_all(&path).1.is_empty());
+}

@@ -27,6 +27,7 @@ mod saving;
 mod stand;
 #[cfg(test)]
 mod stand_tests;
+mod thumbnails;
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -89,6 +90,7 @@ pub(super) struct ShelfSide {
     /// The card shows what was dropped, and has not taken the front.
     unfocused: bool,
     dragged: DraggedFile,
+    thumbnails: thumbnails::Thumbnails,
 }
 
 /// The notch's window and what it draws. Field order is drop order: the

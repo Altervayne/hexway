@@ -79,7 +79,7 @@ pub(super) fn receiving(device: &RenderDevice, mut notch: ShelfNotch, catalog: &
 
 /// Four files, one of them gone.
 pub(super) fn four() -> ShelfContent {
-    let slot = |index| ShelfSlot { name: format!("file {index}.txt"), detail: vec!["12 KB".to_owned()], gone: index == 2, away: false, folder: false, icon: None };
+    let slot = |index| ShelfSlot { name: format!("file {index}.txt"), detail: vec!["12 KB".to_owned()], gone: index == 2, away: false, folder: false, icon: None, thumbnail: None };
     ShelfContent { slots: (0..4).map(slot).collect(), notice: None }
 }
 

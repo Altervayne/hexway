@@ -3,11 +3,13 @@
 
 // -- Crate Imports --
 use super::{BarChange, BarSpec, classify_bar_change, shown_icons};
+use super::super::bar_reservation::band_on;
 use crate::config::{
     BarAlignment, BarForm, BarLineup, BarModule, BarModules, BarPart, BarStyle, BarWidth, CentredMediaPlace, Details,
     DockEdge, MediaPlace, StatusIcon, StatusIcons, WindowScope,
 };
-use crate::render::SurfaceOpacity;
+use crate::platform::{ScreenRectangle, window_over};
+use crate::render::{DpiScale, SurfaceOpacity};
 
 fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
     BarSpec {
@@ -113,4 +115,24 @@ fn a_form_sets_its_surface_opacity() {
         spec(DockEdge::Top, BarForm::Islands, 48.0).opacity(),
         SurfaceOpacity::Translucent
     );
+}
+
+#[test]
+fn a_top_bar_beside_a_dock_reserves_one_pixel_less_than_it_draws_at_every_scale() {
+    let screen = ScreenRectangle { left: -1920, top: 0, right: 0, bottom: 1080 };
+    for dpi in [96, 120, 144, 168, 192, 240] {
+        let drawn = DpiScale::from_dots_per_inch(dpi).logical_to_physical(32.0);
+        let top_bar = BarSpec { part: BarPart::TopBar, ..spec(DockEdge::Top, BarForm::Docked, 32.0) };
+        let (band, overhang) = band_on(&top_bar, screen, dpi);
+        assert_eq!((band.height(), overhang), (drawn - 1, 1), "{dpi}: reserved");
+        assert_eq!(window_over(top_bar.edge, band, overhang), ScreenRectangle { bottom: drawn, ..screen }, "{dpi}: drawn");
+        for form in [BarForm::Docked, BarForm::Islands] {
+            let whole = spec(DockEdge::Top, form, 32.0);
+            let (band, past) = band_on(&whole, screen, dpi);
+            assert_eq!((band.height(), past), (drawn, 0), "{dpi} {form:?}: any other bar keeps its band");
+        }
+    }
+    // The notch stands over the drawn bar, so its ground is as deep.
+    let notch = include_str!("../shelf/stand.rs");
+    assert!(notch.contains("(bar.handle, bar.dpi, bar.handle.screen_bounds())"));
 }

@@ -276,6 +276,6 @@ impl ShelfCard {
     }
 
     pub(super) fn icon_requests(&self, scale: DpiScale) -> Vec<IconRequest> {
-        self.slots.iter().filter_map(|slot| slot.icon_request(scale)).collect()
+        self.slots.iter().flat_map(|slot| [slot.icon_request(scale), slot.thumbnail_request(scale)]).flatten().collect()
     }
 }

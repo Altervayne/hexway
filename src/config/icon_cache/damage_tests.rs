@@ -126,7 +126,7 @@ fn a_bad_header_reads_as_an_empty_pack() {
     let whole = std::fs::read(&path).unwrap();
     let damage: [(usize, &[u8]); 5] = [
         (0, b"HXIX"),
-        (4, &2_u32.to_le_bytes()),
+        (4, &3_u32.to_le_bytes()),
         (12, &7_u32.to_le_bytes()),
         (16, &4_000_u32.to_le_bytes()),
         (16, &u32::MAX.to_le_bytes()),

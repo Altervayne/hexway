@@ -10,7 +10,7 @@
 /// The first four bytes of every pack.
 pub(super) const MAGIC: [u8; 4] = *b"HXIC";
 /// The layout this build reads and writes. Any other version is discarded.
-pub(super) const FORMAT_VERSION: u32 = 1;
+pub(super) const FORMAT_VERSION: u32 = 2;
 pub(super) const HEADER_BYTES: u64 = 20;
 pub(super) const HEAD_BYTES: u64 = 72;
 /// The head bytes the checksum covers: all but the checksum itself.

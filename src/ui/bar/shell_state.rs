@@ -145,7 +145,7 @@ impl Bar {
                 let icons = self.spec.status_icons;
                 let network = icons.contains(StatusIcon::Network).then_some((&cluster.network, cluster.airplane));
                 let device = cluster.device.as_ref().map(|(name, _)| name);
-                let volume = icons.contains(StatusIcon::Volume).then_some((cluster.volume, device));
+                let volume = icons.contains(StatusIcon::Volume).then_some((cluster.heard, device));
                 let battery = cluster.battery.as_ref().filter(|_| icons.contains(StatusIcon::Battery));
                 cluster_card(network, volume, battery, catalog)
             }
@@ -201,6 +201,29 @@ mod tests {
     }
 
     const OVER: Option<WidgetPath> = Some(WidgetPath { zone: Zone::End, index: 0, item: 0 });
+
+    #[test]
+    fn the_cluster_card_says_the_volume_the_system_holds_not_the_glyph_s_step() {
+        use crate::ui::hover_card::CardTarget;
+        use crate::ui::status::VolumeShown;
+        let mut bar = bar();
+        let card = |bar: &Bar| bar.card_content(CardTarget::QuickSettings).map(|card| card.lines).unwrap_or_default();
+        // The glyph of a level of 57 draws the step 34.
+        bar.set_sound(VolumeShown::Level { level: 34, muted: false }, None);
+        assert!(bar.set_heard_volume(VolumeShown::Level { level: 57, muted: false }));
+        assert!(card(&bar).contains(&"Volume: 57%".to_owned()), "{:?}", card(&bar));
+        assert!(!bar.set_heard_volume(VolumeShown::Level { level: 57, muted: false }), "nothing changed");
+        assert!(bar.set_heard_volume(VolumeShown::Level { level: 58, muted: false }), "within the step");
+        assert!(card(&bar).contains(&"Volume: 58%".to_owned()));
+        bar.set_heard_volume(VolumeShown::Level { level: 58, muted: true });
+        assert!(card(&bar).contains(&"Volume: muted".to_owned()));
+        bar.set_heard_volume(VolumeShown::NoOutput);
+        assert!(card(&bar).contains(&"No audio output".to_owned()));
+        // Every bar is handed it, and a card that is up is drawn again.
+        let handed = include_str!("../../app/state/status/status_view.rs");
+        assert!(handed.contains("heard |= bar.bar.set_heard_volume(self.status.shown.sound.volume);"));
+        assert!(handed.contains("self.refresh_hover_card();"));
+    }
 
     #[test]
     fn a_new_set_of_indicators_waits_while_the_pointer_is_over_the_bar_and_lands_once_it_leaves() {

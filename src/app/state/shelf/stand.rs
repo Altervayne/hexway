@@ -13,7 +13,7 @@ use crate::platform::{PhysicalSize, ScreenRectangle};
 use crate::render::{DpiScale, LogicalSize};
 use crate::ui::ShelfNotch;
 
-/// The notch's window over the bar's `band` at `dpi`: from the same corner, as
+/// The notch's window over the bar's window `band` at `dpi`: from the same corner, as
 /// wide, and as far down as the notch hangs.
 pub(super) fn notch_placement(band: ScreenRectangle, dpi: u32) -> ScreenRectangle {
     let height = DpiScale::from_dots_per_inch(dpi).logical_to_physical(ShelfNotch::window_height());
@@ -44,7 +44,8 @@ impl AppState {
             return self.drop_notch();
         };
         let bar = &self.bars[index];
-        let (handle, dpi, band) = (bar.handle, bar.dpi, bar.band());
+        // Over all the bar draws, which may be more than it reserves.
+        let (handle, dpi, band) = (bar.handle, bar.dpi, bar.handle.screen_bounds());
         let console = bar.spec.ui_spec().aesthetic == BarStyle::Console;
         let placed = notch_placement(band, dpi);
         if self.shelf.notch.is_none() {
@@ -91,6 +92,7 @@ impl AppState {
         self.stop_shelf_drag();
         self.lend_ground(None);
         self.shelf.notch = None;
+        self.free_shelf_thumbnails();
     }
 
     /// The bar went into the band, or aside for a fullscreen app: the notch
