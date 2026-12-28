@@ -1,16 +1,15 @@
-Hexway - Release 1.4.1
+Hexway - Release 1.4.2
 
-# What's New
-
-- The files shelf shows thumbnails, for images and for every other file Windows can preview.
-  - A file with no preview keeps its icon.
-  - Hexway keeps thumbnails in memory only, and never downloads a cloud file to make one.
+If this update stops with "Windows blocked the update", quit Hexway, open it again from the Start menu, then update. This version fixes the cause, so later updates should not need it.
 
 # What's Improved
 
-- The top bar takes one pixel less of the screen from your windows, and looks as thick as before.
+- Thumbnails on the shelf are much larger, so you can tell one picture from another.
+- The shelf grows downwards in rows of up to six files, instead of one long row to scroll sideways.
 
 # What's Fixed
 
-- Icons that exist only in small sizes no longer shrink inside a thin square when the dock grows them.
-- The volume in the tooltip over the network and volume buttons is now the real one, and follows changes while it is up.
+- An update no longer stops with "Windows blocked the update" when Hexway was started by Windows at sign-in.
+- After an update, Hexway hides the Windows taskbar again by itself.
+- Hexway tries again when the Windows taskbar is still coming back as it starts, for example right after you quit it.
+- When Windows refuses to start an update, Hexway says what to do and keeps the reason in update.log.

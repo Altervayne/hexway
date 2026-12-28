@@ -3,8 +3,8 @@
  * After a change: node scripts/site/build.js
  */
 module.exports = {
-  /** The version the download holds, such as '1.4.1'. */
-  version: '1.4.1',
+  /** The version the download holds, such as '1.4.2'. */
+  version: '1.4.2',
   /** The full address the setup file is downloaded from. */
   download: 'https://github.com/Altervayne/hexway/releases/latest',
   /** The full address of the source code. */
