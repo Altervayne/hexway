@@ -6,12 +6,13 @@
 //! player off the bar, which stores its app id (never what it plays) as one
 //! step Settings can undo, and lists it there to bring back. Hiding says why
 //! it cannot when config.ini sets the hidden players or the most are hidden
-//! already, and then does nothing.
+//! already, and then does nothing. Over the input language: Windows' language
+//! settings.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::panel_actions::{APPS_VOLUME_PAGE, SOUND_SETTINGS_PAGE, windows_page};
-use crate::app::status::player_matches;
+use crate::app::status::{player_matches, privacy_page};
 use crate::app::windows::identity::program_path;
 use crate::config::{Edit, MOST_HIDDEN_PLAYERS, SettingKey, StatusIcon};
 use crate::platform::{LaunchRequest, WindowHandle};
@@ -21,10 +22,11 @@ use crate::ui::copy::{
 };
 use crate::ui::settings_copy::{SET_IN_CONFIG, STEP_PLAYER_HIDDEN};
 use crate::locale::TextKey;
-use crate::ui::{FlyoutRow, MenuAction, ModuleKind, WindowsPage};
+use crate::ui::{FlyoutRow, IndicatorKind, MenuAction, ModuleKind, WindowsPage};
 
 /// Windows' network and internet page.
 const NETWORK_PAGE: &str = "ms-settings:network-status";
+const LANGUAGE_SETTINGS: TextKey = TextKey::new("shell.language_settings");
 
 impl AppState {
     /// The rows a status element of `kind` puts first in `bar`'s menu, one
@@ -41,6 +43,9 @@ impl AppState {
         };
         let refused = self.hiding_refused().map(|why| catalog.text(why).to_owned());
         match kind {
+            Some(ModuleKind::Indicator(IndicatorKind::Language)) => {
+                vec![row(MenuAction::LanguageSettings, catalog.text(LANGUAGE_SETTINGS).to_owned(), false)]
+            }
             Some(ModuleKind::QuickSettings) => {
                 let icons = self.bars.iter().find(|instance| instance.handle == bar).map(|instance| instance.spec.status_icons);
                 let shows = |icon| icons.is_some_and(|icons| icons.contains(icon));
@@ -87,6 +92,10 @@ impl AppState {
     pub(in crate::app::state) fn run_status_menu_choice(&mut self, choice: MenuAction, bar: WindowHandle) {
         let chip = self.bar_for(bar).and_then(|instance| instance.bar.media_shown()).map(|shown| shown.token);
         match choice {
+            MenuAction::LanguageSettings => {
+                let page = privacy_page(IndicatorKind::Language);
+                self.request_launch(page, LaunchRequest::open(page));
+            }
             MenuAction::SoundSettings => self.request_launch("Sound settings", LaunchRequest::open(SOUND_SETTINGS_PAGE)),
             MenuAction::VolumeMixer => self.request_launch("Volume mixer", LaunchRequest::open(APPS_VOLUME_PAGE)),
             MenuAction::NetworkSettings => self.request_launch("Network settings", LaunchRequest::open(NETWORK_PAGE)),

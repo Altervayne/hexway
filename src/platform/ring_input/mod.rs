@@ -1,8 +1,8 @@
 //! What the quick ring hears from outside its own window, which never has the
 //! focus: the release of its shortcut and the keys that steer it (`keys_hook`,
 //! a keyboard hook that lives only while a ring is open), and the mouse side
-//! button (`button_hook`, a mouse hook that lives only while that setting is
-//! on). The rules that decide what is taken are pure (`rules`,
+//! button or the click with keys held (`button_hook`, a mouse hook that lives
+//! only while one of those settings is on). The rules that decide what is taken are pure (`rules`,
 //! `button_rules`). What was heard waits in a queue the hook fills without a
 //! lock (`queue`), and the host is woken by `shared::HEARD`. Each hook runs on
 //! its own thread (`hook_thread`), decides in its callback and never says
@@ -17,6 +17,7 @@ mod desktop_watch;
 mod hook_thread;
 mod key_id;
 mod keys_hook;
+mod opening_keys;
 mod order;
 #[cfg(test)]
 mod probes;
@@ -32,6 +33,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::input::PhysicalPoint;
+use crate::config::MouseChord;
 
 /// A key an open ring takes from the app in front.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +56,20 @@ pub enum SideButton {
     Forward,
 }
 
+/// What the settings give the ring by the mouse: a side button, a click with
+/// keys held, both or neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RingPresses {
+    pub side: Option<SideButton>,
+    pub click: Option<MouseChord>,
+}
+
+impl RingPresses {
+    pub fn is_none(self) -> bool {
+        self == RingPresses::default()
+    }
+}
+
 /// Something heard for the ring. Positions are the pointer's on the virtual
 /// desktop, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +87,8 @@ pub enum RingInput {
     /// A press the ring does not take reached the app: the ring closes.
     OtherKey,
     ButtonDown(PhysicalPoint),
+    /// The chosen click went down, its keys held.
+    ClickDown(PhysicalPoint),
     ButtonUp(PhysicalPoint),
     /// The keys hook could not be installed or put back: no key is heard.
     Unheard,

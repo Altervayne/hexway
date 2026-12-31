@@ -34,6 +34,8 @@ mod bar_stand;
 #[cfg(test)]
 mod bar_stand_tests;
 mod calendar;
+mod chip_dock_place;
+mod chip_stack;
 mod chip_place;
 mod close_routing;
 mod colour_follow;

@@ -50,6 +50,11 @@ impl AppState {
             return false;
         }
         window.stop_timer(PICTURE_TIMER);
+        if let Some(pane) = self.settings_app.pane_of(window)
+            && let Some(instance) = self.settings_app.pane_mut(pane)
+        {
+            instance.view.ring_hold_due(std::time::Instant::now());
+        }
         window.invalidate_all();
         true
     }

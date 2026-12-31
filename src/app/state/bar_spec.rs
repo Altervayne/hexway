@@ -117,6 +117,7 @@ impl BarSpec {
             start_search: self.start_search,
             show_desktop: self.show_desktop,
             reserved_middle: self.part == BarPart::TopBar && self.is_main,
+            language_pair: false,
         }
     }
 

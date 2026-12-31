@@ -3,8 +3,8 @@
 //! seam under the logo. On a centred bar Start opens centred on the bar
 //! instead, so its tiles stay in one place as windows come and go, and slides
 //! along just far enough to keep the logo a seam's length inside its edge. From a
-//! dock it begins at the plate's own start, standing off the plate, and from a
-//! top bar's corner it stands off the band at the bar's start.
+//! dock it stands off the plate, centred on the plate's row by the same rule.
+//! From a top bar's corner it stands off the band at the bar's start.
 
 // -- Crate Imports --
 use super::Bar;
@@ -46,6 +46,25 @@ impl Bar {
             .find(|element| element.kind == ModuleKind::StartButton)?
             .path;
         self.start_anchor_for(path, start_width)
+    }
+
+    /// Where what stands in Start's place opens, a panel or a chip `width` of
+    /// this bar's DIPs long: as Start does, except on a dock, where it begins
+    /// at the plate's own start. Only Start is centred there.
+    pub fn panel_anchor_for(&self, width: f32) -> Option<StartAnchor> {
+        let mut anchor = self.start_button_anchor_for(width)?;
+        let plate = self.layout.dock_plate().filter(|_| self.spec.is_dock());
+        if let Some((plate, _)) = plate {
+            let button = self.start_menu_button()?;
+            (anchor.rect.left, anchor.rect.right) = (self.row_ends(plate).0, button.right);
+        }
+        Some(anchor)
+    }
+
+    /// The Start button as drawn, from the last frame.
+    fn start_menu_button(&self) -> Option<LogicalRect> {
+        let button = self.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton)?;
+        Some(button.visual)
     }
 
     /// Whether `position` is on the Start button, from the last frame.
@@ -102,12 +121,17 @@ impl Bar {
             .iter()
             .find(|element| element.path == path)?;
         let container = self.layout.containers.get(element.container)?;
-        // Along the dock Start begins where the floating plate does, and
-        // any other surface stands over its own button.
+        // Start is centred on the dock's row, read at rest so a grown icon
+        // moves nothing; any other surface stands over its own button.
         if let ContainerKind::DockPlate(_) = container.kind {
-            let plate = container.bounds;
-            let left = if element.kind == ModuleKind::StartButton { self.row_ends(plate).0 } else { element.visual.left };
-            let rect = LogicalRect { left, top: plate.top - START_ISLAND_GAP, right: element.visual.right, bottom: plate.bottom };
+            let (plate, visual) = (container.bounds, element.visual);
+            let mut rect = LogicalRect { left: visual.left, top: plate.top - START_ISLAND_GAP, right: visual.right, bottom: plate.bottom };
+            if element.kind == ModuleKind::StartButton {
+                let (start, end) = self.row_ends(plate);
+                let logo = (visual.left + visual.right) / 2.0;
+                rect.left = start + centred_start_left(end - start, start_width, logo - start);
+                rect.right = rect.left + (visual.right - start);
+            }
             return Some(StartAnchor { rect, seam_center: None });
         }
         // In a top bar's corner Start stands off the band at the bar's own start,

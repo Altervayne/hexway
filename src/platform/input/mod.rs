@@ -158,6 +158,7 @@ pub enum Key {
     Tab,
     Backspace,
     Delete,
+    Insert,
     F2,
     /// F3: find.
     F3,

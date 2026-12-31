@@ -24,6 +24,12 @@ fn watch_line(names: &[&str]) -> Option<String> {
     })
 }
 
+/// Whether a sync moves the chips and notices: the run chip comes, goes or,
+/// shown, says something else.
+fn restacks(shows: bool, was_shown: bool, changed: bool) -> bool {
+    shows != was_shown || shows && changed
+}
+
 /// What keeps the run in its cell or brings the run chip out.
 #[derive(Clone, Copy)]
 struct RunSeen {
@@ -88,8 +94,16 @@ impl AppState {
         }
     }
 
+    /// Stand the chips and notices again, where a sync of the run chip moves
+    /// them.
+    pub(super) fn restand_for_run(&mut self, shows: bool, was_shown: bool, changed: bool) {
+        if restacks(shows, was_shown, changed) {
+            self.stand_chips();
+        }
+    }
+
     /// Whether the run shows in its top bar cell alone.
-    pub(super) fn run_stands_in_bar(&self) -> bool {
+    pub(in crate::app::state) fn run_stands_in_bar(&self) -> bool {
         let run = self.runs.runner.editor_run(self.catalog());
         let view = self.runs.runner.chip_view(std::time::Instant::now());
         let home = self.chip_bar();
@@ -133,7 +147,7 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{RunSeen, watch_line};
+    use super::{RunSeen, restacks, watch_line};
 
     #[test]
     fn the_run_chip_comes_out_when_its_cell_cannot_stand_for_it() {
@@ -148,6 +162,18 @@ mod tests {
         ] {
             assert!(!out.stands_in_bar());
         }
+    }
+
+    #[test]
+    fn the_notices_move_only_when_the_run_chip_comes_goes_or_says_something_else() {
+        assert!(!restacks(false, false, false) && !restacks(false, false, true), "no chip, then no chip");
+        assert!(!restacks(true, true, false), "the same chip");
+        assert!(restacks(true, false, false) && restacks(false, true, false) && restacks(true, true, true));
+        let source = include_str!("../run_chip.rs");
+        let sync = source.split_once("fn sync_run_chip(").expect("there").1;
+        let sync = sync.split_once("fn place_and_draw_chip(").expect("there").0;
+        assert!(!sync.contains("self.stand_chips();"), "neither goes unasked");
+        assert_eq!(sync.matches("self.restand_for_run(").count(), 2);
     }
 
     #[test]

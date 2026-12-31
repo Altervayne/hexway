@@ -58,6 +58,7 @@ impl LayerPainter for SettingsPainter<'_> {
             view.draw_content_landing(context, palette)?;
             view.draw_status(context, palette, regions.status)?;
             view.draw_ring_sheet(context, palette)?;
+            view.draw_ring_carried(context, palette)?;
         }
         view.draw_text_menu(context, palette)
     }

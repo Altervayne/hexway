@@ -42,6 +42,11 @@ pub struct LanguageShown {
     pub letters: ShownText,
     /// Its name in Windows' display language.
     pub name: ShownText,
+    /// The keyboard layout's name; empty when it is not known.
+    pub layout: ShownText,
+    /// What names the keyboard under the letters, such as "US", while two
+    /// installed layouts share a language.
+    pub keyboard: Option<ShownText>,
 }
 
 /// Every indicator that shows now.
@@ -49,7 +54,7 @@ pub struct LanguageShown {
 pub struct IndicatorsShown {
     /// The devices in use, in the indicators' order.
     pub in_use: Vec<InUseShown>,
-    /// The language, while two or more input languages are installed.
+    /// The language, while two or more keyboard layouts are installed.
     pub language: Option<LanguageShown>,
 }
 

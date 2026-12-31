@@ -74,6 +74,7 @@ impl SettingsView {
     /// written; a slider hands back the colours as they are.
     fn cancel_drags(&mut self) -> Option<SettingsOutcome> {
         self.band.drag = None;
+        self.ring_drag_cancel();
         self.pressed = None;
         let _ = self.crop_cancel();
         self.seed_cancel()

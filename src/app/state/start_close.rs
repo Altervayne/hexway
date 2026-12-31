@@ -152,6 +152,8 @@ impl AppState {
             self.note_render_failure("Start hide failed", &error);
         }
         self.start.visible = false;
+        // A message moved clear of Start comes back over the dock.
+        self.stand_chips();
         self.start.over_exclusive = false;
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);

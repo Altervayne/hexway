@@ -123,7 +123,7 @@ impl SettingsView {
         Some(match control {
             Control::Switch | Control::Checkbox => Target::Toggle(row),
             Control::Pictures(_) if row == RowId::Preset => Target::Segment(row, preset_stop(&self.model)),
-            Control::Pictures(_) | Control::PictureKeys(_) | Control::Segmented(_) | Control::AccountLayouts | Control::DockRooms => Target::Segment(row, self.chosen(row).unwrap_or(0)),
+            Control::Pictures(_) | Control::PictureKeys(_) | Control::Segmented(_) | Control::Toggles(_) | Control::AccountLayouts | Control::DockRooms => Target::Segment(row, self.chosen(row).unwrap_or(0)),
             Control::Button(_) | Control::Confirm(_) | Control::Door(_) => Target::Button(row),
             Control::Hotkey => Target::HotkeyChange(row),
             Control::HexField | Control::TextField => Target::Field(row),

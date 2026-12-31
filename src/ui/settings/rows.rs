@@ -26,6 +26,8 @@ use crate::locale::TextKey;
 pub(in crate::ui) enum Control {
     /// One of these labels.
     Segmented(&'static [TextKey]),
+    /// The same track, each of its labels on or off on its own.
+    Toggles(&'static [TextKey]),
     Switch,
     Checkbox,
     /// The curated accents, then Custom.
@@ -100,7 +102,7 @@ impl Control {
     /// The words of its choices, for a control whose choices the table names.
     pub(in crate::ui) fn labels(self) -> Option<&'static [TextKey]> {
         match self {
-            Control::Segmented(labels) | Control::Radio(labels) | Control::Pictures(labels) | Control::PictureKeys(labels) => Some(labels),
+            Control::Segmented(labels) | Control::Toggles(labels) | Control::Radio(labels) | Control::Pictures(labels) | Control::PictureKeys(labels) => Some(labels),
             _ => None,
         }
     }

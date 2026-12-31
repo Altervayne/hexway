@@ -25,7 +25,7 @@ impl IdSource for Counting {
 
 const HEAD: &str = "[export]\nschema = 1\nparts = look, bar, start, commands, keyboard\n";
 
-const THEIRS: &str = "[quick_ring]\nside_button = back\nsize = large\n\
+const THEIRS: &str = "[quick_ring]\nside_button = back\nmouse_click = alt+right\nsize = large\n\
     [command.c]\nkind = search\nname = Find\nquery = x\n\
     [routine.r]\nname = Morning\n[routine_step.r.s]\norder = 1\nkind = command\ntarget = command.c\n\
     [ring_item.a]\nslot = 2\nname = Capture\n\
@@ -88,7 +88,7 @@ fn left(plan: &ImportPlan, kind: fn(usize) -> LeftOut) -> usize {
 #[test]
 fn both_rings_arrive_as_they_were_with_their_commands_and_routines_renamed() {
     let text = exported(THEIRS);
-    assert!(!text.contains("side_button") && text.contains("size = large"), "{text}");
+    assert!(!text.contains("side_button") && !text.contains("mouse_click") && text.contains("size = large"), "{text}");
     // The person's own records hold the very ids the file uses.
     let mine = store_from_text("[command.c]\nkind = search\nname = Mine\nquery = y\n[routine.r]\nname = Mine too\n[hive.h]\nname = Work\n");
     let plan = planned(&mine, &text);
@@ -99,7 +99,7 @@ fn both_rings_arrive_as_they_were_with_their_commands_and_routines_renamed() {
         shown(&store_from_text(THEIRS)).iter().map(|line| line.replace(r"C:\Users\Lena", "%USERPROFILE%")).collect();
     assert_eq!(shown(&after), expected);
     assert!(after.ring().items().iter().all(|item| item.id.len() == 8), "fresh ids");
-    assert!(!after.line_texts().iter().any(|line| line.starts_with("side_button")));
+    assert!(!after.line_texts().iter().any(|line| line.starts_with("side_button") || line.starts_with("mouse_click")));
     assert_eq!(after.start().commands().len(), 2);
     // The same file again adds nothing to the ring.
     let again = planned(&after, &text);
@@ -220,6 +220,23 @@ fn a_file_without_a_ring_or_without_its_part_leaves_the_person_s_alone() {
     let plan = planned(&mine, &text);
     assert_eq!(plan.ring_items, 0);
     assert_eq!(shown(&applied(&mine, &plan)), shown(&mine));
+}
+
+#[test]
+fn free_slots_travel_with_the_items_of_both_rings() {
+    let theirs = "[quick_ring]\nsize = large\nslots = 4\n[ring_item.m]\nslot = 2\nname = More\nslots = 3\n\
+        [ring_inner.m.h]\nslot = 1\ntarget = builtin:lock\n";
+    let text = exported(theirs);
+    assert_eq!(text.matches("[quick_ring]").count(), 1, "{text}");
+    let after = applied(&store_from_text(""), &planned(&store_from_text(""), &text));
+    assert_eq!(after.ring().count(None), 4);
+    let second = after.ring().items()[0].id.clone();
+    assert_eq!(after.ring().count(Some(&second)), 3);
+    let items_alone = export_bundle(&store_from_text(theirs), &[BundlePart::Commands], &[], None, "2026-01-01").text;
+    assert!(items_alone.contains("[quick_ring]\nslots = 4\n"), "{items_alone}");
+    let older = text.replace("slots = 4\n", "").replace("slots = 3\n", "");
+    let after = applied(&store_from_text(""), &planned(&store_from_text(""), &older));
+    assert_eq!(after.ring().count(None), 2, "a file without a count ends at its last item");
 }
 
 #[test]

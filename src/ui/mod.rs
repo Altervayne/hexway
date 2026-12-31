@@ -44,7 +44,7 @@ pub use bar::{
 };
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, InputOutcome, KeyMove, MemberRow, MergeDrop, MergeTarget, ModuleKind,
-    Magnify, PointerEvent, PointerPlace, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
+    DOCK_REACH, Magnify, PointerEvent, PointerPlace, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 #[cfg(test)]
@@ -59,7 +59,7 @@ pub use popups::{
 };
 pub(crate) use ring::{
     RingFace, RingIcon, RingStage, RingView, choose_ring_items, draw_quick_ring, draw_ring_icon, icon_requests as ring_icon_requests,
-    ring_back, ring_empty_word, ring_face, ring_form, second_ring_face,
+    RingMarks, action_logo, draw_cell_alone, draw_marked_ring, ring_back, ring_face, ring_form, second_ring_face,
 };
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
@@ -101,7 +101,7 @@ pub use status::{
     RadioStrip,
 };
 pub use overlays::{
-    BalloonBanner, BannerPart, EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton,
+    BalloonBanner, BannerPart, EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, COUNT_MARK, NoticeButton,
     NoticeChip, draw_bar_ghost, draw_edge_line, draw_identify,
     DOCK_CALL_HOP, DOCK_LINE_AWAY, DOCK_LINE_BAND, DockLine, draw_dock_line,
 };

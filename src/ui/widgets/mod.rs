@@ -14,7 +14,7 @@ mod clock;
 mod clock_budget_tests;
 mod clock_text;
 mod history_button;
-mod indicator;
+pub(in crate::ui) mod indicator;
 mod media;
 mod rate_format;
 mod start_button;

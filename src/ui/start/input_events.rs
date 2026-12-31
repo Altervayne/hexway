@@ -24,6 +24,7 @@ pub enum StartKey {
     Tab,
     Backspace,
     Delete,
+    Insert,
     SelectAll,
     /// Ctrl+C, Ctrl+X and Ctrl+V.
     Copy,

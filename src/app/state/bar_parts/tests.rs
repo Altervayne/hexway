@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::{
     BarSpec, ScreenPart, bar_screens, bar_showing, carry_orders, handle_showing, hive_host, main_or_first, main_showing, notice_part,
+    dock_part,
     order_bars, part_showing, window_buttons,
 };
 use crate::app::windows::shared_order::{order_of, store_order};
@@ -107,6 +108,8 @@ fn a_part_is_found_from_either_part_of_its_own_screen() {
             let device = bars[index].device;
             assert_eq!(at(&bars, part_showing(&bars, index, BarModule::Windows)), (device, BarPart::Dock));
             assert_eq!(at(&bars, notice_part(&bars, index)), (device, BarPart::TopBar));
+            let dock = dock_part(&bars, index).expect("a dock");
+            assert_eq!(at(&bars, dock), (device, BarPart::Dock));
         }
     }
 }
@@ -125,6 +128,7 @@ fn a_screen_s_only_bar_answers_for_every_module_shown_or_not() {
                     assert_eq!(part_showing(&bars, index, module), index, "{config}: {module:?}");
                     assert_eq!(bar_showing(&bars, bars[index].device, module), Some(index));
                     assert_eq!(notice_part(&bars, index), index);
+                    assert_eq!(dock_part(&bars, index), None);
                 }
             }
         }

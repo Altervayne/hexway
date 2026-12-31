@@ -3,9 +3,10 @@
 //! so none is ever cut short.
 
 // -- Crate Imports --
-use super::notice_chip::{LINE_ROOM, WIDEST};
+use super::notice_chip::LINE_ROOM;
 use crate::locale::{Catalog, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
+use crate::ui::controls::CHIP_WIDEST;
 use crate::ui::settings_copy as copy;
 
 /// A long hotkey, as a chord is written.
@@ -23,7 +24,7 @@ fn the_pop_out_lines_fit_a_chip_whole_in_every_language() {
         ];
         for line in lines {
             let width = context.measure_text(&line, TextStyle::Caption).width.ceil() + LINE_ROOM;
-            assert!(width <= WIDEST, "{tag} {line:?}: {width}");
+            assert!(width <= CHIP_WIDEST, "{tag} {line:?}: {width}");
         }
     }
 }

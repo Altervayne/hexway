@@ -2,7 +2,8 @@
 //! still views, at rest, pointed at and with Start open, each painted by the
 //! bar's own painter, in the bar's colours, on a sample of the button as that bar last laid it out,
 //! at true size, its name under it. The views sit side by side and wrap
-//! where the window is narrow. The button shows the look the page holds now,
+//! where the window is narrow, and one wider than the room is drawn smaller,
+//! to fit it. The button shows the look the page holds now,
 //! letters typed and not yet applied among it. Without a main bar that drew,
 //! a line stands in.
 
@@ -26,6 +27,12 @@ const VIEW_GAP: f32 = 16.0;
 const NAME_LINE: f32 = 20.0;
 /// The line standing in for the views.
 const NONE_HEIGHT: f32 = 24.0;
+
+/// How large a view `width` long is drawn in `room`: its true size, or what
+/// fits, never larger.
+fn fitted(width: f32, room: f32) -> f32 {
+    if width > room && room > 0.0 { room / width } else { 1.0 }
+}
 
 /// How many views of `width` a line of `room` holds: one at the least.
 fn per_line(width: f32, room: f32) -> usize {
@@ -52,8 +59,9 @@ pub(super) fn preview_height(model: &SettingsModel, room: f32) -> f32 {
         return NONE_HEIGHT;
     };
     let view = slice.view();
-    let lines = VIEWS.len().div_ceil(per_line(view.width(), room)) as f32;
-    lines * (view.height() + NAME_LINE) + (lines - 1.0) * VIEW_GAP
+    let factor = fitted(view.width(), room);
+    let lines = VIEWS.len().div_ceil(per_line(view.width() * factor, room)) as f32;
+    lines * (view.height() * factor + NAME_LINE) + (lines - 1.0) * VIEW_GAP
 }
 
 /// The look the preview shows: `committed`, or the letters `typed` in the
@@ -86,18 +94,28 @@ impl SettingsView {
         let look = preview_look(&self.model.settings.look.start_button, typed.as_deref());
         let mut sample = StartSample::new(&slice, self.catalog);
         sample.set_picture(StartPicture::of(&look));
-        if let Some(request) = sample.wanted_picture(context.dpi_scale()) {
+        let view = slice.view();
+        let factor = fitted(view.width(), bounds.width());
+        if let Some(request) = sample.wanted_picture(context.dpi_scale().reduced(factor)) {
             self.want_picture(request);
         }
         let bar_palette = self.model.colours.bar;
-        let view = slice.view();
-        let per_line = per_line(view.width(), bounds.width());
+        let size = (view.width() * factor, view.height() * factor);
+        let per_line = per_line(size.0, bounds.width());
         let origin = LogicalPoint { x: view.left, y: view.top };
         for (index, shown) in VIEWS.into_iter().enumerate() {
-            let cell = view_box(bounds, (view.width(), view.height()), per_line, index);
+            let cell = view_box(bounds, size, per_line, index);
             let frame = self.plate(cell, 8.0);
             context.fill_shape(&frame, Fill::Solid(bar_palette.surface_base))?;
-            context.with_viewport(cell, origin, |context| sample.paint(context, &bar_palette, shown))?;
+            let inner = LogicalRect {
+                left: cell.left / factor,
+                top: cell.top / factor,
+                right: cell.right / factor,
+                bottom: cell.bottom / factor,
+            };
+            context.with_reduced(factor, |context| {
+                context.with_viewport(inner, origin, |context| sample.paint(context, &bar_palette, shown))
+            })?;
             context.outline_shape(&frame, palette.stroke_subtle)?;
             let name = LogicalRect {
                 top: cell.bottom + 2.0,
@@ -117,7 +135,7 @@ impl SettingsView {
 
 #[cfg(test)]
 mod tests {
-    use super::{per_line, preview_look, view_box};
+    use super::{fitted, per_line, preview_look, view_box};
     use crate::config::{StartButtonLook, StartButtonMode, StartButtonSearch, TileIcon};
     use crate::render::LogicalRect;
 
@@ -131,6 +149,17 @@ mod tests {
         let bounds = LogicalRect { left: 10.0, top: 20.0, right: 610.0, bottom: 400.0 };
         let third = view_box(bounds, (260.0, 48.0), 2, 2);
         assert_eq!((third.left, third.top), (10.0, 20.0 + 48.0 + 20.0 + 16.0), "the third opens the next line");
+    }
+
+    #[test]
+    fn a_view_wider_than_the_room_is_drawn_smaller_and_none_larger() {
+        assert_eq!(fitted(200.0, 408.0), 1.0);
+        assert_eq!(fitted(408.0, 408.0), 1.0);
+        for width in [409.0, 640.0, 1920.0] {
+            let factor = fitted(width, 408.0);
+            assert!(factor < 1.0 && (width * factor - 408.0).abs() < 0.01, "{width}");
+            assert_eq!(per_line(width * factor, 408.0), 1);
+        }
     }
 
     #[test]

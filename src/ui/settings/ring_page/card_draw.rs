@@ -1,39 +1,47 @@
 //! Drawing the items' card: how to start while the ring holds nothing; else
-//! the ring as it opens, scaled to its box, a line per slot with its number,
-//! icon, name, kind and buttons, and the foot. An empty slot keeps its line
-//! and has no button.
+//! its head, the ring or the lines with the ring beside them, the strip about
+//! the chosen item and the foot.
 
 // -- Crate Imports --
 use super::RingPart;
-use super::card_plan::{CROSS_WIDTH, CardPlan, GAP, NAME_LEFT, PADDING, PREVIEW, TEXT_LINE, button_room, first_use};
-use super::model::{RingKind, RingLine};
+use super::card_plan::{CardPlan, EMPTY_RING, HEAD, PADDING, TEXT_LINE, button_room, first_use};
+use super::model::RingLine;
+use crate::config::BarStyle;
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, LogicalPoint, LogicalRect, LogicalSize, RenderContext, TextAlignment, TextStyle,
-};
-use crate::ring::slot_angle;
-use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, SMALL_BUTTON_HEIGHT};
-use crate::ui::glyphs::glyph_edit::CLOSE;
+use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, SMALL_BUTTON_HEIGHT, SegmentedLook, draw_focus_ring, draw_segmented, draw_toggles, segmented_size};
 use crate::ui::settings::layout::{RowLayout, rect};
+use crate::ui::settings::model::SettingsModel;
 use crate::ui::settings::page_words::row_help;
+use crate::ui::settings::rows::Control;
 use crate::ui::settings::row_controls::RowButton;
 use crate::ui::settings::target::Target;
 use crate::ui::settings::{SettingsView, copy};
 use crate::ui::start::{IconRequest, icon_key};
-use crate::ui::{RingFace, RingIcon, RingStage, RingView, draw_quick_ring, draw_ring_icon, ring_back, ring_form, ring_icon_requests};
+use crate::ui::{RingFace, RingIcon, draw_ring_icon};
 
-/// The ring's size in its box, unless the box holds only a smaller one, and
-/// the room kept round it for its shadow.
-const PREVIEW_SIZE: f32 = 0.9;
-const PREVIEW_MARGIN: f32 = 4.0;
-/// An item's icon on a line.
+/// An item's icon on a line of the sheet.
 pub(super) const ICON: f32 = 18.0;
-const CROSS: f32 = 8.0;
 
 /// A box `height` tall round `middle`.
 pub(super) fn centred(left: f32, right: f32, middle: f32, height: f32) -> LogicalRect {
     let top = (middle - height / 2.0).round();
     rect(left, top, right, top + height)
+}
+
+/// A row's choice track from `bounds`: one option chosen, or for the click's
+/// keys each held one.
+pub(in crate::ui) fn draw_choice(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    bounds: LogicalRect,
+    (look, control, model): (&SegmentedLook<'_>, Control, &SettingsModel),
+) -> Result<Vec<LogicalRect>, RenderError> {
+    match control {
+        Control::Toggles(_) => draw_toggles(context, palette, style, bounds, (look, &super::keys_held(model))),
+        _ => draw_segmented(context, palette, style, bounds, look),
+    }
 }
 
 impl SettingsView {
@@ -45,21 +53,28 @@ impl SettingsView {
         row: &RowLayout,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
+        self.ring_input.map = Default::default();
         if self.model.ring.is_first_use() {
             let help = row_help(&row.spec, self.catalog).unwrap_or_default();
             return self.draw_ring_first_use(context, palette, &help, bounds);
         }
-        let plan = CardPlan::of(&self.model.ring, bounds.width(), &|text, style| context.measure_text(text, style).width, self.catalog);
+        let measure = |text: &str, style| context.measure_text(text, style).width;
+        let plan = CardPlan::of(&self.model, bounds.width(), &measure, self.catalog);
         self.draw_ring_head(context, palette, bounds)?;
-        let preview = LogicalRect { top: bounds.top + plan.head, bottom: bounds.top + plan.head + PREVIEW, ..bounds };
-        self.draw_ring_preview(context, palette, preview)?;
-        let lines = self.model.ring.shown().to_vec();
-        for (at, line) in lines.iter().enumerate() {
-            self.draw_ring_line(context, palette, (at, line.as_ref(), lines.len()), &plan, bounds)?;
+        let at = |part: LogicalRect| {
+            rect(bounds.left + part.left, bounds.top + part.top, bounds.left + part.right, bounds.top + part.bottom)
+        };
+        if plan.list {
+            self.draw_ring_lines(context, palette, &plan, bounds)?;
+            self.draw_ring_beside(context, palette, at(plan.ring))?;
+        } else {
+            self.draw_ring_editor(context, palette, at(plan.ring), plan.narrow_ring)?;
         }
+        self.draw_ring_strip(context, palette, &plan.strip, bounds)?;
         self.draw_ring_foot(context, palette, &plan, bounds)
     }
 
+    /// A ring with nothing in it: its one free slot, and how to start.
     fn draw_ring_first_use(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -67,12 +82,14 @@ impl SettingsView {
         help: &str,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
+        let ring = LogicalRect { top: bounds.top + 16.0, bottom: bounds.top + EMPTY_RING, ..bounds };
+        self.draw_ring_editor(context, palette, ring, false)?;
         let measure = |text: &str, style| context.measure_text(text, style).width;
         let (lines, _) = first_use(bounds.width(), &measure, help);
         let words = [copy::RING_ADD, copy::RING_SUGGEST].map(|key| self.catalog.text(key));
         let widths = words.map(|words| button_room(&measure, words, false));
         let content = 24.0 + lines.len() as f32 * TEXT_LINE + 16.0 + BUTTON_HEIGHT;
-        let mut top = ((bounds.top + bounds.bottom - content) / 2.0).round();
+        let mut top = ((ring.bottom + bounds.bottom - content) / 2.0).round();
         let across = |top: f32, height: f32| rect(bounds.left + PADDING, top, bounds.right - PADDING, top + height);
         let title = self.catalog.text(copy::RING_EMPTY_TITLE);
         context.draw_text(title, TextStyle::Body, across(top, 20.0), palette.text_primary, TextAlignment::Center)?;
@@ -90,119 +107,55 @@ impl SettingsView {
         Ok(())
     }
 
-    /// Over a second ring, the way back to the first and the ring's name.
+    /// Over a second ring the way back to the first and the ring's name; at
+    /// the end, the choice of the ring or the list.
     fn draw_ring_head(&mut self, context: &mut RenderContext<'_>, palette: &Palette, bounds: LogicalRect) -> Result<(), RenderError> {
-        let Some(name) = self.model.ring.inside().map(|(_, line)| line.face.name.clone()) else {
-            return Ok(());
-        };
+        let middle = bounds.top + HEAD / 2.0;
+        let measure = |text: &str, style| context.measure_text(text, style).width;
+        let names = copy::RING_VIEWS.map(|key| self.catalog.text(key));
+        let widths = names.map(|name| measure(name, TextStyle::Body));
+        let size = segmented_size(&widths, bounds.width() / 2.0);
+        let track = centred(bounds.right - PADDING - size.0, bounds.right - PADDING, middle, size.1);
         let back = self.catalog.text(copy::RING_BACK_TO_FIRST);
-        let width = button_room(&|text, style| context.measure_text(text, style).width, back, true);
-        let middle = bounds.top + 26.0;
-        let button = centred(bounds.left + PADDING, bounds.left + PADDING + width, middle, SMALL_BUTTON_HEIGHT);
-        self.draw_ring_button(context, palette, button, (back, RingPart::Back), false)?;
-        let words = centred(button.right + 12.0, bounds.right - PADDING, middle, 20.0);
-        context.draw_text(&name, TextStyle::BodyStrong, words, palette.text_primary, TextAlignment::Leading)
-    }
-
-    /// The ring as it opens, at rest, whole in `bounds`.
-    fn draw_ring_preview(&mut self, context: &mut RenderContext<'_>, palette: &Palette, bounds: LogicalRect) -> Result<(), RenderError> {
-        let ring = &self.model.ring;
-        let mut faces: Vec<Option<RingFace>> = ring.shown().iter().map(|line| line.as_ref().map(|line| line.face.clone())).collect();
-        // A second ring opens with its way back toward the first.
-        let from = match ring.inside() {
-            Some((at, _)) => {
-                faces.insert(0, Some(ring_back(self.catalog)));
-                slot_angle(at, ring.lines.len(), 0.0) + 180.0
-            }
-            None => 0.0,
-        };
-        for request in ring_icon_requests(&faces, context.dpi_scale()) {
-            self.want_picture(request);
+        let width = button_room(&measure, back, true);
+        if let Some(name) = self.model.ring.inside().map(|(_, line)| line.face.name.clone()) {
+            let button = centred(bounds.left + PADDING, bounds.left + PADDING + width, middle, SMALL_BUTTON_HEIGHT);
+            self.draw_ring_button(context, palette, button, (back, RingPart::Back), false)?;
+            let words = centred(button.right + 12.0, track.left - 12.0, middle, 20.0);
+            context.draw_text(&name, TextStyle::BodyStrong, words, palette.text_primary, TextAlignment::Leading)?;
         }
-        let layout = ring_form(self.model.settings.ring.shape, &faces, &[]).layout(None, faces.len(), from);
-        let reach = layout.extent();
-        let (width, height) = ((reach.right - reach.left) as f32, (reach.bottom - reach.top) as f32);
-        let room = |side: f32| side - PREVIEW_MARGIN * 2.0;
-        let size = PREVIEW_SIZE.min(room(bounds.width()) / width).min(room(bounds.height()) / height);
-        let middle = |low: f64, high: f64| (low + high) as f32 / 2.0 * size;
-        let stage = RingStage {
-            centre: LogicalPoint {
-                x: (bounds.left + bounds.right) / 2.0 - middle(reach.left, reach.right),
-                y: (bounds.top + bounds.bottom) / 2.0 - middle(reach.top, reach.bottom),
+        let chosen = self.ring_view_index();
+        let locked = self.ring_view_locked();
+        let look = SegmentedLook {
+            labels: &names,
+            chosen: Some(chosen),
+            hovered: match self.hover {
+                Some(Target::Ring(RingPart::View(index))) => Some(index),
+                _ => None,
             },
-            size,
-            screen: LogicalSize { width: self.size.width, height: self.size.height },
+            disabled: locked,
         };
-        let view = RingView {
-            faces: &faces,
-            layout: &layout,
-            aim: None,
-            focus: None,
-            numbers: false,
-            first: None,
-            centre_words: None,
-            only: None,
-        };
-        draw_quick_ring(context, palette, self.style, self.catalog, &view, stage)
-    }
-
-    /// Line `at` of `count`: its number, then its item or "Empty".
-    fn draw_ring_line(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        (at, line, count): (usize, Option<&RingLine>, usize),
-        plan: &CardPlan,
-        bounds: LogicalRect,
-    ) -> Result<(), RenderError> {
-        let (name_middle, button_middle) = plan.line_middles(at);
-        let (name_middle, button_middle) = (bounds.top + name_middle, bounds.top + button_middle);
-        self.draw_ring_rule(context, palette, bounds, bounds.top + plan.line_top(at + 1))?;
-        let number = centred(bounds.left + PADDING, bounds.left + PADDING + 14.0, name_middle, TEXT_LINE);
-        context.draw_text(&(at + 1).to_string(), TextStyle::Caption, number, palette.text_secondary, TextAlignment::Leading)?;
-        let left = bounds.left + NAME_LEFT;
-        let right = bounds.right - PADDING;
-        let Some(line) = line else {
-            let words = crate::ui::ring_empty_word(self.catalog);
-            return context.draw_text(words, TextStyle::Body, centred(left, right, name_middle, 20.0), palette.text_secondary, TextAlignment::Leading);
-        };
-        let icon = centred(left - 12.0 - ICON, left - 12.0, name_middle, ICON);
-        self.draw_line_icon(context, palette, &line.face, icon)?;
-        let mut edge = right;
-        let buttons = [
-            (Some(""), RingPart::Remove(at), false),
-            (Some(self.catalog.text(copy::RING_DOWN)), RingPart::Down(at), at + 1 == count),
-            (Some(self.catalog.text(copy::RING_UP)), RingPart::Up(at), at == 0),
-            ((line.kind == RingKind::Second).then(|| self.catalog.text(copy::RING_EDIT_SECOND)), RingPart::Edit(at), false),
-        ];
-        // Placed from the line's end, drawn in reading order, as Tab goes.
-        let mut placed = Vec::new();
-        for (label, part, disabled) in buttons {
-            let Some(label) = label else {
-                continue;
-            };
-            let width = match part {
-                RingPart::Remove(_) => CROSS_WIDTH,
-                _ => button_room(&|text, style| context.measure_text(text, style).width, label, true),
-            };
-            placed.push((centred(edge - width, edge, button_middle, SMALL_BUTTON_HEIGHT), label, part, disabled));
-            edge -= width + GAP;
-        }
-        for (button, label, part, disabled) in placed.into_iter().rev() {
-            self.draw_ring_button(context, palette, button, (label, part), disabled)?;
-            if let RingPart::Remove(_) = part {
-                let (x, y) = ((button.left + button.right) / 2.0, (button.top + button.bottom) / 2.0);
-                let cross = rect(x - CROSS / 2.0, y - CROSS / 2.0, x + CROSS / 2.0, y + CROSS / 2.0);
-                context.stroke_glyph(&CLOSE, cross, palette.text_primary, self.finish())?;
+        for (index, option) in draw_segmented(context, palette, self.style, track, &look)?.into_iter().enumerate() {
+            let target = Target::Ring(RingPart::View(index));
+            if !locked {
+                self.hits.push((option, target));
+            }
+            if self.shows_focus(target) {
+                draw_focus_ring(context, palette, self.style, option, 4.0)?;
             }
         }
-        let name_right = if plan.wraps() { right } else { edge - 6.0 };
-        self.draw_ring_names(context, palette, line, centred(left, name_right, name_middle, 20.0))
+        Ok(())
     }
 
     /// An item's name and, after it, what it opens and why it cannot run; the
     /// name gives way first, down to a third of `room`.
-    fn draw_ring_names(&self, context: &mut RenderContext<'_>, palette: &Palette, line: &RingLine, room: LogicalRect) -> Result<(), RenderError> {
+    pub(super) fn draw_ring_names(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        line: &RingLine,
+        room: LogicalRect,
+    ) -> Result<(), RenderError> {
         let kind = line.kind.word().map(|key| self.catalog.text(key));
         let after = match (kind, &line.face.why) {
             (Some(kind), Some(why)) => self.catalog.fill(copy::RING_KIND_WHY, [kind, why]),
@@ -211,11 +164,19 @@ impl SettingsView {
         };
         let name_width = context.measure_text(&line.face.name, TextStyle::Body).width.ceil() + 1.0;
         let after_width = context.measure_text(&after, TextStyle::Caption).width.ceil() + 1.0;
-        let name_room = (room.width() - after_width - 12.0).max(room.width() / 3.0).min(name_width);
+        // A kind with no room beside the name is left out; a reason is not.
+        let fits = name_width + 12.0 + after_width <= room.width();
+        let name_room = match line.face.why {
+            Some(_) => (room.width() - after_width - 12.0).max(room.width() / 3.0).min(name_width),
+            None => name_width,
+        };
         let ink = if line.face.why.is_some() { palette.text_secondary } else { palette.text_primary };
-        let name = LogicalRect { right: room.left + name_room, ..room };
+        let name = LogicalRect { right: (room.left + name_room).min(room.right), ..room };
         context.draw_text(&line.face.name, TextStyle::Body, name, ink, TextAlignment::Leading)?;
-        let after_box = LogicalRect { left: name.right + 12.0, ..room };
+        let after_box = LogicalRect { left: (name.right + 12.0).min(room.right), ..room };
+        if !fits && line.face.why.is_none() {
+            return Ok(());
+        }
         context.draw_text(&after, TextStyle::Caption, after_box, palette.text_secondary, TextAlignment::Leading)
     }
 
@@ -237,7 +198,7 @@ impl SettingsView {
     }
 
     fn draw_ring_foot(&mut self, context: &mut RenderContext<'_>, palette: &Palette, plan: &CardPlan, bounds: LogicalRect) -> Result<(), RenderError> {
-        let middle = (bounds.top + plan.line_top(plan.lines) + bounds.bottom) / 2.0;
+        let middle = (bounds.top + plan.foot_top + bounds.bottom) / 2.0;
         let (held, most) = self.model.ring.count();
         let count = self.catalog.fill(copy::RING_COUNT, [&held.to_string(), &most.to_string()]);
         let count_width = context.measure_text(&count, TextStyle::Body).width.ceil() + 1.0;

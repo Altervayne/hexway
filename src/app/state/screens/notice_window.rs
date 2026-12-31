@@ -1,11 +1,16 @@
 //! A notice chip's window: made when a notice shows, placed by its bar's
 //! Start button 8 DIP off the bar on every edge (beside the bar on the left
-//! and right), coming in from the bar, drawn when what it says changes, and
-//! destroyed when it goes, once it has faded out in place. It takes clicks
-//! and never activation, as the run chip does.
+//! and right), or above its screen's dock, coming in from the bar, drawn when
+//! what it says changes, and destroyed when it goes, once it has faded out in
+//! place. It takes clicks and never activation, as the run chip does.
+
+// -- Std Imports --
+use std::cell::Cell;
 
 // -- Crate Imports --
 use super::super::bar_instance::BarInstance;
+use super::super::bar_parts::dock_part;
+use super::super::chip_dock_place::chip_above_dock;
 use super::super::chip_place::chip_placement;
 use super::super::start_lifecycle::toward_bar;
 use crate::config::BarPart;
@@ -16,6 +21,7 @@ use crate::render::{
     Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::NoticeChip;
+use crate::ui::START_SIZE;
 use crate::ui::motion::CHIP;
 
 /// A chip's window by a bar. Field order is drop order: the surface releases
@@ -28,6 +34,8 @@ pub(in crate::app::state) struct NoticeWindow {
     pub(in crate::app::state) bar: WindowHandle,
     /// How it comes in with its first frame, until it has.
     entry: Option<MotionScale>,
+    /// Hidden for a screen tool: a draw leaves it so.
+    hidden: Cell<bool>,
     window: Window,
 }
 
@@ -62,23 +70,33 @@ impl NoticeWindow {
             chip,
             bar: bar.handle,
             entry: Some(motion),
+            hidden: Cell::new(false),
             window,
         })
     }
 
     /// Hide the chip's window, or show it again, keeping what it says.
     pub(in crate::app::state) fn set_shown(&self, shown: bool) {
+        self.hidden.set(!shown);
         if shown { self.window.show() } else { self.window.hide() }
     }
 
-    /// Place the chip by `bar`'s Start button, or the bar's middle, and draw
-    /// it; it shows with this frame.
+    /// Place the chip by its bar's Start button, or the bar's middle, and
+    /// draw it; it shows with this frame. With `over`, an open Start and the
+    /// chips under this one, it goes above its screen's dock when there is
+    /// one. Returns where it went, `None` when its bar is gone.
     pub(in crate::app::state) fn place_and_draw(
         &mut self,
         render_device: &RenderDevice,
         palette: &Palette,
-        bar: &BarInstance,
-    ) -> Result<(), Error> {
+        bars: &[BarInstance],
+        over: Option<(Option<ScreenRectangle>, &[ScreenRectangle])>,
+    ) -> Result<Option<ScreenRectangle>, Error> {
+        let Some(index) = bars.iter().position(|bar| bar.handle == self.bar) else {
+            return Ok(None);
+        };
+        let dock = over.and_then(|over| dock_part(bars, index).map(|dock| (&bars[dock], over)));
+        let bar = dock.map_or(&bars[index], |(dock, _)| dock);
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
         let stand = bar.stand();
         let work_area = stand.work_area;
@@ -86,30 +104,29 @@ impl NoticeWindow {
         let measure = render_device.text_core().measure_context();
         let screen_width = scale.physical_to_logical(work_area.width());
         let (width, height) = self.chip.window_size(&measure, screen_width);
-        let (width, height) = (
-            scale.logical_to_physical(width),
-            scale.logical_to_physical(height),
-        );
+        let size = (scale.logical_to_physical(width), scale.logical_to_physical(height));
         let band = bar.band();
-        let middle = (
-            (band.left + band.right) / 2,
-            (band.top + band.bottom) / 2,
-        );
-        // A dock's top bar holds notices at its middle, a Start in its corner or not.
-        let start = if bar.spec.part == BarPart::TopBar { None } else { bar.bar.start_button_anchor() };
-        let center = start.map_or(middle, |anchor| {
-            let rect = anchor.rect;
-            (
-                bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),
-                bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),
-            )
-        });
-        let placement = chip_placement(edge, stand.bounds, center, work_area, (width, height));
+        let placement = match dock {
+            Some((_, (start, below))) => chip_above_dock((band, scale), work_area, size, start, below),
+            None => {
+                let middle = ((band.left + band.right) / 2, (band.top + band.bottom) / 2);
+                // A dock's top bar holds notices at its middle, a Start in its corner or not.
+                let start = if bar.spec.part == BarPart::TopBar { None } else { bar.bar.panel_anchor_for(START_SIZE.width) };
+                let center = start.map_or(middle, |anchor| {
+                    let rect = anchor.rect;
+                    (
+                        bar_bounds.left + scale.logical_to_physical((rect.left + rect.right) / 2.0),
+                        bar_bounds.top + scale.logical_to_physical((rect.top + rect.bottom) / 2.0),
+                    )
+                });
+                chip_placement(edge, stand.bounds, center, work_area, size)
+            }
+        };
         self.handle.move_to(placement);
         self.surface.resize(
             PhysicalSize {
-                width: width.max(1) as u32,
-                height: height.max(1) as u32,
+                width: size.0.max(1) as u32,
+                height: size.1.max(1) as u32,
             },
             dpi,
         )?;
@@ -124,7 +141,9 @@ impl NoticeWindow {
             .draw(render_device, Color::TRANSPARENT, |context| {
                 chip.draw(context, palette)
             })?;
-        self.window.show();
-        Ok(())
+        if !self.hidden.get() {
+            self.window.show();
+        }
+        Ok(Some(placement))
     }
 }

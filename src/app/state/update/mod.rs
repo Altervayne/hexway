@@ -7,6 +7,7 @@
 //! `gate`'s to say.
 
 // Submodules.
+mod card_spot;
 mod card_window;
 mod gate;
 #[cfg(test)]

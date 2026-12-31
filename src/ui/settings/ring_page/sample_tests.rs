@@ -8,8 +8,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::{RingAction, RingKind, RingLine, RingOffer, RingPageModel, RingPart};
 use crate::config::{
-    ConfigFile, Edit, History, IdSource, ThemeRules, RingContent, RingEdit, RingItem, RingTarget, ScreenFacts, SettingsStore, Step,
-    StepDirection, StoreOperation, TileTarget, plan_step, resolve, ring_edit, store_from_text, suggested_set,
+    ConfigFile, Edit, History, IdSource, ModuleSet, ThemeRules, RingContent, RingEdit, RingItem, RingTarget, ScreenFacts, SettingsStore,
+    Step, StepDirection, StoreOperation, TileTarget, plan_step, resolve, ring_edit, store_from_text, suggested_set,
 };
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
@@ -20,7 +20,7 @@ use crate::ui::settings::target::Target;
 use crate::ui::settings::test_model::{SCREEN, model};
 use crate::ui::settings::{SettingsPainter, SettingsView};
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
-use crate::ui::{QuickAction, RingFace, ring_face, second_ring_face};
+use crate::ui::{QuickAction, RingFace, RingIcon, action_logo, ring_face, second_ring_face};
 
 /// A full ring: a second ring of captures, then one of each kind.
 pub(in crate::ui) const FULL: &str = "[command.c]\nname = Project folder\nkind = open\ntarget = path:C:\\Projects\n\
@@ -54,6 +54,11 @@ fn action(token: &str) -> Option<QuickAction> {
         "snip_region" => QuickAction::SnipRegion,
         "terminal" => QuickAction::Terminal,
         "pick_colour" => QuickAction::PickColour,
+        "snip" => QuickAction::Snip,
+        "snip_window" => QuickAction::SnipWindow,
+        "snip_video" => QuickAction::SnipVideo,
+        "measure" => QuickAction::Measure,
+        "clipboard_history" => QuickAction::ClipboardHistory,
         _ => return None,
     })
 }
@@ -78,17 +83,22 @@ fn face((store, catalog): Read<'_>, target: Option<&RingTarget>, label: Option<&
         _ => None,
     };
     let name = label.map(str::to_owned).or(named).unwrap_or_else(|| "Unknown item".to_owned());
-    ring_face(name, target, token)
+    let mut face = ring_face(name, target, token);
+    if let Some(logo) = token.and_then(|action| action_logo(action, ModuleSet::NONE)) {
+        face.icon = RingIcon::Logo(logo);
+    }
+    face
 }
 
-fn lines(read: Read<'_>, items: &[RingItem]) -> Vec<Option<RingLine>> {
-    let last = items.iter().map(|item| item.slot).max().unwrap_or(0);
+fn lines(read: Read<'_>, parent: Option<&str>) -> Vec<Option<RingLine>> {
+    let ring = read.0.ring();
+    let items = ring.ring(parent).unwrap_or_default();
     let line = |item: &RingItem| match &item.content {
-        RingContent::Second { name, items } => RingLine {
+        RingContent::Second { name, .. } => RingLine {
             id: item.id.clone(),
             face: second_ring_face(name.clone()),
             kind: RingKind::Second,
-            inner: lines(read, items),
+            inner: lines(read, Some(&item.id)),
         },
         RingContent::Pick(pick) => RingLine {
             id: item.id.clone(),
@@ -97,7 +107,7 @@ fn lines(read: Read<'_>, items: &[RingItem]) -> Vec<Option<RingLine>> {
             inner: Vec::new(),
         },
     };
-    (1..=last).map(|slot| items.iter().find(|item| item.slot == slot).map(line)).collect()
+    (1..=ring.count(parent)).map(|slot| items.iter().find(|item| item.slot == slot).map(line)).collect()
 }
 
 fn offers(read: Read<'_>) -> Vec<RingOffer> {
@@ -126,7 +136,7 @@ fn offers(read: Read<'_>) -> Vec<RingOffer> {
 
 /// The page's model, its names as `catalog` words them.
 pub(in crate::ui) fn ring_model_in(store: &SettingsStore, catalog: &'static Catalog) -> RingPageModel {
-    RingPageModel::new(lines((store, catalog), store.ring().items()), offers((store, catalog)))
+    RingPageModel::new(lines((store, catalog), None), offers((store, catalog)))
 }
 
 pub(in crate::ui) fn ring_model(store: &SettingsStore) -> RingPageModel {
@@ -192,6 +202,24 @@ impl Desk {
     pub(in crate::ui) fn key_with(&mut self, key: StartKey, modifiers: StartModifiers) {
         let outcome = self.view.on_key(StartKeyEvent::Pressed { key, modifiers, repeat: false }, Instant::now());
         self.act(outcome);
+    }
+
+    /// Put the focus on slot `at`, as the arrows do.
+    pub(in crate::ui) fn focus_slot(&mut self, at: usize) {
+        self.view.focus_ring(RingPart::Slot(at));
+        self.draw();
+    }
+
+    /// Delete on slot `at`.
+    pub(in crate::ui) fn delete(&mut self, at: usize) {
+        self.focus_slot(at);
+        self.key(StartKey::Delete);
+    }
+
+    /// Alt with an arrow on slot `at`.
+    pub(in crate::ui) fn shift(&mut self, at: usize, key: StartKey) {
+        self.focus_slot(at);
+        self.key_with(key, StartModifiers { alt: true, ..StartModifiers::default() });
     }
 
     /// Type `text`, each character's key pressed anew.

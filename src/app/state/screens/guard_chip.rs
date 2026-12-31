@@ -10,7 +10,7 @@ use super::super::run_chip::chip_pointer_event;
 use super::notice_window::NoticeWindow;
 use crate::platform::{MouseEvent, WindowHandle};
 use crate::ui::settings_copy as copy;
-use crate::ui::{NoticeButton, NoticeChip};
+use crate::ui::{COUNT_MARK, NoticeButton, NoticeChip};
 
 impl AppState {
     /// Say the countdown in the settings window and on the chip.
@@ -25,7 +25,7 @@ impl AppState {
             instance.handle.invalidate_all();
         }
         let catalog = self.catalog();
-        let line = catalog.fill(copy::GUARD_CHIP, [&seconds.to_string()]);
+        let line = catalog.fill(copy::GUARD_CHIP, [COUNT_MARK]);
         let style = self.settings.effective.look.bar_style;
         // By the bar of the screen the change concerns, else the main bar,
         // else any bar: a countdown always has its chip. Of two bars on a
@@ -52,17 +52,18 @@ impl AppState {
         {
             guard.chip = None;
         }
-        let drawn = match guard.chip.as_mut() {
+        let made = match guard.chip.as_mut() {
             Some(chip) => {
                 chip.chip.set_line(line);
-                chip.place_and_draw(&self.render_device, &self.settings.palette, bar)
+                chip.chip.set_count(seconds);
+                Ok(())
             }
             None => {
                 let button = |key, accent| NoticeButton {
                     label: catalog.text(key).to_owned(),
                     accent,
                 };
-                let chip = NoticeChip::new(
+                let mut chip = NoticeChip::new(
                     line,
                     vec![
                         button(copy::GUARD_KEEP, true),
@@ -70,15 +71,13 @@ impl AppState {
                     ],
                     style,
                 );
-                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut chip| {
-                    chip.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
-                    guard.chip = Some(chip);
-                    Ok(())
-                })
+                chip.set_count(seconds);
+                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).map(|chip| guard.chip = Some(chip))
             }
         };
-        if let Err(error) = drawn {
-            self.note_render_failure("keep or revert chip failed", &error);
+        match made {
+            Ok(()) => self.stand_chips(),
+            Err(error) => self.note_render_failure("keep or revert chip failed", &error),
         }
     }
 

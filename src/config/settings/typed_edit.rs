@@ -1,26 +1,24 @@
-//! The singleton settings as typed edits, each written in its canonical text:
-//! tokens lowercase, a custom accent `#RRGGBB` in upper case, a hotkey with
-//! its modifiers in one order, a list in its table order with the tokens this
-//! build cannot read kept in place. Every row of the settings app, and Start's
-//! Lock layout, writes through here; a reset removes the key, so the next
-//! layer applies again.
+//! The singleton settings as typed edits, each in its canonical text: tokens
+//! lowercase, a custom accent `#RRGGBB` in upper case, a hotkey's modifiers in
+//! one order, a list in table order keeping the tokens this build cannot read.
+//! Every row of the settings app, and Start's Lock layout, writes through here;
+//! a reset removes the key, so the next layer applies again.
 
 // -- Crate Imports --
 use super::operation::StoreOperation;
 use super::reset::older_name_removal;
 use crate::config::account::{AccountLayout, NotchSize};
 use crate::config::hives::HiveMode;
-use crate::config::ring::{RingSize, SideButton, shape_token};
+use crate::config::ring::{MouseClick, RingEditor, RingSize, SideButton, shape_token};
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, ColourMode, Details, DockRoom, DockStart, KEY_BAND, LanguageSetting, LightSurfaceSetting,
     LookPreset, LookStyle, HexColour, MaterialToken, MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem,
     StartButtonMode, StartButtonSearch, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
-use crate::config::windows::WindowScope;
 use crate::config::start::{HotkeySetting, TerminalChoice, TileIcon, fraction_text, icon_text};
 use crate::config::status::{CentredMediaPlace, MediaLinger, MediaPlace, StatusIcons, hidden_apps_text};
-use crate::config::windows::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping};
+use crate::config::windows::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 
 /// One change to a singleton key, as a typed value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,8 +57,10 @@ pub enum Edit {
     AppMenus(bool),
     StepHotkey(HotkeySetting),
     RingSideButton(SideButton),
+    RingMouseClick(MouseClick),
     RingShape(crate::ring::Shape),
     RingSize(RingSize),
+    RingEditor(RingEditor),
     /// The side Start's side panel runs down, and what it holds: every
     /// write of it takes the retired `band` out (`operations`).
     StartSide(PanelSide),
@@ -214,8 +214,10 @@ impl Edit {
             Edit::DockStart(start) => start.token().to_owned(),
             Edit::DockRoom(room) => room.token().to_owned(),
             Edit::RingSideButton(button) => button.token().to_owned(),
+            Edit::RingMouseClick(click) => click.token(),
             Edit::RingShape(shape) => shape_token(*shape).to_owned(),
             Edit::RingSize(size) => size.token().to_owned(),
+            Edit::RingEditor(editor) => editor.token().to_owned(),
             Edit::StartSide(side) => side.token().to_owned(),
             Edit::SideItems(items) => SideItem::list_text(items),
             Edit::StartHotkey(hotkey)

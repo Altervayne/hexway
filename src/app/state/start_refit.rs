@@ -122,6 +122,7 @@ impl AppState {
         let instance = &mut self.start;
         let resized = instance.place_on(&frame);
         instance.shadow_handle.place_beneath(instance.handle, frame.shadow);
+        self.stand_chips();
         let drawn = resized
             .map_err(Error::from)
             .and_then(|()| self.draw_start_shadow())

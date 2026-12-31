@@ -53,6 +53,9 @@ pub struct BarSpec {
     pub show_desktop: bool,
     /// Whether the middle of a top bar stays empty: the main screen's.
     pub reserved_middle: bool,
+    /// Whether the language is shown with its keyboard's country, which the
+    /// bar sets from what it is told to show.
+    pub language_pair: bool,
 }
 
 /// Where the media controls sit along this bar.

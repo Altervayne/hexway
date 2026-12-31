@@ -142,6 +142,7 @@ pub(in crate::ui) fn option_edits(
     if let RowId::BarStyle | RowId::StartStyle = id {
         return super::style_rows::edits(model, id, index);
     }
+    if id == RowId::RingClick(super::ring_page::ClickRow::Keys) { return super::ring_page::key_edit(model, index); }
     let spec = spec_of(id)?;
     let label = choice_step(spec.step?).with_copy("choice", *spec.control.labels()?.get(index)?);
     let previews = model.settings.window_list.previews;
@@ -182,7 +183,7 @@ pub(in crate::ui) fn option_edits(
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
         RowId::NotchSize => vec![Edit::AccountNotchSize(*NOTCH_SIZES.get(index)?)],
         RowId::Mode => vec![Edit::Mode(*ColourMode::ALL.get(index)?)],
-        _ => vec![super::ring_page::look_edit(id, index)?],
+        _ => vec![super::ring_page::look_edit(model, id, index)?],
     };
     Some((edits, label))
 }
@@ -226,7 +227,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::StartupReveal => settings.personality.startup_reveal,
         RowId::Magnification => settings.dock.magnification,
         RowId::Shelf => settings.dock.shelf,
-        RowId::RingSideButton => super::ring_page::side_button_on(model),
+        RowId::RingSideButton | RowId::RingClick(_) => super::ring_page::toggled(model, id),
         RowId::AppMenus => settings.dock.app_menus,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
         _ => super::update_page::toggled(model, id).unwrap_or_else(|| super::module_rows::toggled(model, id)),
@@ -285,7 +286,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::StartupReveal => Edit::StartupReveal(on),
         RowId::Magnification => Edit::Magnification(on),
         RowId::Shelf => Edit::Shelf(on),
-        RowId::RingSideButton => super::ring_page::side_button_edit(on),
+        RowId::RingSideButton | RowId::RingClick(_) => super::ring_page::toggle_edit(id, on)?,
         RowId::AppMenus => Edit::AppMenus(on),
         _ => super::update_page::toggle_edit(id, on)?,
     };

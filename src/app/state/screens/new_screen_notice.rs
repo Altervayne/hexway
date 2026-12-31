@@ -63,11 +63,7 @@ impl AppState {
             self.settings.effective.look.bar_style,
         );
         let bar = &self.bars[index];
-        let shown = NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut notice| {
-            notice.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
-            Ok(notice)
-        });
-        match shown {
+        match NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale) {
             Ok(notice) => {
                 self.screens.new_screen_offered = true;
                 self.screens.new_screen_notice = Some(notice);
@@ -75,6 +71,7 @@ impl AppState {
                     .host
                     .handle()
                     .start_interval_timer(NOTICE_TIMER, SHOWN_FOR);
+                self.stand_chips();
             }
             Err(error) => self.note_render_failure("new screen notice failed", &error),
         }
@@ -146,13 +143,10 @@ impl AppState {
         else {
             return false;
         };
-        let Some(bar) = self.bars.iter().find(|bar| bar.handle == notice.bar) else {
+        if !self.bars.iter().any(|bar| bar.handle == notice.bar) {
             self.screens.new_screen_notice = None;
-            return true;
-        };
-        if let Err(error) = notice.place_and_draw(&self.render_device, &self.settings.palette, bar) {
-            self.note_render_failure("notice draw failed", &error);
         }
+        self.stand_chips();
         true
     }
 

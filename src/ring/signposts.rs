@@ -32,19 +32,26 @@ const COLUMN_RISE: f64 = 106.0;
 /// more straight to the side.
 const INNER: f64 = 42.0;
 const BULGE: f64 = 54.0;
+/// A plate's width and bulge where a narrow box shows the whole ring.
+const NARROW_WIDTH: f64 = 132.0;
+const NARROW_BULGE: f64 = 20.0;
 
 /// The size of a slot's plate.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Plate {
     pub(crate) width: f64,
     pub(crate) height: f64,
+    /// How much further from the middle a column's plate stands when its slot
+    /// is straight to the side.
+    bulge: f64,
 }
 
 impl Plate {
     /// The plate of `name`, with a line of its own for a reason under it.
     pub(crate) fn of(name: &str, reason: bool) -> Plate {
         let long = name.chars().count() > LONG_NAME;
-        Plate { width: if long { LONG_WIDTH } else { WIDTH }, height: HEIGHTS[usize::from(long) + usize::from(reason)] }
+        let width = if long { LONG_WIDTH } else { WIDTH };
+        Plate { width, height: HEIGHTS[usize::from(long) + usize::from(reason)], bulge: BULGE }
     }
 }
 
@@ -59,6 +66,17 @@ pub(crate) enum Form {
 }
 
 impl Form {
+    /// The same ring with its plates narrower and nearer the middle, to be
+    /// shown whole in a narrow box.
+    pub(crate) fn narrowed(mut self) -> Form {
+        if let Form::Signposts { first, second } = &mut self {
+            for plate in first.iter_mut().chain(second.iter_mut().flatten()) {
+                (plate.width, plate.bulge) = (NARROW_WIDTH, NARROW_BULGE);
+            }
+        }
+        self
+    }
+
     /// The `count` cells of the first ring, or of the second ring `parent`
     /// opens, the first cell at `from`.
     pub(crate) fn layout(&self, parent: Option<usize>, count: usize, from: f64) -> Layout {
@@ -124,12 +142,12 @@ impl Stand {
     }
 
     fn cell(&self) -> Cell {
-        let Plate { width, height } = self.plate;
+        let Plate { width, height, bulge } = self.plate;
         let (top, bottom) = (self.middle - height / 2.0, self.middle + height / 2.0);
         let sine = self.angle.to_radians().sin().abs();
         // No further out than the slot's own direction, so that one meets the
         // plate.
-        let bulge = INNER + BULGE * sine.powi(4);
+        let bulge = INNER + bulge * sine.powi(4);
         let inner = self.crossing(self.middle).map_or(bulge, |crossing| bulge.min(crossing.abs()));
         let (left, spoke) = match self.side {
             Side::Middle => {
@@ -230,8 +248,8 @@ mod tests {
 
     #[test]
     fn a_ring_from_the_top_stands_as_drawn() {
-        let short = Plate { width: 160.0, height: 38.0 };
-        let long = Plate { width: 184.0, height: 46.0 };
+        let short = Plate { width: 160.0, height: 38.0, bulge: BULGE };
+        let long = Plate { width: 184.0, height: 46.0, bulge: BULGE };
         assert_eq!((Plate::of("Fifteen letters", false), Plate::of("Sixteen letters!", false)), (short, long));
         assert_eq!((Plate::of("Lock", true).height, Plate::of("Sixteen letters!", true).height), (46.0, 56.0));
         // Each plate's left edge and its middle's height, clockwise.

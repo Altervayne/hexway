@@ -17,7 +17,7 @@ const TEXT_ROOM: usize = 1024;
 /// The room for a subkey's name, in characters: the registry's own limit.
 const NAME_ROOM: usize = 256;
 /// The most subkeys one read lists.
-const MOST_SUBKEYS: u32 = 256;
+const MOST_SUBKEYS: u32 = 1024;
 
 /// The hive a value is read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

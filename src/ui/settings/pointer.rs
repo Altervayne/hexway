@@ -30,7 +30,7 @@ impl SettingsView {
 
     fn take_pointer(&mut self, event: StartPointerEvent, now: Instant) -> SettingsOutcome {
         match event {
-            StartPointerEvent::Moved { position } => self.pointer_moved(position),
+            StartPointerEvent::Moved { position } => self.pointer_moved(position, now),
             StartPointerEvent::Exited => {
                 let changed = self.hover.take().is_some();
                 SettingsOutcome::redraw(changed)
@@ -116,7 +116,7 @@ impl SettingsView {
             StartPointerEvent::CaptureLost => {
                 self.band.drag = None;
                 self.text_pointer.release();
-                let changed = self.pressed.take().is_some();
+                let changed = self.pressed.take().is_some() | self.ring_drag_cancel();
                 self.seed_cancel()
                     .or_else(|| self.crop_cancel())
                     .unwrap_or(SettingsOutcome::redraw(changed))
@@ -160,9 +160,9 @@ impl SettingsView {
             .map(|(_, target)| *target)
     }
 
-    fn pointer_moved(&mut self, position: LogicalPoint) -> SettingsOutcome {
+    fn pointer_moved(&mut self, position: LogicalPoint, now: Instant) -> SettingsOutcome {
         self.pointer_at = Some(position);
-        if let Some(outcome) = self.field_drag(position) {
+        if let Some(outcome) = self.ring_drag_move(position, now).or_else(|| self.field_drag(position)) {
             return outcome;
         }
         if let Some(outcome) = self.converter_thumb_drag(position) {
@@ -206,6 +206,7 @@ impl SettingsView {
         // holds until the click lands, so the city pressed stays in place.
         let on_field = matches!(target, Some(Target::Search | Target::Field(_) | Target::Line(RowId::WorldCities, _)));
         let applied = if on_field { None } else { self.leave_field() };
+        self.ring_drag_press(target, position);
         if let Some(Target::BandRow(index)) = target {
             // An item's line lifts; an icon moves with its tools.
             let lifts = matches!(self.model.band.get(index), Some(line) if line.place().is_some_and(|(_, icon)| icon.is_none()));
@@ -253,7 +254,7 @@ impl SettingsView {
 
     fn pointer_released(&mut self, position: LogicalPoint, now: Instant) -> SettingsOutcome {
         let pressed = self.pressed.take();
-        if let Some(outcome) = self.seed_release().or_else(|| self.crop_release()) {
+        if let Some(outcome) = self.seed_release().or_else(|| self.crop_release()).or_else(|| self.ring_drag_release(position)) {
             return outcome;
         }
         if let Some(drag) = self.band.drag.take() {
@@ -263,12 +264,7 @@ impl SettingsView {
         }
         let released = self.hit_at(position);
         match (pressed, released) {
-            (Some(pressed), Some(released)) if pressed == released => {
-                let sheet = self.ring_sheet_open();
-                let outcome = self.activate(pressed, now);
-                self.note_ring_click(sheet, position, now);
-                outcome
-            }
+            (Some(pressed), Some(released)) if pressed == released => self.ring_release(pressed, position, now),
             _ => SettingsOutcome::redraw(pressed.is_some()),
         }
     }

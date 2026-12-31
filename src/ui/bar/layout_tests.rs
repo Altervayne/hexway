@@ -50,6 +50,7 @@ pub(in crate::ui) fn spec(
         start_search: crate::config::StartButtonSearch::WhenRoom,
         show_desktop: true,
         reserved_middle: false,
+        language_pair: false,
     }
 }
 

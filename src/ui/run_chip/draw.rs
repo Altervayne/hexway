@@ -3,10 +3,12 @@
 //! routine's sequence glyph, its name, the step, the station strip, "2/5"
 //! and Stop; paused, the critical pip, the notice, Retry, Skip, Stop and the
 //! seconds left; ended, the line, Undo when the line offers it, and close.
+//! Where each part stands follows the layout the window was sized by.
 
 // -- Crate Imports --
 use super::buttons::{inset, row};
 use super::chip::{BUTTON_PADDING, GAP, MARGIN, PAUSE_BUTTONS, RunChip, SWATCH, offer_label};
+use super::layout::RUNNING_LEFT;
 use super::marks::{draw_critical_pip, draw_stations};
 use super::{LineOffer, RunChipAction, WordedMode};
 use crate::config::BarStyle;
@@ -15,6 +17,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
+use crate::ui::controls::{CHIP_HEIGHT, CHIP_TEXT_LINE, ChipFlow};
 use crate::ui::copy::seconds_text;
 use crate::ui::glyphs::glyph_set;
 
@@ -35,11 +38,13 @@ impl RunChip {
         let catalog = self.catalog();
         let style = self.style.unwrap_or(BarStyle::Premium);
         let size = context.bar_size();
+        let widest = Some(self.widest.get()).filter(|widest| *widest > 0.0).unwrap_or(size.width - MARGIN * 2.0);
+        let layout = self.layout(&|text, style| context.measure_text(text, style).width, widest);
         let chip = LogicalRect {
             left: MARGIN,
             top: MARGIN,
             right: size.width - MARGIN,
-            bottom: MARGIN + self.chip_height(),
+            bottom: MARGIN + layout.height,
         };
         self.plate = chip;
         let plate = match style {
@@ -69,7 +74,8 @@ impl RunChip {
             palette.stroke_subtle
         };
         context.outline_shape(&plate, frame)?;
-        let center = (chip.top + chip.bottom) / 2.0;
+        // A step under way keeps its top row, words that wrap going under it.
+        let center = chip.top + CHIP_HEIGHT / 2.0;
         match &view.mode {
             WordedMode::Running { line } => {
                 let finish = self.finish();
@@ -129,19 +135,29 @@ impl RunChip {
                     palette.text_primary,
                     TextAlignment::Leading,
                 )?;
-                context.draw_text(
-                    line,
-                    TextStyle::Caption,
-                    row(name_left + name_width + GAP, strip_left - GAP, center),
-                    palette.text_secondary,
-                    TextAlignment::Leading,
-                )?;
+                match &layout.flow {
+                    None => context.draw_text(
+                        line,
+                        TextStyle::Caption,
+                        row(name_left + name_width + GAP, strip_left - GAP, center),
+                        palette.text_secondary,
+                        TextAlignment::Leading,
+                    )?,
+                    Some(flow) => {
+                        for (index, (_, words)) in flow.lines.iter().enumerate() {
+                            let top = chip.top + CHIP_HEIGHT - 4.0 + index as f32 * CHIP_TEXT_LINE;
+                            let bounds = LogicalRect { left: chip.left + RUNNING_LEFT, top, right: chip.right - GAP, bottom: top + CHIP_TEXT_LINE };
+                            context.draw_text(words, TextStyle::Caption, bounds, palette.text_secondary, TextAlignment::Leading)?;
+                        }
+                    }
+                }
             }
-            WordedMode::Paused {
-                notice,
-                seconds_left,
-            } => {
-                draw_critical_pip(context, palette, chip.left + 12.0, center)?;
+            WordedMode::Paused { seconds_left, .. } => {
+                let Some(flow) = &layout.flow else {
+                    return Ok(());
+                };
+                draw_critical_pip(context, palette, chip.left + 12.0, flow.text_center(chip.top))?;
+                let center = flow.button_center(chip.top);
                 let seconds = seconds_text(seconds_left.saturating_mul(1000), catalog);
                 let seconds_width = context
                     .measure_text(&seconds, TextStyle::Caption)
@@ -169,22 +185,20 @@ impl RunChip {
                     self.text_button(context, palette, bounds, label, *action)?;
                     right = bounds.left - GAP;
                 }
-                context.draw_text(
-                    notice,
-                    TextStyle::Caption,
-                    row(chip.left + 30.0, right, center),
-                    palette.text_primary,
-                    TextAlignment::Leading,
-                )?;
+                draw_words(context, palette, flow, chip, (chip.left + 30.0, right))?;
             }
-            WordedMode::Ended { line, failed, offer, swatch, note } => {
+            WordedMode::Ended { failed, offer, swatch, .. } => {
+                let Some(flow) = &layout.flow else {
+                    return Ok(());
+                };
+                let (words_center, center) = (flow.text_center(chip.top), flow.button_center(chip.top));
                 let mut left = chip.left + 12.0;
                 if *failed {
-                    draw_critical_pip(context, palette, left, center)?;
+                    draw_critical_pip(context, palette, left, words_center)?;
                     left += 10.0 + GAP;
                 }
                 if let Some((red, green, blue)) = *swatch {
-                    let bounds = LogicalRect { left, top: center - SWATCH / 2.0, right: left + SWATCH, bottom: center + SWATCH / 2.0 };
+                    let bounds = LogicalRect { left, top: words_center - SWATCH / 2.0, right: left + SWATCH, bottom: words_center + SWATCH / 2.0 };
                     let shape = match style {
                         BarStyle::Premium => Shape::RoundedRect { bounds, radius: 3.0 },
                         BarStyle::Console => Shape::Rect(bounds),
@@ -214,25 +228,29 @@ impl RunChip {
                     self.text_button(context, palette, bounds, label, offer.action())?;
                     right = bounds.left;
                 }
-                let line_centre = if note.is_some() { center - 8.0 } else { center };
-                context.draw_text(
-                    line,
-                    TextStyle::Caption,
-                    row(left, right - GAP, line_centre),
-                    palette.text_primary,
-                    TextAlignment::Leading,
-                )?;
-                if let Some(note) = note {
-                    context.draw_text(
-                        note,
-                        TextStyle::Caption,
-                        row(left, right - GAP, center + 8.0),
-                        palette.text_secondary,
-                        TextAlignment::Leading,
-                    )?;
-                }
+                draw_words(context, palette, flow, chip, (left, right - GAP))?;
             }
         }
         Ok(())
     }
+}
+
+/// The words of a pause or an end line from `left` to `right`, or across the
+/// chip when its buttons stand under them: a note is the second paragraph, in
+/// the quieter ink.
+fn draw_words(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    flow: &ChipFlow,
+    chip: LogicalRect,
+    (left, right): (f32, f32),
+) -> Result<(), RenderError> {
+    let right = if flow.stacked { chip.right - GAP } else { right };
+    for (index, (paragraph, words)) in flow.lines.iter().enumerate() {
+        let top = flow.line_top(chip.top, index);
+        let bounds = LogicalRect { left, top, right, bottom: top + CHIP_TEXT_LINE };
+        let ink = if *paragraph == 0 { palette.text_primary } else { palette.text_secondary };
+        context.draw_text(words, TextStyle::Caption, bounds, ink, TextAlignment::Leading)?;
+    }
+    Ok(())
 }

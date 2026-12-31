@@ -6,8 +6,8 @@
 
 // -- Crate Imports --
 use super::{RingAction, RingPart};
-use crate::config::RingEdit;
-use crate::ui::settings::SettingsView;
+use crate::config::{RingEdit, RingSpot};
+use crate::ui::settings::{SettingsView, copy};
 use crate::ui::settings::outcome::{SettingsAction, SettingsOutcome};
 use crate::ui::settings::rows::RowId;
 use crate::ui::settings::target::Target;
@@ -60,15 +60,22 @@ impl SettingsView {
                 let Some(add) = self.model.ring.offers.get(at).map(|offer| offer.add.clone()) else {
                     return SettingsOutcome::unchanged();
                 };
+                let add = self.at_sheet_spot(add);
+                let asked = match self.ring_spot() {
+                    RingSpot::Free => None,
+                    RingSpot::Slot(slot) | RingSpot::Before(slot) => Some(usize::from(slot) - 1),
+                };
                 let slot = self.model.ring.next_free();
                 let (held, most) = self.model.ring.count();
                 self.close_ring_sheet();
-                if held + 1 == most {
-                    self.focus_ring(RingPart::Remove(slot));
+                match asked {
+                    Some(asked) => self.focus_ring(RingPart::Slot(asked.min(self.model.ring.places() - 1))),
+                    None if held + 1 == most => self.focus_ring(RingPart::Slot(slot)),
+                    None => {}
                 }
                 self.ring_change(add, None)
             }
-            RingPart::Second if self.model.ring.inside().is_none() => {
+            RingPart::Second if self.takes_second() => {
                 if let Some(sheet) = self.model.ring.view.sheet.as_mut() {
                     sheet.naming = Some(String::new());
                 }
@@ -77,10 +84,62 @@ impl SettingsView {
             RingPart::AddSecond => self.add_second_ring(),
             RingPart::Browse(kind) => {
                 let parent = self.ring_shown().map(str::to_owned);
-                SettingsOutcome::action(SettingsAction::Ring(RingAction::PickPath { parent, kind }))
+                let spot = self.ring_spot();
+                SettingsOutcome::action(SettingsAction::Ring(RingAction::PickPath { parent, spot, kind }))
             }
             _ => SettingsOutcome::unchanged(),
         }
+    }
+
+    /// What the sheet adds to: the slot, the two items it goes between, or the
+    /// slot whose item is chosen again.
+    pub(super) fn ring_sheet_title(&self) -> String {
+        let ring = &self.model.ring;
+        let spot = ring.view.sheet.as_ref().map_or(RingSpot::Free, |sheet| sheet.spot);
+        let slot = match spot {
+            RingSpot::Free => ring.next_free() + 1,
+            RingSpot::Slot(slot) => {
+                if ring.line(usize::from(slot) - 1).is_some() {
+                    return self.catalog.fill(copy::RING_SHEET_AGAIN, [&slot.to_string()]);
+                }
+                usize::from(slot)
+            }
+            RingSpot::Before(before) => {
+                let (gap, count) = (usize::from(before) - 1, ring.shown().len().max(1));
+                let named = |at: usize| ring.line(at).map(|line| line.face.name.as_str());
+                let circular = ring.inside().is_none();
+                let first = gap.checked_sub(1).or_else(|| circular.then(|| count - 1));
+                let second = if circular { gap % count } else { gap };
+                if let (Some(first), Some(second)) = (first.and_then(named), named(second)) {
+                    return self.catalog.fill(copy::RING_SHEET_BETWEEN, [first, second]);
+                }
+                usize::from(before)
+            }
+        };
+        match ring.inside() {
+            Some((_, line)) => self.catalog.fill(copy::RING_SHEET_TITLE_SECOND, [&line.face.name, &slot.to_string()]),
+            None => self.catalog.fill(copy::RING_SHEET_TITLE, [&slot.to_string()]),
+        }
+    }
+
+    /// Where the open sheet's pick goes.
+    fn ring_spot(&self) -> RingSpot {
+        self.model.ring.view.sheet.as_ref().map_or(RingSpot::Free, |sheet| sheet.spot)
+    }
+
+    /// `add` at the place the sheet was opened for.
+    fn at_sheet_spot(&self, add: RingEdit) -> RingEdit {
+        match self.ring_spot() {
+            RingSpot::Free => add,
+            spot => RingEdit::At { spot, add: Box::new(add) },
+        }
+    }
+
+    /// Whether the sheet offers a second ring: in the first ring, and not in
+    /// place of an item chosen again.
+    pub(super) fn takes_second(&self) -> bool {
+        let again = matches!(self.ring_spot(), RingSpot::Slot(slot) if !self.ring_is_free(usize::from(slot) - 1));
+        self.model.ring.inside().is_none() && !again
     }
 
     /// The name typed so far for a second ring.
@@ -105,8 +164,9 @@ impl SettingsView {
         if name.is_empty() {
             return self.begin_field(Some(RowId::RingName));
         }
+        let edit = self.at_sheet_spot(RingEdit::AddSecond { name });
         self.close_ring_sheet();
-        self.ring_change(RingEdit::AddSecond { name }, None)
+        self.ring_change(edit, None)
     }
 
     /// The keys the name field answers in its own way: Enter adds the second
@@ -165,7 +225,7 @@ impl SettingsView {
         let mut stops = vec![filter];
         stops.extend(offered.iter().map(|at| Target::Ring(RingPart::Offer(*at))));
         let naming = self.model.ring.view.sheet.as_ref().is_some_and(|sheet| sheet.naming.is_some());
-        if self.model.ring.inside().is_none() && !naming {
+        if self.takes_second() && !naming {
             stops.push(Target::Ring(RingPart::Second));
         }
         let at = self.focus.and_then(|focus| stops.iter().position(|stop| *stop == focus));

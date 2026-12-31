@@ -18,7 +18,7 @@ use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::controls::{
     BUTTON_HEIGHT, ButtonKind, ButtonState, FieldLook, SegmentedLook, draw_button, draw_checkbox,
-    draw_focus_ring, draw_segmented, draw_switch, draw_text_field,
+    draw_focus_ring, draw_switch, draw_text_field,
 };
 
 impl SettingsView {
@@ -42,7 +42,7 @@ impl SettingsView {
             return Ok(());
         }
         match row.spec.control {
-            Control::Segmented(labels) => {
+            Control::Segmented(labels) | Control::Toggles(labels) => {
                 let chosen = self.chosen(id);
                 let hovered = match self.hover {
                     Some(Target::Segment(row, index)) if row == id => Some(index),
@@ -71,7 +71,7 @@ impl SettingsView {
                     hovered,
                     disabled,
                 };
-                let boxes = draw_segmented(context, palette, self.style, track, &look)?;
+                let boxes = super::ring_page::draw_choice(context, palette, self.style, track, (&look, row.spec.control, &self.model))?;
                 for (index, option) in boxes.iter().enumerate() {
                     if !disabled {
                         self.hits.push((*option, Target::Segment(id, index)));

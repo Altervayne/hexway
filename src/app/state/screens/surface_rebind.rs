@@ -79,24 +79,10 @@ impl AppState {
 
     /// Draw every notice chip up now again by its bar.
     pub(in crate::app::state) fn redraw_notices(&mut self) {
-        let (device, palette, bars) = (&self.render_device, self.settings.palette, &self.bars);
-        let screens = &mut self.screens;
-        let notices = [
-            screens.new_screen_notice.as_mut(),
-            screens.pop_out_line.as_mut(),
-            screens.guard.as_mut().and_then(|guard| guard.chip.as_mut()),
-            screens.moving.as_mut().and_then(|moving| moving.chip.as_mut()),
-            self.takeover.chip.as_mut(),
-        ];
-        let mut failed = None;
-        for notice in notices.into_iter().flatten() {
-            if let Some(bar) = bars.iter().find(|bar| bar.handle == notice.bar)
-                && let Err(error) = notice.place_and_draw(device, &palette, bar)
-            {
-                failed = Some(error);
-            }
-        }
-        if let Some(error) = failed {
+        self.stand_chips();
+        if let Some(chip) = self.screens.moving.as_mut().and_then(|moving| moving.chip.as_mut())
+            && let Err(error) = chip.place_and_draw(&self.render_device, &self.settings.palette, &self.bars, None)
+        {
             self.note_render_failure("notice draw failed", &error);
         }
         self.redraw_update_card();

@@ -109,6 +109,7 @@ impl AppState {
         let catalog = self.catalog();
         let changed = self.runs.chip.chip.set_view(view, style, catalog);
         self.sync_bar_chips();
+        let was_shown = self.runs.chip.shown;
         if !self.runs.chip.chip.is_shown() || self.run_stands_in_bar() {
             // It fades out in place, clicks passing through.
             let leaves = self.exit_motion() != MotionScale::Off;
@@ -118,19 +119,19 @@ impl AppState {
                 self.hide_left(SurfaceId::RunChip);
             }
             self.follow_run_in_chip_menu();
+            self.restand_for_run(false, was_shown, changed);
             return;
         }
         // The chip first, so a menu changing rows is placed by the chip as it
         // now stands.
-        if changed || !self.runs.chip.shown {
-            self.place_and_draw_chip();
-        }
+        self.restand_for_run(true, was_shown, changed);
         self.follow_run_in_chip_menu();
     }
 
-    /// Place the chip where `chip_spot` says and draw it.
-    fn place_and_draw_chip(&mut self) {
-        let Some((placement, dpi, edge)) = self.chip_spot() else {
+    /// Place the chip where `chip_spot` says, over the chips `below` it, and
+    /// draw it.
+    pub(super) fn place_and_draw_chip(&mut self, below: &[ScreenRectangle]) {
+        let Some((placement, dpi, edge)) = self.chip_spot(below) else {
             return;
         };
         let (width, height) = (placement.width(), placement.height());
@@ -184,8 +185,8 @@ impl AppState {
 
     /// Draw the chip again where it is, as asked by the system.
     pub(super) fn redraw_run_chip(&mut self) {
-        if self.runs.chip.shown && !self.render_device_lost {
-            self.place_and_draw_chip();
+        if self.runs.chip.shown {
+            self.stand_chips();
         }
     }
 

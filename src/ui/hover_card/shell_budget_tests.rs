@@ -41,7 +41,7 @@ fn busy_indicators() -> IndicatorsShown {
             .into_iter()
             .map(|kind| InUseShown { kind, apps: 12, names: Vec::new() })
             .collect(),
-        language: Some(LanguageShown { letters: ShownText::clean("FRA"), name: long }),
+        language: Some(LanguageShown { letters: ShownText::clean("FRA"), name: long.clone(), layout: long, keyboard: Some(ShownText::clean("US2")) }),
     }
 }
 

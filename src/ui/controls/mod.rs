@@ -3,13 +3,14 @@
 //! buttons of the windows Hexway draws its own caption for, the accent
 //! swatches, the text field with the text model every field edits through,
 //! the hotkey well, the slider, the icon button, the link rows and the toggle
-//! tile, and the word breaker.
+//! tile, the word breaker, and how a floating chip lays its words out.
 
 // Submodules.
 mod access_underline;
 mod button;
 mod caption_button;
 mod checkbox;
+mod chip_flow;
 mod chord_well;
 mod flow;
 mod focus_ring;
@@ -42,6 +43,7 @@ pub(super) use button::{
 };
 pub(super) use caption_button::{CaptionButtonState, CaptionGlyph, draw_caption_button};
 pub(super) use checkbox::{CHECKBOX_SIDE, draw_checkbox};
+pub(super) use chip_flow::{CHIP_HEIGHT, CHIP_LINES, CHIP_TEXT_LINE, CHIP_WIDEST, ChipFlow, chip_flow};
 pub(super) use chord_well::{WELL_HEIGHT, WellContent, draw_chord_well, well_width};
 pub(super) use flow::{flow, widest_line};
 pub(super) use focus_ring::draw_focus_ring;
@@ -51,7 +53,7 @@ pub(super) use icon_button::{
 pub(super) use keycap::{ChipLook, Join, chip_chord, chip_joined, chord_width, draw_keycap, joined_width, keycap_width};
 pub(super) use screen_map::{desktop_layout, edge_strip};
 pub(super) use segmented::{
-    SegmentedLook, draw_corner_ticks, draw_segmented, segmented_size,
+    SegmentedLook, draw_corner_ticks, draw_segmented, draw_toggles, segmented_size,
 };
 #[cfg(test)]
 pub(super) use swatches::SWATCH_CELL_WIDTH;

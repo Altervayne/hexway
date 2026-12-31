@@ -32,7 +32,7 @@ fn round_trip(text: &str, change: impl Fn(&mut Desk), names: &[&str]) {
     assert_eq!(desk.store.ring(), &ring, "one Undo takes it back");
     // A section taken out comes back at the end of the file.
     let sorted = |mut lines: Vec<String>| {
-        lines.retain(|line| !line.is_empty());
+        lines.retain(|line| !line.is_empty() && line != "[quick_ring]");
         lines.sort();
         lines
     };
@@ -41,10 +41,11 @@ fn round_trip(text: &str, change: impl Fn(&mut Desk), names: &[&str]) {
 
 #[test]
 fn each_edit_is_one_step_that_one_undo_takes_back() {
-    round_trip(GAP, |desk| desk.press(RingPart::Down(0)), &["-", "Lock", "Terminal", "Pick colour"]);
-    round_trip(GAP, |desk| desk.press(RingPart::Up(3)), &["Lock", "-", "Pick colour", "Terminal"]);
-    round_trip(GAP, |desk| desk.press(RingPart::Remove(0)), &["-", "-", "Terminal", "Pick colour"]);
-    round_trip(GAP, |desk| desk.press(RingPart::Remove(3)), &["Lock", "-", "Terminal"]);
+    round_trip(GAP, |desk| desk.shift(0, StartKey::Down), &["-", "Lock", "Terminal", "Pick colour"]);
+    round_trip(GAP, |desk| desk.shift(3, StartKey::Up), &["Lock", "-", "Pick colour", "Terminal"]);
+    round_trip(GAP, |desk| desk.delete(0), &["-", "-", "Terminal", "Pick colour"]);
+    round_trip(GAP, |desk| desk.delete(3), &["Lock", "-", "Terminal", "-"]);
+    round_trip(GAP, |desk| desk.press(RingPart::Shut(1)), &["Lock", "Terminal", "Pick colour"]);
     let add = |desk: &mut Desk| {
         desk.press(RingPart::Add);
         desk.press(RingPart::Offer(5));
@@ -54,13 +55,14 @@ fn each_edit_is_one_step_that_one_undo_takes_back() {
 }
 
 #[test]
-fn a_move_writes_slots_only_and_the_ends_and_the_empty_slots_offer_none() {
+fn a_move_writes_slots_only_and_only_a_free_slot_has_a_cross() {
     let mut desk = Desk::new(GAP);
-    for gone in [RingPart::Up(0), RingPart::Down(3), RingPart::Up(1), RingPart::Down(1), RingPart::Remove(1)] {
+    assert!(desk.shows(RingPart::Shut(1)));
+    for gone in [RingPart::Shut(0), RingPart::Shut(2), RingPart::Remove(0), RingPart::Gap(1), RingPart::Gap(2)] {
         assert!(!desk.shows(gone), "{gone:?}");
     }
     let before = desk.file();
-    desk.press(RingPart::Up(3));
+    desk.shift(3, StartKey::Up);
     let changed: Vec<(String, String)> = before.into_iter().zip(desk.file()).filter(|(old, new)| old != new).collect();
     assert_eq!(changed.len(), 2);
     assert!(changed.iter().all(|(old, new)| old.starts_with("slot") && new.starts_with("slot")), "{changed:?}");
@@ -82,16 +84,16 @@ fn a_second_ring_is_added_filled_reordered_and_emptied_on_the_same_card() {
     }
     assert_eq!(desk.store.ring().ring(Some(&id)).expect("a ring").len(), 2);
     let names = desk.names();
-    desk.press(RingPart::Down(0));
+    desk.shift(0, StartKey::Down);
     assert_eq!(desk.names(), [names[1].clone(), names[0].clone()]);
-    desk.press(RingPart::Remove(1));
-    desk.press(RingPart::Remove(0));
+    desk.delete(1);
+    desk.delete(0);
     assert_eq!(desk.view.ring_shown(), Some(id.as_str()), "the ring stays, with nothing in it");
     assert!(desk.names().is_empty() && desk.shows(RingPart::Add) && !desk.shows(RingPart::Suggest));
     desk.press(RingPart::Back);
     assert_eq!(desk.names(), ["Lock", "Tools"]);
-    assert_eq!(desk.view.focus, Some(Target::Ring(RingPart::Edit(1))));
-    desk.press(RingPart::Remove(1));
+    assert_eq!(desk.view.focus, Some(Target::Ring(RingPart::Slot(1))));
+    desk.delete(1);
     assert!(!desk.file().iter().any(|line| line.contains("ring_inner")));
 }
 
@@ -116,13 +118,13 @@ fn a_full_ring_takes_no_more_and_a_removed_item_frees_its_slot() {
     assert!(!desk.shows(RingPart::Add));
     desk.view.activate(Target::Ring(RingPart::Add), std::time::Instant::now());
     assert!(!desk.view.ring_sheet_open());
-    desk.press(RingPart::Remove(2));
+    desk.delete(2);
     desk.press(RingPart::Add);
     desk.press(RingPart::Offer(8));
     assert_eq!(desk.names()[2], "Calculator");
-    assert_eq!(desk.view.focus, Some(Target::Ring(RingPart::Remove(2))), "Add is dimmed again");
+    assert_eq!(desk.view.focus, Some(Target::Ring(RingPart::Slot(2))), "Add is dimmed again");
     // A second ring holds seven.
-    desk.press(RingPart::Edit(0));
+    desk.press(RingPart::Slot(0));
     for held in 2..7 {
         assert_eq!(desk.view.model.ring.count(), (held, 7));
         desk.press(RingPart::Add);
@@ -141,27 +143,26 @@ fn the_card_is_worked_by_keyboard_alone() {
         other => panic!("{other:?}"),
     };
     desk.key_with(StartKey::Tab, StartModifiers { shift: true, ..StartModifiers::default() });
-    assert_eq!(focus(&desk), RingPart::Remove(3));
-    desk.key(StartKey::Up);
-    assert_eq!(focus(&desk), RingPart::Remove(2));
-    desk.key(StartKey::Up);
-    assert_eq!(focus(&desk), RingPart::Remove(0), "past the empty slot");
+    assert_eq!(focus(&desk), RingPart::Slot(0));
+    desk.key(StartKey::Down);
+    assert_eq!(focus(&desk), RingPart::Slot(1));
     // Alt and an arrow take the item along, the focus with it.
+    desk.key(StartKey::Up);
     desk.key_with(StartKey::Down, ALT);
     assert_eq!(desk.names(), ["-", "Lock", "Terminal", "Pick colour"]);
-    assert_eq!(focus(&desk), RingPart::Down(1));
+    assert_eq!(focus(&desk), RingPart::Slot(1));
     desk.key_with(StartKey::Down, ALT);
     desk.key_with(StartKey::Down, ALT);
     assert_eq!(desk.names(), ["-", "Terminal", "Pick colour", "Lock"]);
-    assert_eq!(focus(&desk), RingPart::Up(3), "Down is dimmed on the last line");
     desk.key_with(StartKey::Down, ALT);
-    assert_eq!(desk.names()[3], "Lock", "it stays at the end");
+    assert_eq!(desk.names(), ["Lock", "Terminal", "Pick colour", "-"], "round to the first slot");
     desk.key(StartKey::Delete);
-    assert_eq!(desk.names(), ["-", "Terminal", "Pick colour"]);
-    assert_eq!(focus(&desk), RingPart::Remove(2));
+    assert_eq!(desk.names(), ["-", "Terminal", "Pick colour", "-"]);
     desk.key(StartKey::Delete);
+    assert_eq!(desk.names(), ["Terminal", "Pick colour", "-"]);
+    desk.key(StartKey::Tab);
+    desk.key_with(StartKey::Tab, StartModifiers { shift: true, ..StartModifiers::default() });
     desk.key(StartKey::Delete);
-    assert_eq!(focus(&desk), RingPart::Add, "with nothing left to take out");
     desk.key(StartKey::Enter);
     assert!(desk.view.ring_sheet_open());
 }
@@ -169,7 +170,7 @@ fn the_card_is_worked_by_keyboard_alone() {
 #[test]
 fn escape_leaves_a_second_ring_and_nothing_else_of_the_page() {
     let mut desk = Desk::new(FULL);
-    desk.press(RingPart::Edit(0));
+    desk.press(RingPart::Slot(0));
     desk.key(StartKey::Escape);
     assert_eq!((desk.view.ring_shown(), desk.view.page), (None, Page::QuickRing));
     desk.key(StartKey::Escape);
@@ -179,7 +180,7 @@ fn escape_leaves_a_second_ring_and_nothing_else_of_the_page() {
 #[test]
 fn every_part_the_focus_moves_to_is_scrolled_into_view() {
     let mut desk = Desk::new(FULL);
-    desk.press(RingPart::Up(1));
+    desk.focus_slot(0);
     for _ in 0..7 {
         desk.key_with(StartKey::Down, ALT);
         let (bounds, _) = *desk.view.hits.iter().find(|(_, target)| Some(*target) == desk.view.focus).expect("it answers");
@@ -204,13 +205,15 @@ fn the_size_is_written_locked_by_config_and_reset_with_the_items_kept() {
     let config = reload_config_file(Some(b"[quick_ring]\nsize = small\nhotkey = ctrl+shift+space\n")).expect("read");
     let mut desk = Desk::with_config(GAP, config);
     assert!(desk.view.model.settings.is_locked(SettingKey::RingSize));
+    // Tall enough for the row to show under the items.
+    desk.view.set_size(crate::render::LogicalSize { width: 960.0, height: 1400.0 });
     desk.view.pending_row = Some(RowId::RingSize);
     desk.draw();
     let answers = |target: Target| desk.view.hits.iter().any(|(_, hit)| *hit == target);
     assert!(!answers(large) && !answers(Target::HotkeyChange(RowId::RingHotkey)));
     assert!(answers(Target::LockOpen(RowId::RingSize)));
     let items = desk.file();
-    desk.press(RingPart::Remove(0));
+    desk.delete(0);
     assert_ne!(desk.file(), items, "the items are not config.ini's");
 }
 
@@ -244,8 +247,8 @@ fn the_shape_shows_at_once_is_written_locked_by_config_and_reset() {
 #[test]
 fn a_new_model_keeps_the_ring_shown_and_another_page_forgets_it() {
     let mut desk = Desk::new(FULL);
-    desk.press(RingPart::Edit(0));
-    desk.press(RingPart::Remove(0));
+    desk.press(RingPart::Slot(0));
+    desk.delete(0);
     assert_eq!(desk.view.ring_shown(), Some("a"));
     desk.view.go_to(Page::Hives);
     desk.view.go_to(Page::QuickRing);

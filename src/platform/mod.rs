@@ -180,7 +180,7 @@ pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
 };
 pub use input::{key_decode::{modifiers_held, shift_held, space_held}, messages::typed_key_is_held};
-pub use input_language::{InputLanguage, foreground_input_language};
+pub use input_language::{InputLanguage, LayoutSwitch, foreground_input_language, foreground_layout, switch_keyboard_layout};
 pub use key_legend::digit_key_legend;
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use jump_lists::{
@@ -290,7 +290,7 @@ pub use click_through_windows::{
     create_card_window, create_drag_window, create_key_holder_window, create_outline_window, create_recording_mark_window, create_shadow_window,
     create_tip_window, create_volume_window,
 };
-pub use ring_input::{RingButtonHook, RingHeard, RingInput, RingKey, RingKeysHook, SideButton};
+pub use ring_input::{RingButtonHook, RingHeard, RingInput, RingKey, RingKeysHook, RingPresses, SideButton};
 pub use ring_window::create_ring_window;
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

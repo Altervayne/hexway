@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
-use crate::ui::status::{IndicatorKind, IndicatorsShown, QuietShown};
+use crate::ui::status::{IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 
 /// The element's card and its Wide row with nothing on.
 pub const NOTIFICATIONS: TextKey = TextKey::new("shell.notifications");
@@ -58,6 +58,8 @@ const NAMED: [TemplateKey<1>; 3] = [
 pub const IN_USE_BY: PluralKey<0> = PluralKey::new("shell.in_use_by", []);
 /// The language's card. {language}: its name in Windows' display language.
 pub const INPUT_LANGUAGE: TemplateKey<1> = TemplateKey::new("shell.input_language", ["language"]);
+/// Its second line. {layout}: the keyboard layout's name.
+pub const KEYBOARD_LAYOUT: TemplateKey<1> = TemplateKey::new("shell.keyboard_layout", ["layout"]);
 
 /// A local time as the bar writes one.
 pub fn clock_time((hour, minute): (u8, u8)) -> String {
@@ -94,15 +96,21 @@ fn device_index(kind: IndicatorKind) -> Option<usize> {
     }
 }
 
+/// The language's card: the language, and the keyboard layout when its name is
+/// known.
+fn language_lines(language: &LanguageShown, catalog: &Catalog) -> Vec<String> {
+    let mut lines = vec![catalog.fill(INPUT_LANGUAGE, [language.name.as_str()])];
+    if !language.layout.is_empty() {
+        lines.push(catalog.fill(KEYBOARD_LAYOUT, [language.layout.as_str()]));
+    }
+    lines
+}
+
 /// An indicator's card: in use, and by how many apps; with the names asked
 /// for, each app's own line.
 pub fn indicator_lines(kind: IndicatorKind, shown: &IndicatorsShown, catalog: &Catalog) -> Vec<String> {
     let Some(index) = device_index(kind) else {
-        return shown
-            .language
-            .iter()
-            .map(|language| catalog.fill(INPUT_LANGUAGE, [language.name.as_str()]))
-            .collect();
+        return shown.language.iter().flat_map(|language| language_lines(language, catalog)).collect();
     };
     let Some(in_use) = shown.in_use(kind) else {
         return Vec::new();
@@ -162,10 +170,17 @@ mod tests {
         let english = Catalog::english();
         let shown = IndicatorsShown {
             in_use: Vec::new(),
-            language: Some(LanguageShown { letters: ShownText::clean("FRA"), name: ShownText::clean("French (France)") }),
+            language: Some(LanguageShown {
+                letters: ShownText::clean("FRA"),
+                name: ShownText::clean("French (France)"),
+                layout: ShownText::clean("French (AZERTY)"),
+                keyboard: None,
+            }),
         };
-        assert_eq!(indicator_lines(IndicatorKind::Language, &shown, english), ["Input language: French (France)"]);
+        let lines = indicator_lines(IndicatorKind::Language, &shown, english);
+        assert_eq!(lines, ["Input language: French (France)", "Keyboard layout: French (AZERTY)"]);
         let french = Catalog::bundled("fr").expect("bundled");
-        assert_eq!(indicator_lines(IndicatorKind::Language, &shown, french), ["Langue de saisie\u{A0}: French (France)"]);
+        let lines = indicator_lines(IndicatorKind::Language, &shown, french);
+        assert_eq!(lines, ["Langue de saisie\u{A0}: French (France)", "Disposition du clavier\u{A0}: French (AZERTY)"]);
     }
 }

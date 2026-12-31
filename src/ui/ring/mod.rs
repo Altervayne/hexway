@@ -10,6 +10,7 @@
 // -- Crate Imports --
 use crate::render::{DpiScale, Glyph, LogicalPoint, LogicalSize};
 use crate::ring::{Aim, Layout, Point};
+use crate::ui::ModuleLogo;
 use crate::ui::start::{IconOf, IconRequest, icon_key};
 
 // Submodules.
@@ -21,6 +22,12 @@ mod keys;
 mod keys_tests;
 mod layout;
 #[cfg(test)]
+mod logo_picture_tests;
+mod marks;
+mod name_fit;
+#[cfg(test)]
+mod name_fit_tests;
+#[cfg(test)]
 mod not_added_picture_tests;
 mod plate;
 mod signposts;
@@ -30,10 +37,11 @@ mod tip;
 mod trail;
 mod words;
 
-pub(crate) use draw::{draw_icon as draw_ring_icon, draw_ring as draw_quick_ring};
+pub(crate) use draw::{draw_icon as draw_ring_icon, draw_marked_ring, draw_ring as draw_quick_ring};
+pub(crate) use marks::{RingMarks, draw_cell_alone};
 pub(in crate::ui) use layout::dashes;
 pub(crate) use signposts::ring_form;
-pub(crate) use words::{choose_items as choose_ring_items, empty as ring_empty_word, ring_back, ring_face, second_ring_face};
+pub(crate) use words::{action_logo, choose_items as choose_ring_items, ring_back, ring_face, second_ring_face};
 
 /// The side of an item's icon, in DIPs at every ring size, as its text is.
 const ICON_SIDE: f32 = 20.0;
@@ -44,6 +52,8 @@ pub(crate) enum RingIcon {
     /// An app's or a file's own icon; the name's initial stands in until the
     /// device holds it.
     Picture(IconOf),
+    /// The logo of the module whose action the item starts.
+    Logo(ModuleLogo),
 }
 
 /// What a filled slot shows.
@@ -97,7 +107,7 @@ pub(crate) fn icon_requests(faces: &[Option<RingFace>], scale: DpiScale) -> Vec<
         .flatten()
         .filter_map(|face| match &face.icon {
             RingIcon::Picture(of) => Some(IconRequest { key: icon_key(of, pixels), of: of.clone(), pixels }),
-            RingIcon::Glyph(_) => None,
+            RingIcon::Glyph(_) | RingIcon::Logo(_) => None,
         })
         .collect()
 }

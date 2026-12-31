@@ -8,7 +8,7 @@ use crate::ring::Key;
 /// first. A press of the side button ends the ring that is open or opens a
 /// new one, so the keys heard after one were for a ring that is gone.
 pub(super) fn in_order(keys: Vec<RingHeard>, buttons: Vec<RingHeard>) -> Vec<RingHeard> {
-    let press = buttons.iter().find(|heard| matches!(heard.input, RingInput::ButtonDown(_))).map(|heard| heard.at);
+    let press = buttons.iter().find(|heard| matches!(heard.input, RingInput::ButtonDown(_) | RingInput::ClickDown(_))).map(|heard| heard.at);
     let mut heard: Vec<RingHeard> = keys.into_iter().filter(|key| press.is_none_or(|press| key.at <= press)).collect();
     heard.extend(buttons);
     // Stable: of one moment, the keys come first.

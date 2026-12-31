@@ -225,6 +225,7 @@ impl AppState {
     /// The clock ticked: a paused player's stay may be over, a progress line
     /// may move a DIP, and the media panel's elapsed time a second.
     pub(in crate::app::state) fn tick_status(&mut self) {
+        self.tick_input_language();
         self.tick_radios();
         self.tick_quiet();
         let leave = self.status.linger.next_leave(self.settings.effective.media.linger);

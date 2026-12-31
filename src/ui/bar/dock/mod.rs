@@ -28,10 +28,13 @@ mod metrics;
 mod reorder_tests;
 mod spread;
 #[cfg(test)]
+mod start_tests;
+#[cfg(test)]
 pub(super) mod spread_tests;
 mod tile;
 
 pub(in crate::ui) use draw::dock_logo_side;
+pub use magnify::DOCK_REACH;
 pub(in crate::ui) use magnify::GROWN as DOCK_GROWN;
 pub(in crate::ui) use metrics::dock_tile_shape;
 pub(super) use draw::{draw_dock_button, draw_dock_shadows, draw_dock_start};

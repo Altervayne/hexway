@@ -4,7 +4,8 @@
 //! could not be read is Unknown and shows nothing. Apps are named only when
 //! the person asked, from the entry's name (a package's family name or a
 //! program's file), and the names stay on screen, never in a file or on the
-//! error stream. The language shows only while two or more are installed.
+//! error stream. The language shows only while two or more keyboard layouts
+//! are installed.
 
 // -- Crate Imports --
 use crate::platform::{ConsentEntry, InputLanguage};
@@ -61,11 +62,16 @@ pub(in crate::app) fn device_use(entries: Option<&[ConsentEntry]>, with_names: b
     DeviceUse::InUse { apps: using.len(), names }
 }
 
-/// The language as the indicator shows it: only while two or more input
-/// languages are installed.
+/// The language as the indicator shows it: only while two or more keyboard
+/// layouts are installed, of one language or more.
 pub(in crate::app) fn language_shown(reading: Option<&InputLanguage>) -> Option<LanguageShown> {
     let reading = reading.filter(|reading| reading.several)?;
-    Some(LanguageShown { letters: ShownText::clean(&reading.letters), name: ShownText::clean(&reading.name) })
+    Some(LanguageShown {
+        letters: ShownText::clean(&reading.letters),
+        name: ShownText::clean(&reading.name),
+        layout: ShownText::clean(&reading.layout),
+        keyboard: reading.keyboard.as_deref().map(ShownText::clean),
+    })
 }
 
 /// Every indicator that shows: the devices in use, then the language.
@@ -81,7 +87,7 @@ pub(in crate::app) fn indicators_shown(state: &IndicatorsState, language: Option
     IndicatorsShown { in_use, language }
 }
 
-/// The page of Windows' settings an indicator's click opens.
+/// The page of Windows' settings an indicator opens.
 pub(in crate::app) fn privacy_page(kind: IndicatorKind) -> &'static str {
     match kind {
         IndicatorKind::Microphone => "ms-settings:privacy-microphone",
@@ -97,7 +103,7 @@ pub(in crate::app) fn privacy_page(kind: IndicatorKind) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DeviceUse, IndicatorsState, app_name, device_use, indicators_shown, language_shown, privacy_page};
+    use super::{DeviceUse, IndicatorsState, ShownText, app_name, device_use, indicators_shown, language_shown, privacy_page};
     use crate::platform::{ConsentEntry, InputLanguage};
     use crate::ui::{IndicatorKind, LanguageShown};
 
@@ -142,18 +148,22 @@ mod tests {
                 DeviceUse::InUse { apps: 2, names: Vec::new() },
             ],
         };
-        let language = Some(LanguageShown { letters: crate::ui::copy::ShownText::clean("FRA"), name: Default::default() });
+        let letters = crate::ui::copy::ShownText::clean("FRA");
+        let language = Some(LanguageShown { letters, name: Default::default(), layout: Default::default(), keyboard: None });
         let shown = indicators_shown(&state, language);
         assert_eq!(shown.kinds(), [IndicatorKind::Camera, IndicatorKind::Location, IndicatorKind::Language]);
         assert!(indicators_shown(&IndicatorsState::default(), None).kinds().is_empty());
     }
 
     #[test]
-    fn the_language_shows_only_with_two_or_more() {
-        let one = InputLanguage { letters: "FRA".to_owned(), name: "French".to_owned(), several: false };
+    fn the_language_shows_with_two_layouts_even_of_one_language() {
+        let (letters, name, layout) = ("FRA".to_owned(), "French".to_owned(), "French".to_owned());
+        let one = InputLanguage { letters, name, layout, keyboard: None, several: false };
         assert_eq!(language_shown(Some(&one)), None);
-        let two = InputLanguage { several: true, ..one };
-        assert_eq!(language_shown(Some(&two)).map(|shown| shown.letters.as_str().to_owned()).as_deref(), Some("FRA"));
+        let two = InputLanguage { several: true, keyboard: Some("US".to_owned()), ..one };
+        let shown = language_shown(Some(&two)).expect("shown");
+        let keyboard = shown.keyboard.as_ref().map(ShownText::as_str);
+        assert_eq!((shown.letters.as_str(), keyboard, shown.layout.as_str()), ("FRA", Some("US"), "French"));
         assert_eq!(language_shown(None), None);
     }
 

@@ -3,14 +3,17 @@
 //! a launcher: the routine's name, the step running, a station per step, how
 //! far it is, and Stop. A failure turns it into the pause notice (Retry, Skip,
 //! Stop, and the count down to the stop); the end of a run leaves one line
-//! saying how it ended. The application builds what it shows from the runner
+//! saying how it ended. Words too long for one line wrap. The application builds what it shows from the runner
 //! (`RunChipView`) and draws it here; a click comes back as a `RunChipAction`.
 
 // Submodules.
 mod buttons;
 mod chip;
 mod draw;
+mod layout;
 mod marks;
+#[cfg(test)]
+mod words_tests;
 
 pub use chip::RunChip;
 pub(in crate::ui) use marks::{draw_critical_pip, draw_stations};

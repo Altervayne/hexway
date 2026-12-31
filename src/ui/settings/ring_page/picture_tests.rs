@@ -9,7 +9,7 @@ use std::time::Instant;
 use super::RingPart;
 use super::in_sheet;
 use super::sample_tests::{FULL, ring_model_in};
-use crate::config::{BarStyle, store_from_text};
+use crate::config::{BarStyle, RingEditor, store_from_text};
 use crate::locale::Catalog;
 use crate::render::theme::{AccentChoice, AccentPreset, Ground, Palette, SurfaceChoice, SurfaceFamily, ThemeChoice};
 use crate::render::{LayerPainter, LogicalRect, LogicalSize, RenderDevice};
@@ -20,7 +20,7 @@ use crate::ui::settings::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, SettingsPainter,
 
 /// What is on screen: nothing in the ring, its items, a second ring, or the
 /// sheet over either.
-const SCENES: [&str; 6] = ["first-use", "items", "second", "add", "name", "gaps"];
+const SCENES: [&str; 9] = ["first-use", "items", "second", "add", "name", "gaps", "list", "list-gaps", "list-second"];
 
 const GAPS: &str = "[ring_item.a]\nslot = 1\nname = A very long name for the ring of captures\n[ring_item.b]\nslot = 3\n\
     target = app:Contoso.Teams\nlabel = Microsoft Teams (work) - Contoso tenant\n[ring_item.z]\nslot = 4\ntarget = later:x\n";
@@ -28,7 +28,7 @@ const GAPS: &str = "[ring_item.a]\nslot = 1\nname = A very long name for the rin
 fn view(scene: &str, style: BarStyle, catalog: &'static Catalog, size: LogicalSize) -> SettingsView {
     let text = match scene {
         "first-use" => "",
-        "gaps" => GAPS,
+        "gaps" | "list-gaps" => GAPS,
         _ => FULL,
     };
     let mut model = model();
@@ -36,7 +36,10 @@ fn view(scene: &str, style: BarStyle, catalog: &'static Catalog, size: LogicalSi
     if matches!(scene, "add" | "name") {
         model.ring.lines[2] = None;
     }
-    if scene == "gaps" {
+    if scene.starts_with("list") {
+        model.settings.ring.editor = RingEditor::List;
+    }
+    if scene.ends_with("gaps") {
         let line = model.ring.lines[2].as_mut().expect("an app");
         line.face.why = Some("Not installed".to_owned());
     }
@@ -44,7 +47,7 @@ fn view(scene: &str, style: BarStyle, catalog: &'static Catalog, size: LogicalSi
     view.set_size(size);
     view.go_to(Page::QuickRing);
     let parts: &[RingPart] = match scene {
-        "second" => &[RingPart::Edit(0)],
+        "second" | "list-second" => &[RingPart::Slot(0)],
         "add" => &[RingPart::Add],
         "name" => &[RingPart::Add, RingPart::Second],
         _ => &[],
@@ -62,6 +65,17 @@ fn palette(ground: Ground) -> Palette {
     let accent = AccentChoice::Preset(AccentPreset::Corridor);
     let surfaces = SurfaceChoice::Family(SurfaceFamily::default_on(ground));
     Palette::resolve(&ThemeChoice { ground, surfaces, ..ThemeChoice::with_accent(accent) }).0
+}
+
+/// Parts drawn one over the other on purpose: the ring's cells with their
+/// crosses and pluses, and a line with its own buttons.
+fn layered(one: Target, other: Target) -> bool {
+    let part = |target| match target {
+        Target::Ring(RingPart::Slot(_) | RingPart::BackCell) => Some(0),
+        Target::Ring(RingPart::Shut(_) | RingPart::Gap(_) | RingPart::Edit(_) | RingPart::Remove(_)) => Some(1),
+        _ => None,
+    };
+    matches!((part(one), part(other)), (Some(a), Some(b)) if a == 0 || b == 0)
 }
 
 #[test]
@@ -96,7 +110,7 @@ fn every_part_keeps_to_its_card_or_the_sheet_and_covers_no_other() {
                 assert!(inside, "{tag} {scene} {target:?} {part:?} in {room:?}");
                 for (other, covered) in &parts[at + 1..] {
                     let apart = part.right <= other.left || other.right <= part.left || part.bottom <= other.top || other.bottom <= part.top;
-                    assert!(apart, "{tag} {scene} {target:?} and {covered:?}");
+                    assert!(apart || layered(*target, *covered), "{tag} {scene} {target:?} and {covered:?}");
                 }
             }
         }

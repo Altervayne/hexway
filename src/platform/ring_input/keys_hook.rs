@@ -19,13 +19,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::button_rules::Keys;
 use super::hook_thread::{HookJob, HookThread, wake_own_thread};
 use super::key_id::KeyId;
+use super::opening_keys::OpeningKeys;
 use super::order::{RingOrder, Shortcut};
 use super::rules::{KeyEvent, KeyRules};
 use super::shared::{Shared, say_now, with_shared};
 use super::{RingHeard, RingInput};
-use crate::config::HotkeyChord;
+use crate::config::{HotkeyChord, MouseChord};
 use crate::platform::hotkey::virtual_key;
 use crate::platform::input::{OWN_INPUT_MARK, PhysicalPoint};
 use crate::platform::input_language::foreground_scan_code;
@@ -54,17 +56,19 @@ impl RingKeysHook {
     }
 
     /// A ring opened, by its `shortcut` when `by_shortcut`, else by the side
-    /// button: hear its keys. Only a shortcut that opened it has its release
+    /// button or by the `click`, whose keys may still be held: hear its keys. Only a shortcut that opened it has its release
     /// said, at once when it is up already. Returns `false` when no hook can
     /// run; one Windows refuses later says `Unheard`.
-    pub fn open(&mut self, shortcut: Option<HotkeyChord>, by_shortcut: bool) -> bool {
+    pub fn open(&mut self, shortcut: Option<HotkeyChord>, by_shortcut: bool, click: Option<MouseChord>) -> bool {
+        let held = click.map(|chord| Keys { control: chord.control, alt: chord.alt, shift: chord.shift, windows: false });
         // What an earlier ring left unread is not this one's.
         self.shared.take();
         self.order = RingOrder {
-            ring: self.order.ring.wrapping_add(1),
+            ring: self.order.ring.wrapping_add(1).max(1),
             open: true,
             shortcut: shortcut.map(Shortcut::from),
             by_shortcut,
+            opening: held.map(OpeningKeys::of).unwrap_or_default(),
             repeat_gap: longest_repeat_wait(),
         };
         self.shared.set_order(self.order.pack());
@@ -127,7 +131,8 @@ fn is_down(key: u32) -> bool {
 /// Windows had removed it.
 ///
 /// A press that closes the ring is masked from here, just after the callback
-/// that saw it: before its modifiers can be let go, however busy the UI is.
+/// that saw it: before its modifiers can be let go, however busy the UI is. So
+/// is each repeat of a modifier held since the click that opened the ring.
 fn look_at_shortcut() {
     if with_rules(|rules| rules.take_mask()) {
         send_masking_key();

@@ -59,6 +59,7 @@ impl SettingsView {
                 Some(target) => self.activate(target, now),
                 None => SettingsOutcome::unchanged(),
             },
+            StartKeyEvent::Character(character) if self.ring_types() => self.ring_typed(character),
             StartKeyEvent::Character(character) if self.focus == Some(Target::Search) => {
                 self.begin_field(None);
                 self.type_into_field(character)
@@ -86,9 +87,7 @@ impl SettingsView {
         }
         let searching = self.field.as_ref().is_some_and(|field| field.row.is_none());
         Some(match event {
-            StartKeyEvent::Character(character) => {
-                self.type_into_field(character)
-            }
+            StartKeyEvent::Character(character) => self.type_into_field(character),
             // Alt with an arrow is Back or Forward, which apply the field first.
             StartKeyEvent::Pressed { modifiers, .. } if modifiers.alt => return None,
             StartKeyEvent::Pressed { key, modifiers, .. } => match key {
@@ -267,6 +266,7 @@ impl SettingsView {
                 return self.toggle_band_cascade(cascade);
             }
             Some(target) if !right && self.cascade_of(target).is_some() => return self.escape(),
+            Some(Target::Segment(row, at)) if self.holds_toggles(row) => return self.walk_toggles((row, at), right),
             _ => {}
         }
         let Some(Target::Segment(row, index)) = self.focus else {

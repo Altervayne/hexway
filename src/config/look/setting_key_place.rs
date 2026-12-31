@@ -19,7 +19,9 @@ use super::start_button::{
     KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM,
 };
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
-use crate::config::ring::{KEY_RING_HOTKEY, KEY_RING_SHAPE, KEY_RING_SIZE, KEY_SIDE_BUTTON, SECTION_QUICK_RING};
+use crate::config::ring::{
+    KEY_MOUSE_CLICK, KEY_RING_EDITOR, KEY_RING_HOTKEY, KEY_RING_SHAPE, KEY_RING_SIZE, KEY_SIDE_BUTTON, SECTION_QUICK_RING,
+};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
     CentredMediaPlace, KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
@@ -78,9 +80,12 @@ impl SettingKey {
             | SettingKey::AppMenus
             | SettingKey::StepHotkey => SECTION_DOCK,
             SettingKey::Language => SECTION_REGION,
-            SettingKey::RingHotkey | SettingKey::RingSideButton | SettingKey::RingShape | SettingKey::RingSize => {
-                SECTION_QUICK_RING
-            }
+            SettingKey::RingHotkey
+            | SettingKey::RingSideButton
+            | SettingKey::RingMouseClick
+            | SettingKey::RingShape
+            | SettingKey::RingSize
+            | SettingKey::RingEditor => SECTION_QUICK_RING,
             SettingKey::NewScreens => SECTION_SCREENS,
             SettingKey::HiveDefaultMode
             | SettingKey::HiveMemberTabs
@@ -144,8 +149,10 @@ impl SettingKey {
             SettingKey::StepHotkey => KEY_STEP_HOTKEY,
             SettingKey::RingHotkey => KEY_RING_HOTKEY,
             SettingKey::RingSideButton => KEY_SIDE_BUTTON,
+            SettingKey::RingMouseClick => KEY_MOUSE_CLICK,
             SettingKey::RingShape => KEY_RING_SHAPE,
             SettingKey::RingSize => KEY_RING_SIZE,
+            SettingKey::RingEditor => KEY_RING_EDITOR,
             SettingKey::WindowAlignment => KEY_ALIGNMENT,
             SettingKey::WindowButtons => KEY_BUTTONS,
             SettingKey::WindowGrouping => KEY_GROUPING,

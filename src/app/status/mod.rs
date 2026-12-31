@@ -13,6 +13,7 @@ mod bell_act;
 mod card_timing;
 mod commands;
 mod indicators;
+mod language_follow;
 mod media_linger;
 mod network_shown;
 mod players;
@@ -32,6 +33,7 @@ pub(in crate::app) use commands::{MediaCommand, SoundCommand, coalesce_media, co
 #[cfg(test)]
 pub(in crate::app) use indicators::DeviceUse;
 pub(in crate::app) use indicators::{IndicatorsState, device_use, indicators_shown, language_shown, privacy_page};
+pub(in crate::app) use language_follow::{LanguageDesk, LanguageLooks};
 pub(in crate::app) use media_linger::{Linger, bar_session};
 pub(in crate::app) use network_shown::{
     airplane_like, network_on_bar, network_shown, radio_kind, radio_shown,

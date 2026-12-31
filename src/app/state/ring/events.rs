@@ -74,6 +74,10 @@ impl AppState {
                     self.ring_pressed((heard.at, pointer), Opener::SideButton);
                     continue;
                 }
+                RingInput::ClickDown(pointer) => {
+                    self.ring_pressed((heard.at, pointer), Opener::Click);
+                    continue;
+                }
                 RingInput::ButtonUnheard => self.ring.side_button.went_unheard(Instant::now()),
                 _ => {}
             }

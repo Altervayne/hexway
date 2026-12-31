@@ -1,7 +1,9 @@
 //! The preview, drawn: three crops in the palette previewed (a held
 //! slider's draft included), each laid out in its own coordinates and drawn
 //! through a viewport, and a chip naming the ground when it is not the live
-//! one. Start: the search row, an "on" chip, a plain tile and
+//! one. The crops stand at true size and wrap onto more lines where the room
+//! is narrow; only a crop wider than the room is drawn smaller. Start:
+//! the search row, an "on" chip, a plain tile and
 //! an object-coloured one. Controls: a switch on, an accent button, a ticked
 //! checkbox and a failed step in the critical colour, every guarded signal
 //! Hexway shows. Results: a selected row with its rail, a plain row and the
@@ -26,11 +28,39 @@ use crate::ui::controls::{
 const CROP_WIDTH: f32 = 180.0;
 const CROP_HEIGHT: f32 = 152.0;
 const CROP_GAP: f32 = 18.0;
+/// The least room between two crops side by side.
+const CROP_GAP_LEAST: f32 = 12.0;
 const NAME_LINE: f32 = 24.0;
 const PADDING: f32 = 12.0;
 
-/// The preview's whole height.
-pub(super) const PREVIEW_HEIGHT: f32 = CROP_HEIGHT + NAME_LINE;
+const CROPS: usize = 3;
+
+/// How large a crop is drawn in `room`: its true size, or what fits.
+fn fitted(room: f32) -> f32 {
+    if room > 0.0 && room < CROP_WIDTH { room / CROP_WIDTH } else { 1.0 }
+}
+
+/// How many crops a line of `room` holds: one at the least.
+fn per_line(room: f32) -> usize {
+    (((room + CROP_GAP_LEAST) / (CROP_WIDTH + CROP_GAP_LEAST)).floor() as usize).clamp(1, CROPS)
+}
+
+/// Where crop `index` stands in `bounds`, its name's line not counted.
+fn crop_box(bounds: LogicalRect, index: usize) -> LogicalRect {
+    let (room, held) = (bounds.width(), per_line(bounds.width()));
+    let factor = fitted(room);
+    let (width, height) = (CROP_WIDTH * factor, CROP_HEIGHT * factor);
+    let gap = CROP_GAP.min((room - held as f32 * width) / (held.max(2) - 1) as f32);
+    let left = bounds.left + (index % held) as f32 * (width + gap);
+    let top = bounds.top + (index / held) as f32 * (height + NAME_LINE + CROP_GAP);
+    LogicalRect { left, top, right: left + width, bottom: top + height }
+}
+
+/// The preview's whole height in `room`: its lines of crops.
+pub(super) fn preview_height(room: f32) -> f32 {
+    let lines = CROPS.div_ceil(per_line(room)) as f32;
+    lines * (CROP_HEIGHT * fitted(room) + NAME_LINE) + (lines - 1.0) * CROP_GAP
+}
 /// The chip naming the ground previewed: its height, and the room either
 /// side of its words.
 const CHIP_HEIGHT: f32 = 20.0;
@@ -65,23 +95,19 @@ impl SettingsView {
         palette: &Palette,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let crops: [(_, CropPainter); 3] = [
+        let crops: [(_, CropPainter); CROPS] = [
             (copy::CROP_START, SettingsView::draw_start_crop),
             (copy::CROP_CONTROLS, SettingsView::draw_controls_crop),
             (copy::CROP_RESULTS, SettingsView::draw_results_crop),
         ];
+        let factor = fitted(bounds.width());
         for (index, (name, draw)) in crops.into_iter().enumerate() {
-            let left = bounds.left + index as f32 * (CROP_WIDTH + CROP_GAP);
-            let crop = LogicalRect {
-                left,
-                top: bounds.top,
-                right: left + CROP_WIDTH,
-                bottom: bounds.top + CROP_HEIGHT,
-            };
-            let frame = plate(self.style, crop, 12.0);
+            let crop = crop_box(bounds, index);
+            let frame = plate(self.style, crop, 12.0 * factor);
             context.fill_shape(&frame, Fill::Solid(palette.surface_raised))?;
-            context.with_viewport(crop, LogicalPoint { x: 0.0, y: 0.0 }, |context| {
-                draw(self, context, palette)
+            let inner = local(crop.left / factor, crop.top / factor, crop.right / factor, crop.bottom / factor);
+            context.with_reduced(factor, |context| {
+                context.with_viewport(inner, LogicalPoint { x: 0.0, y: 0.0 }, |context| draw(self, context, palette))
             })?;
             context.outline_shape(&frame, palette.stroke_subtle)?;
             let label = LogicalRect {
@@ -180,5 +206,32 @@ impl SettingsView {
         context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
         context.outline_shape(&shape, palette.status_critical)?;
         context.draw_text(catalog.text(copy::SPECIMEN_CONFIRM), TextStyle::Caption, words(confirm), palette.text_primary, TextAlignment::Leading)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{CROP_GAP, CROP_HEIGHT, CROP_WIDTH, NAME_LINE, crop_box, fitted, per_line, preview_height};
+    use crate::render::LogicalRect;
+    use crate::ui::settings::{SETTINGS_MINIMUM_SIZE, geometry::Regions};
+
+    #[test]
+    fn the_crops_wrap_at_true_size_inside_the_column_of_the_narrowest_window() {
+        // The column, less the row's padding.
+        let room = Regions::of(SETTINGS_MINIMUM_SIZE).column_width - 32.0;
+        assert_eq!((per_line(room), fitted(room)), (2, 1.0));
+        let bounds = LogicalRect { left: 10.0, top: 0.0, right: 10.0 + room, bottom: preview_height(room) };
+        for index in 0..3 {
+            let crop = crop_box(bounds, index);
+            assert_eq!((crop.width(), crop.height()), (CROP_WIDTH, CROP_HEIGHT), "crop {index}");
+            assert!(crop.left >= bounds.left && crop.right <= bounds.right && crop.bottom + NAME_LINE <= bounds.bottom);
+        }
+        assert_eq!(crop_box(bounds, 2).top, CROP_HEIGHT + NAME_LINE + CROP_GAP, "the third on its own line");
+        assert_eq!((per_line(680.0), preview_height(680.0)), (3, CROP_HEIGHT + NAME_LINE));
+        assert_eq!((per_line(150.0), fitted(150.0)), (1, 150.0 / CROP_WIDTH), "only a crop wider than the room");
     }
 }

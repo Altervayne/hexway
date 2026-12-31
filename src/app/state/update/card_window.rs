@@ -1,7 +1,8 @@
 //! The window of the update's card and of the line after an update: made at
 //! the first one, hidden, and shown at the end of the main bar where
 //! Hexsnap's chip goes (`snap_chip_placement`), coming in from the bar as the
-//! run chip does. It takes clicks and never the activation, and is drawn
+//! run chip does; on a screen with a dock it stands above the dock instead,
+//! in the order the chips there go by. It takes clicks and never the activation, and is drawn
 //! again only when what it shows or where it stands changed. Its title says
 //! what it is about, for a screen reader. The window with the notes opens and
 //! closes here too, as the state says.
@@ -11,44 +12,50 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::bar_parts::notice_part;
-use super::super::chip_place::overlaps;
+use super::super::chip_dock_place::ChipRank;
 use super::super::run_chip::chip_pointer_event;
-use super::super::screen_tool::snap_chip_place::snap_chip_placement;
 use super::super::start_lifecycle::toward_bar;
-use super::gate::{DeskFacts, came_by_itself, may_show};
+use super::gate::{came_by_itself, may_show};
 use super::today;
 use crate::config::DockEdge;
 use crate::error::Error;
 use crate::platform::{
-    MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window, enumerate_monitors,
-    exclusive_fullscreen_front, fullscreen_app_front, session_locked,
+    MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window,
 };
 use crate::render::{
-    Color, DpiScale, Error as RenderError, LogicalSize, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
+    Color, Error as RenderError, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::motion::CHIP;
 use crate::ui::{
-    CardFace, UPDATE_CARD_SIZE, UpdateCard, UpdateLine, card_face, details_face, line_words, update_line_size,
+    CardFace, UpdateCard, UpdateLine, card_face, details_face, line_words,
 };
-
-/// Its inset from the work area's corner.
-const INSET: f32 = 16.0;
 
 /// What the window shows.
 #[derive(Clone, Debug, PartialEq)]
-enum Shown {
+pub(super) enum Shown {
     Card(CardFace),
     Line(String),
+}
+
+impl Shown {
+    /// Its place among the chips over a dock: the card asks, the line says.
+    pub(super) fn rank(&self) -> ChipRank {
+        match self {
+            Shown::Card(_) => ChipRank::UpdateCard,
+            Shown::Line(_) => ChipRank::UpdateLine,
+        }
+    }
 }
 
 /// Where the window stands: its place, its screen's scale, and the edge of
 /// the bar it comes in from.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Spot {
-    place: ScreenRectangle,
-    dpi: u32,
-    edge: Option<DockEdge>,
+pub(super) struct Spot {
+    pub(super) place: ScreenRectangle,
+    pub(super) dpi: u32,
+    pub(super) edge: Option<DockEdge>,
+    /// Above a dock, with the chips there.
+    pub(super) stacked: bool,
 }
 
 /// The window. Field order is drop order: the surface releases before the
@@ -59,7 +66,7 @@ pub(super) struct CardWindow {
     card: UpdateCard,
     line: UpdateLine,
     /// What was last drawn, and where, while it is on screen.
-    shown: Option<(Shown, Spot)>,
+    pub(super) shown: Option<(Shown, Spot)>,
     window: Window,
 }
 
@@ -100,11 +107,15 @@ impl AppState {
         let face = card.and_then(|card| card_face(state, card, catalog)).map(Shown::Card);
         let shown = face.or_else(|| state.line().then(|| Shown::Line(line_words(state.running(), catalog))));
         let unasked = card.is_none_or(came_by_itself);
+        let stood = self.stacked_card_place();
         let seen = match shown {
-            Some(shown) => match self.update_spot(&shown) {
+            Some(shown) => {
+                let below = self.chips_under(shown.rank());
+                match self.update_spot(&shown, &below) {
                 Some(spot) if may_show(self.update_desk(spot), unasked) => self.show_update_card(shown, spot, false),
                 _ => None,
-            },
+                }
+            }
             None => None,
         };
         if seen.is_none()
@@ -116,59 +127,16 @@ impl AppState {
             state.card_seen(seen == Some(true), now);
             state.line_seen(seen == Some(false), now);
         }
-    }
-
-    /// Where the window goes to show `shown`: by the main screen's bar, the
-    /// top one of two, as Hexsnap's chip does.
-    fn update_spot(&self, shown: &Shown) -> Option<Spot> {
-        let main = self.bars.iter().position(|bar| bar.spec.is_main);
-        let bar = main.and_then(|index| {
-            [notice_part(&self.bars, index), index].into_iter().map(|index| &self.bars[index]).find(|bar| bar.shown)
-        });
-        let (docked, work_area, dpi) = match bar {
-            Some(bar) => {
-                let stand = bar.stand();
-                (Some((bar.spec.edge, stand.bounds)), stand.work_area, bar.dpi)
-            }
-            None => {
-                let monitor = enumerate_monitors().ok()?.into_iter().find(|monitor| monitor.is_primary)?;
-                (None, monitor.work_area, monitor.dpi)
-            }
-        };
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let LogicalSize { width, height } = match shown {
-            Shown::Card(_) => UPDATE_CARD_SIZE,
-            Shown::Line(words) => {
-                update_line_size(&self.render_device.text_core().measure_context(), words, self.catalog())
-            }
-        };
-        let pixels = (scale.logical_to_physical(width), scale.logical_to_physical(height));
-        let place = snap_chip_placement(docked, work_area, pixels, scale.logical_to_physical(INSET));
-        Some(Spot { place, dpi, edge: docked.map(|(edge, _)| edge) })
-    }
-
-    /// What the desk has against a card at `spot` now.
-    fn update_desk(&self, spot: Spot) -> DeskFacts {
-        let on_covered_bar = self.bars.iter().any(|bar| bar.spec.is_main && self.runs.chip.covered.contains(&bar.handle));
-        let quiet = &self.status.quiet;
-        DeskFacts {
-            fullscreen: on_covered_bar || fullscreen_app_front() || exclusive_fullscreen_front(),
-            quiet: quiet.calm.is_on() || quiet.presenting,
-            screen_tool: self.screen_tool.holds_bars(),
-            other_card: self.notice_stands()
-                || self.screen_tool.chip_stands()
-                || self.runs.chip.bounds().is_some_and(|chip| overlaps(chip, spot.place)),
-            device_lost: self.render_device_lost,
-            displays_settling: self.topology_settling,
-            locked: session_locked() == Some(true),
-            quitting: self.screen_tool.quitting(),
+        // Those over it make room, or come down.
+        if stood != self.stacked_card_place() {
+            self.stand_chips();
         }
     }
 
     /// Show `shown` at `spot`, drawn again when it changed or `again` asks;
     /// `Some(true)` for the card, `Some(false)` for the line, `None` when it
     /// is not on screen.
-    fn show_update_card(&mut self, shown: Shown, spot: Spot, again: bool) -> Option<bool> {
+    pub(super) fn show_update_card(&mut self, shown: Shown, spot: Spot, again: bool) -> Option<bool> {
         if self.update.window.is_none() {
             match CardWindow::new(&self.render_device) {
                 Ok(window) => self.update.window = Some(window),

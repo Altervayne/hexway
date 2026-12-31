@@ -109,7 +109,7 @@ impl AppState {
 
     /// Open the chip's menu, while a run is under way.
     fn open_run_chip_menu(&mut self) {
-        let (Some(rows), Some(bar)) = (self.chip_menu_rows(), self.chip_bar()) else {
+        let (Some(rows), Some(bar)) = (self.chip_menu_rows(), self.chip_home()) else {
             return;
         };
         let style = self.settings.effective.look.start_style;

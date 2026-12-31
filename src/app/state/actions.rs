@@ -57,6 +57,7 @@ impl AppState {
             // The Snip item's dot stops by the same trigger.
             WidgetAction::StopRecording if dot_click_stops(self.screen_tool.shows_dot()) => return self.toggle_snap(),
             WidgetAction::StopRecording => return,
+            WidgetAction::NextKeyboardLayout => return self.next_keyboard_layout(),
             WidgetAction::CallRunChip => return self.call_run_chip(),
             WidgetAction::ShowWatched => return self.show_watched(),
             WidgetAction::OpenPrivacy(kind) => {

@@ -95,6 +95,13 @@ impl SettingsView {
             Target::StepRow(index) => index == self.step_list_stop(),
             Target::Ring(RingPart::Sheet) => false,
             Target::Ring(part @ RingPart::Offer(_)) => self.ring_offer_stop() == Some(part),
+            // The ring, or the list, is one stop; what it holds besides is
+            // reached from there by key, or by the strip.
+            Target::Ring(RingPart::Slot(at)) => at == self.ring_stop(),
+            Target::Ring(RingPart::Shut(_) | RingPart::Gap(_) | RingPart::Edit(_) | RingPart::Remove(_) | RingPart::BackCell) => {
+                false
+            }
+            Target::Ring(RingPart::View(index)) => index == self.ring_view_index(),
             other => other.takes_focus(),
         }
     }
@@ -118,6 +125,8 @@ impl SettingsView {
             (Target::MapScreen(_), Target::MapScreen(_)) => true,
             (Target::StepRow(_), Target::StepRow(_)) => true,
             (Target::Ring(RingPart::Offer(_)), Target::Ring(RingPart::Offer(_))) => true,
+            (Target::Ring(RingPart::Slot(_)), Target::Ring(RingPart::Slot(_))) => true,
+            (Target::Ring(RingPart::View(_)), Target::Ring(RingPart::View(_))) => true,
             _ => stop == focus,
         }
     }

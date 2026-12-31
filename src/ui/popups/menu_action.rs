@@ -76,6 +76,8 @@ pub enum MenuAction {
     /// and its volume per app.
     NetworkSettings,
     SoundSettings,
+    /// Windows' language settings, from the language's indicator.
+    LanguageSettings,
     PowerSettings,
     VolumeMixer,
     /// The media controls' menu: the player's window, or the player kept off

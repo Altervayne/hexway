@@ -16,10 +16,10 @@ use crate::ui::bar::spec::ModuleKind;
 use crate::ui::bar::window_list::{FitMode, OVERFLOW_KEY, WindowListInput, WindowSlot};
 use crate::ui::bar::window_list_pointer_tests::{centre, slot, view};
 
-const LENGTHS: [f32; 3] = [1366.0, 1920.0, 2560.0];
+pub(super) const LENGTHS: [f32; 3] = [1366.0, 1920.0, 2560.0];
 const SCALES: [u32; 4] = [96, 120, 144, 192];
 /// An app is kept on the dock.
-const KEPT: bool = true;
+pub(super) const KEPT: bool = true;
 
 pub(in crate::ui::bar) fn dock_spec(style: BarStyle) -> BarSpec {
     BarSpec {
@@ -32,7 +32,7 @@ pub(in crate::ui::bar) fn dock_spec(style: BarStyle) -> BarSpec {
 }
 
 /// An app with `windows` windows, kept on the dock or not.
-fn app(key: u64, pinned: bool, windows: usize) -> WindowSlot {
+pub(super) fn app(key: u64, pinned: bool, windows: usize) -> WindowSlot {
     WindowSlot { pinned, windows, ..slot(key, "App") }
 }
 
@@ -230,7 +230,7 @@ fn a_pointer_lands_in_the_cell_it_is_over_down_to_the_screen_s_edge() {
 }
 
 /// A dock 1366 long whose closed apps, among the open ones, are folded.
-fn crowded() -> Bar {
+pub(super) fn crowded() -> Bar {
     let look = dock_spec(BarStyle::Premium);
     let mut bar = Bar::new(look, crate::locale::Catalog::english());
     let slots: Vec<WindowSlot> = (1..=40).map(|key| app(key, KEPT, usize::from(key % 2 == 1))).collect();
@@ -240,7 +240,7 @@ fn crowded() -> Bar {
     bar
 }
 
-fn lay_again(bar: &mut Bar) {
+pub(super) fn lay_again(bar: &mut Bar) {
     let start = bar.modules_for(crate::ui::bar::layout::Zone::Start);
     bar.layout = lay_out_zones(&bar.spec, bar.bar_size, [&start, &[], &[]], &bar.window_list_input(), TrayFit::default());
 }
@@ -283,18 +283,4 @@ fn the_icons_the_next_frame_draws_are_asked_for_before_it() {
     assert_eq!(sides(&bar), [36, 48]);
     bar.set_window_list(with_icons(25));
     assert_eq!(sides(&bar), [28, 40], "the step it goes down to, before it is drawn");
-}
-
-#[test]
-fn start_and_its_menu_stand_on_the_plate_s_start_and_top() {
-    let bar = crowded();
-    let (plate, _) = bar.layout.dock_plate().expect("a plate");
-    let anchor = bar.start_button_anchor().expect("a Start button");
-    assert_eq!((anchor.rect.left, anchor.rect.top, anchor.seam_center), (plate.left, plate.top - 8.0, None));
-    assert_eq!(bar.start_menu_anchor(), Some(plate));
-    assert_eq!(bar.ground_inset(), plate.top);
-    let app = bar.layout.elements.iter().find(|element| element.path.item == 1).expect("an app");
-    let over = bar.start_anchor(app.path).expect("an anchor").rect;
-    assert_eq!((over.left, over.right, over.top), (app.visual.left, app.visual.right, plate.top - 8.0), "over its own button");
-    assert_eq!(Bar::new(spec(DockEdge::Bottom, BarForm::Islands, BarStyle::Premium, 48.0, BarWidth::Slim), crate::locale::Catalog::english()).ground_inset(), 0.0);
 }

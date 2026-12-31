@@ -92,6 +92,27 @@ pub(in crate::ui) fn draw_segmented(
     bounds: LogicalRect,
     look: &SegmentedLook<'_>,
 ) -> Result<Vec<LogicalRect>, RenderError> {
+    draw_options(context, palette, style, bounds, (look, &|index| look.chosen == Some(index)))
+}
+
+/// The same tracks with every option `on` says so of on its plate.
+pub(in crate::ui) fn draw_toggles(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    bounds: LogicalRect,
+    (look, on): (&SegmentedLook<'_>, &[bool]),
+) -> Result<Vec<LogicalRect>, RenderError> {
+    draw_options(context, palette, style, bounds, (look, &|index| on.get(index) == Some(&true)))
+}
+
+fn draw_options(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    bounds: LogicalRect,
+    (look, is_chosen): (&SegmentedLook<'_>, &dyn Fn(usize) -> bool),
+) -> Result<Vec<LogicalRect>, RenderError> {
     let widths: Vec<f32> = look
         .labels
         .iter()
@@ -115,7 +136,7 @@ pub(in crate::ui) fn draw_segmented(
     }
     let shape = |bounds, radius| track_shape(style, bounds, radius);
     for (index, (option, label)) in boxes.iter().zip(look.labels).enumerate() {
-        let chosen = look.chosen == Some(index);
+        let chosen = is_chosen(index);
         let plate = if chosen && !look.disabled {
             Some(palette.surface_pressed)
         } else if chosen {

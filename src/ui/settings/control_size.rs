@@ -159,7 +159,7 @@ pub(in crate::ui) fn control_size(
         return editor;
     }
     match spec.control {
-        Control::Segmented(labels) => {
+        Control::Segmented(labels) | Control::Toggles(labels) => {
             let widths: Vec<f32> = option_names(model, spec.id, labels, catalog)
                 .iter()
                 .map(|name| measure(name, TextStyle::Body))

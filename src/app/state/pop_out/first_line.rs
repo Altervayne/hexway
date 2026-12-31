@@ -71,12 +71,11 @@ impl AppState {
             self.settings.effective.look.bar_style,
         );
         let bar = &self.bars[index];
-        let shown = NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut line| {
-            line.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
-            Ok(line)
-        });
-        match shown {
-            Ok(line) => self.screens.pop_out_line = Some(line),
+        match NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale) {
+            Ok(line) => {
+                self.screens.pop_out_line = Some(line);
+                self.stand_chips();
+            }
             Err(error) => self.note_render_failure("pop out line failed", &error),
         }
     }
@@ -89,22 +88,15 @@ impl AppState {
         let Some(line) = self.screens.pop_out_line.as_ref() else {
             return;
         };
-        let index = self.bars.iter().position(|bar| {
+        let stays = self.bars.iter().any(|bar| {
             bar.handle == line.bar
                 && bar.pop.is_some()
                 && !self.screens.guard_on(&bar.monitor_device_name)
         });
-        let Some(index) = index else {
+        if !stays {
             self.screens.pop_out_line = None;
-            return;
-        };
-        let bar = &self.bars[index];
-        if let Some(line) = self.screens.pop_out_line.as_mut()
-            && let Err(error) =
-                line.place_and_draw(&self.render_device, &self.settings.palette, bar)
-        {
-            self.note_render_failure("pop out line failed", &error);
         }
+        self.stand_chips();
     }
 
     /// The pointer left the bar at `index` for the first time since it

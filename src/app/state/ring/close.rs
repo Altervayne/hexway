@@ -26,6 +26,7 @@ impl AppState {
         if let Some(ring) = self.ring.open.take() {
             self.let_ring_go(ring);
         }
+        self.follow_side_gate();
     }
 
     /// A pointer event reached `window`: whether it is a closed ring's, still

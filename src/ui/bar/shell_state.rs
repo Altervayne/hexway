@@ -24,6 +24,11 @@ use crate::ui::status::{AttentionShown, IndicatorsShown, QuietShown};
 /// The Show desktop sliver's tip, in the words Start's action uses.
 const SHOW_DESKTOP: TextKey = TextKey::new("action.show_desktop");
 
+/// Whether the language shows with its keyboard's country.
+fn paired(shown: &IndicatorsShown) -> bool {
+    shown.language.as_ref().is_some_and(|language| language.keyboard.is_some())
+}
+
 impl Bar {
     /// Quiet mode and Focus, as the Notifications element shows them.
     pub fn set_quiet(&self, quiet: QuietShown) -> bool {
@@ -46,13 +51,19 @@ impl Bar {
     /// The indicators that show; a new set lays the bar out again, once the
     /// pointer is off the bar's elements.
     pub fn set_indicators(&mut self, shown: IndicatorsShown) -> bool {
-        let relaid = self.status.indicators.borrow().kinds() != shown.kinds();
+        let relaid = self.relays(&shown);
         if relaid && self.indicators_frozen() {
             self.status.pending_indicators = Some(shown);
             return false;
         }
         self.status.pending_indicators = None;
         self.put_indicators(shown)
+    }
+
+    /// Whether `shown` asks for another layout: other indicators, or a
+    /// keyboard's country come or gone.
+    fn relays(&self, shown: &IndicatorsShown) -> bool {
+        self.status.indicators.borrow().kinds() != shown.kinds() || self.spec.language_pair != paired(shown)
     }
 
     /// Land a set of indicators that waited for the pointer to leave.
@@ -77,7 +88,8 @@ impl Bar {
         if *self.status.indicators.borrow() == shown {
             return false;
         }
-        let relaid = self.status.indicators.borrow().kinds() != shown.kinds();
+        let relaid = self.relays(&shown);
+        self.spec.language_pair = paired(&shown);
         self.status.indicators.replace(shown);
         if relaid {
             let spec = self.spec;
@@ -179,6 +191,9 @@ impl Bar {
     }
 }
 
+#[cfg(test)]
+mod language_picture_tests;
+
 // #########
 // # Tests #
 // #########
@@ -275,5 +290,26 @@ mod tests {
         islands.layout.show_desktop = Some(sliver);
         islands.on_mouse(PointerEvent::Moved { position: on });
         assert_eq!(islands.hovered_card(), None);
+    }
+
+    #[test]
+    fn a_right_click_finds_the_language_s_indicator_and_not_a_device_s() {
+        use super::super::layout::{LayoutModule, TrayFit, lay_out_zones};
+        use super::super::spec::ModuleKind;
+        use super::super::window_list::WindowListInput;
+        use crate::render::LogicalPoint;
+        let mut bar = bar();
+        let size = super::super::layout_tests::bar_size(&bar.spec, 1920.0, 1080.0);
+        let kinds = [IndicatorKind::Microphone, IndicatorKind::Language].map(ModuleKind::Indicator);
+        let end = kinds.map(|kind| LayoutModule { kind, interactive: true });
+        let tray = TrayFit { icons: 0, hidden: false };
+        bar.layout = lay_out_zones(&bar.spec, size, [&[], &[], &end], &WindowListInput::default(), tray);
+        let found = |bar: &Bar, kind| {
+            let hit = bar.layout.elements.iter().find(|element| element.kind == kind).and_then(|element| element.hit);
+            let hit = hit.expect("laid out");
+            bar.status_kind_at(LogicalPoint { x: (hit.left + hit.right) / 2.0, y: (hit.top + hit.bottom) / 2.0 })
+        };
+        assert_eq!(found(&bar, kinds[1]), Some(kinds[1]));
+        assert_eq!(found(&bar, kinds[0]), None);
     }
 }

@@ -23,7 +23,7 @@ use super::radio_side::SessionRestore;
 use super::sound_worker::SoundInput;
 use super::volume_chip::VolumeChip;
 use crate::app::status::{
-    BluetoothGuard, Linger, MediaCommand, RadioToggles, SoundCommand, StatusSection, StatusSlot, StatusSnapshot,
+    BluetoothGuard, LanguageLooks, Linger, MediaCommand, RadioToggles, SoundCommand, StatusSection, StatusSlot, StatusSnapshot,
     WheelGesture, network_worker_wanted, next_epoch, status_slot,
 };
 use super::hover_card::CardSide;
@@ -58,6 +58,9 @@ pub(in crate::app::state) struct StatusSide {
     pub(in crate::app::state) power: PowerSide,
     /// The input language of the window in front, as last read.
     pub(super) language: Option<InputLanguage>,
+    /// Its layout's handle, and the reads due after a switch.
+    pub(super) layout: Option<usize>,
+    pub(super) looks: LanguageLooks,
     pub(in crate::app::state) quiet: QuietSide,
     pub(in crate::app::state) card: CardSide,
 }
@@ -87,6 +90,8 @@ impl StatusSide {
             session_restore: SessionRestore::default(),
             power: PowerSide::new(power),
             language: None,
+            layout: None,
+            looks: LanguageLooks::default(),
             quiet: QuietSide::new(quiet),
             card: CardSide::default(),
         }

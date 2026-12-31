@@ -22,6 +22,7 @@ use super::{BUNDLE_SCHEMA, BundlePart, key_part, record_part};
 use crate::config::config_file::LauncherEntry;
 use crate::config::images::{image_reference, names_image_kind};
 use crate::config::look::SettingKey;
+use crate::config::ring::{KEY_RING_SLOTS, SECTION_QUICK_RING};
 use crate::config::settings::SettingsStore;
 use crate::config::start::{Runnable, StepRun};
 
@@ -196,6 +197,14 @@ pub fn export_bundle(
             text.push_str(&format!("\n[{section}]\n"));
         }
         text.push_str(&format!("{} = {value}\n", key.name()));
+    }
+    // The free slots that end the ring go with its items.
+    let (slots, header) = (store.ring().count(None), format!("\n[{SECTION_QUICK_RING}]\n"));
+    if parts.contains(&BundlePart::Commands) && store.ring().items().last().is_some_and(|item| item.slot < slots) {
+        if !text.contains(&header) {
+            text.push_str(&header);
+        }
+        text = text.replacen(&header, &format!("{header}{KEY_RING_SLOTS} = {slots}\n"), 1);
     }
     let hives = parts.contains(&BundlePart::Hives);
     let (records, naming_hive) = chosen_records(store, parts);

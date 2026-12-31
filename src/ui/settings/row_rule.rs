@@ -11,6 +11,7 @@
 //! the condition said.
 
 // -- Crate Imports --
+use crate::ui::settings::ring_page::ClickRow;
 use super::copy;
 use super::model::SettingsModel;
 use super::pages::Page;
@@ -125,6 +126,10 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     if id == RowId::RingSideChoice && !super::ring_page::side_button_on(model) {
         return Some(Revealer { row: RowId::RingSideButton, condition: None });
     }
+    // The click's switch reveals its keys and its button.
+    if matches!(id, RowId::RingClick(ClickRow::Keys | ClickRow::Button)) && !super::ring_page::click_on(model) {
+        return Some(Revealer { row: RowId::RingClick(ClickRow::Switch), condition: None });
+    }
     // The notch reveals its picture's size.
     if id == RowId::NotchSize && model.settings.account.layout != AccountLayout::Notch {
         let condition = shows_when(label(copy::ACCOUNT_LAYOUT), copy::ACCOUNT_LAYOUT_CHOICES[4]);
@@ -174,6 +179,9 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
     }
     if let Some(reason) = super::module_rows::reason(model, page, id) {
         return Some(reason);
+    }
+    if id == RowId::RingClick(ClickRow::Button) && let Some(text) = super::ring_page::click_warning(model) {
+        return Some(Reason { text, link: None, holds: false });
     }
     // The history is kept for the modules that make something.
     if matches!(id, RowId::ScreenModule(BarModule::History) | RowId::ManageHistory)

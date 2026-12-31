@@ -1604,6 +1604,8 @@ works_while_replacing = Works while Hexway replaces the Windows taskbar.
 # Win+V opens Hexboard, while the switch above it is off.
 works_with_win_shortcuts = Works while Windows key shortcuts follow Hexway's bar.
 # A Windows key switch state.ini cannot keep on this PC.
+# The click that opens the quick ring is one programs use to select items.
+ring_click_selects = Programs use this click to select items.
 keys_not_kept = Can't be saved: Hexway cannot write state.ini on this PC.
 # Setup's handover while config.ini holds nothing to hand over.
 nothing_to_move = config.ini holds nothing to move.
@@ -1940,6 +1942,8 @@ refused_minimize = {window} runs as administrator: minimize it from its own wind
 refused_close = {window} runs as administrator: close it from its own window.
 # {window}: its name.
 refused_restore = {window} runs as administrator: bring it back with Alt+Tab.
+# A click on the keyboard language that a window refuses. {window}: its name.
+refused_layout = {window} runs as administrator: change the keyboard with Win+Space.
 # The chip's line for a window that does not answer. {window}: its name.
 hung_minimize = {window} is not responding: it will minimize if it recovers.
 # {window}: its name.
@@ -4865,6 +4869,10 @@ camera_named = {app} is using your camera
 location_named = {app} is using your location
 # The language indicator's card. {language}: the language's name.
 input_language = Input language: {language}
+# Its second line. {layout}: the keyboard layout's name.
+keyboard_layout = Keyboard layout: {layout}
+# In the bar's menu over the keyboard language. Opens Windows' language settings.
+language_settings = Language settings
 # The clock's card, under its long date. {week}: the week's number.
 card_week = Week {week}
 # A world clock on the clock's card. {time}: its time; {place}: its name.
@@ -7360,6 +7368,21 @@ ring_side_choice.label = Which button
 ring_side_choice.help = Opens the ring in Hexway's windows too.
 ring_side_choice.keywords = quick ring mouse side button back forward thumb
 ring_side_choice.step = Side button of the ring
+ring_click.label = Key and mouse click
+ring_click.help = Hold the keys and click. Not over a fullscreen app.
+ring_click.keywords = quick ring mouse click modifier keys ctrl alt shift left right middle button radial menu
+ring_click.step = Key and mouse click for the ring
+ring_click_keys.label = Hold
+ring_click_keys.help = One or more keys.
+ring_click_keys.keywords = quick ring mouse click hold modifier keys ctrl control alt shift radial menu
+ring_click_keys.step = the keys for the ring's click
+ring_click_control.step = Ctrl for the ring's click
+ring_click_alt.step = Alt for the ring's click
+ring_click_shift.step = Shift for the ring's click
+ring_click_button.label = And click
+ring_click_button.help = The programs do not get this click.
+ring_click_button.keywords = quick ring mouse click button left right middle wheel
+ring_click_button.step = The ring's click button
 ring_shape.label = Ring shape
 ring_shape.help = Hexagons, or plates with more room for names.
 ring_shape.keywords = quick ring shape comb hexagon signposts plate name style radial menu
@@ -7375,6 +7398,12 @@ reset_quick_ring.keywords = reset quick ring defaults
 # The two side buttons, named as in a browser.
 ring_side_choice.back = Back
 ring_side_choice.forward = Forward
+ring_click_keys.control = Ctrl
+ring_click_keys.alt = Alt
+ring_click_keys.shift = Shift
+ring_click_button.left = Left
+ring_click_button.right = Right
+ring_click_button.middle = Middle
 ring_shape.comb = Comb
 ring_shape.signposts = Signposts
 ring_size.small = Small
@@ -7383,6 +7412,7 @@ ring_size.large = Large
 
 [settings.step]
 ring_items = Quick ring items
+ring_editor = Items view
 
 [settings.ring]
 # The Quick ring page's items: the ring as it opens, then a line per slot.
@@ -7391,12 +7421,47 @@ add = Add an item
 suggest = Start with a suggested set
 # On the line of an item that opens a second ring.
 edit_second = Edit its ring
-# Move an item one slot back, and one slot on.
-up = Up
-down = Down
 # {held}: how many items the ring holds; {most}: how many it can hold.
 held = {held} of {most}
-leaves_empty = A removed item leaves an empty slot until you fill it.
+stays = A removed item leaves its slot free, so the others keep their direction.
+# The two ways the card shows the items: the ring itself, or a line per slot.
+view_ring = Ring
+view_list = List
+add_here = Add here
+# Under the ring while no item is chosen.
+hint = Drag an item to move it. Drop it between two to put it there.
+remove = Remove
+again = Choose again
+# {name}: the second ring the chosen item moves into.
+into = Move into {name}
+into_one = Move into a second ring
+out = Move to the main ring
+# While an item is dragged: what letting go there does.
+drop_home = Let go to leave it where it is.
+# {name}: the carried item.
+drop_remove = Drop here to remove {name}
+drop_close = Drop here to close this slot
+# {name}: the second ring it goes into.
+drop_into = Drop to put it in {name}. Wait to open it.
+drop_out = Drop to move it to the main ring. Wait to open it.
+# {name}: the item it changes places with.
+drop_swap = Drop to change places with {name}
+# {first}, {second}: the items it lands between.
+drop_gap = Drop to put it between {first} and {second}
+drop_edge = Drop to put it here
+# {slot}: a slot's number.
+drop_slot = Drop to move it to slot {slot}
+# {name}: an item; {slot}: a slot's number. Said after a change, beside Undo.
+moved = {name} is now in slot {slot}.
+# {first}, {second}: the two items.
+swapped = {first} and {second} changed places.
+# {name}: an item; {ring}: the second ring it is in.
+went_into = {name} is now in {ring}.
+# {name}: an item.
+went_out = {name} is back in the main ring.
+# {slot}: a slot's number.
+shut = Slot {slot} is closed.
+deep = A second ring cannot hold another one.
 # From a second ring's items to the first ring's.
 back_to_first = Back to the ring
 # {name}: the item taken out.
@@ -7417,6 +7482,10 @@ kind_why = {kind} - {why}
 sheet_title = Add to slot {slot}
 # {ring}: the second ring's name; {slot}: the slot it takes.
 sheet_title_second = Add to {ring}, slot {slot}
+# {first}, {second}: the items the new one goes between.
+sheet_between = Add between {first} and {second}
+# {slot}: the slot whose item is chosen again.
+sheet_again = Choose again for slot {slot}
 filter_all = All
 filter_commands = Commands
 filter_routines = Routines

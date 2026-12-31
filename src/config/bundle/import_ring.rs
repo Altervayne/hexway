@@ -7,7 +7,8 @@
 //! out; one that opens a hive, which never travels, stays out unless the
 //! person has it. Items are written as read, never as the file spells them,
 //! their names through a label's normalization, and each is marked as
-//! imported, which its first ask says.
+//! imported, which its first ask says. Free slots the file saves after the
+//! last item, of the first ring or of a second ring it brings, come along.
 
 // -- Crate Imports --
 use super::held::AppPrograms;
@@ -16,7 +17,9 @@ use super::import_records::{Map, insert, marked};
 use super::ring_opens::ring_opens;
 use crate::config::ini::IniDocument;
 use crate::config::records::{RecordClass, record_class_of};
-use crate::config::ring::{RING_SLOTS, RingContent, RingItem, RingPick, RingRecords, RingTarget, ring_record};
+use crate::config::ring::{
+    KEY_RING_SLOTS, RING_SLOTS, RingContent, RingItem, RingPick, RingRecords, RingTarget, SECTION_QUICK_RING, ring_record,
+};
 use crate::config::settings::{SettingsStore, StoreOperation};
 use crate::config::start::{IdDrawer, TileTarget, normalize_label_text};
 
@@ -63,13 +66,18 @@ impl Pick {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Arriving {
     Pick(Pick),
-    Second { name: String, items: Vec<(u8, Pick)> },
+    /// `slots` is how many the file gives the second ring.
+    Second { name: String, items: Vec<(u8, Pick)>, slots: u8 },
 }
 
 impl Arriving {
-    /// `item`, its command or routine as `map_target` has it; `None` when
-    /// nothing of it can be opened. The count is of its items that cannot.
-    fn read(item: &RingItem, map_target: &dyn Fn(&RingTarget) -> Option<RingTarget>) -> (Option<Arriving>, usize) {
+    /// `item` of `ring`, its command or routine as `map_target` has it; `None`
+    /// when nothing of it can be opened. The count is of its items that cannot.
+    fn read(
+        ring: &RingRecords,
+        item: &RingItem,
+        map_target: &dyn Fn(&RingTarget) -> Option<RingTarget>,
+    ) -> (Option<Arriving>, usize) {
         let pick_of = |pick: &RingPick| {
             Some(Pick {
                 target: map_target(pick.target.as_ref()?)?,
@@ -95,7 +103,8 @@ impl Arriving {
                 if name.is_empty() || (items.is_empty() && lost > 0) {
                     return (None, held.len() + 1);
                 }
-                (Some(Arriving::Second { name, items }), lost)
+                let slots = ring.count(Some(&item.id));
+                (Some(Arriving::Second { name, items, slots }), lost)
             }
         }
     }
@@ -104,7 +113,7 @@ impl Arriving {
     fn is(&self, other: &Arriving, known: (Option<Healed<'_>>, &AppPrograms)) -> bool {
         match (self, other) {
             (Arriving::Pick(pick), Arriving::Pick(other)) => pick.is(other, known),
-            (Arriving::Second { name, items }, Arriving::Second { name: other_name, items: others }) => {
+            (Arriving::Second { name, items, .. }, Arriving::Second { name: other_name, items: others, .. }) => {
                 let mut pairs = items.iter().zip(others);
                 name == other_name && items.len() == others.len() && pairs.all(|((slot, pick), (at, other))| slot == at && pick.is(other, known))
             }
@@ -160,7 +169,7 @@ pub(super) fn plan_ring(
     };
     let as_held = |target: &RingTarget| Some(target.clone());
     let mine = store.ring().items();
-    let held: Vec<Arriving> = mine.iter().filter_map(|item| Arriving::read(item, &as_held).0).collect();
+    let held: Vec<Arriving> = mine.iter().filter_map(|item| Arriving::read(store.ring(), item, &as_held).0).collect();
     let mut apps = AppPrograms::of(document);
     for (target, program) in held.iter().flat_map(Arriving::apps) {
         apps.add(target, Some(program));
@@ -169,7 +178,7 @@ pub(super) fn plan_ring(
     let mut settled: Vec<(u8, Arriving)> = Vec::new();
     let mut displaced: Vec<Arriving> = Vec::new();
     for item in bundle.ring().items() {
-        let (read, lost) = Arriving::read(item, &mapped);
+        let (read, lost) = Arriving::read(bundle.ring(), item, &mapped);
         plan.leave_out(LeftOut::Unresolved, lost);
         match read {
             None => {}
@@ -190,6 +199,7 @@ pub(super) fn plan_ring(
             None => plan.leave_out(LeftOut::RingFull, item.records()),
         }
     }
+    let last = taken.iter().copied().max().unwrap_or(0);
     let first = plan.operations.len();
     for (slot, item) in settled {
         write(slot, item, ids, plan);
@@ -206,6 +216,14 @@ pub(super) fn plan_ring(
     }
     if let Ok((written, _)) = store.with_operations(&plan.operations) {
         plan.ring = ring_opens(&written, store.hives(), &|section| brought.contains(&section));
+    }
+    let slots = bundle.ring().count(None);
+    if slots > last && slots > store.ring().count(None) {
+        plan.operations.push(StoreOperation::SetKey {
+            section: SECTION_QUICK_RING.to_owned(),
+            key: KEY_RING_SLOTS.to_owned(),
+            value: slots.to_string(),
+        });
     }
 }
 
@@ -224,8 +242,11 @@ fn write(slot: u8, item: Arriving, ids: &mut IdDrawer<'_>, plan: &mut ImportPlan
     let section = ring_record(None, &id);
     match item {
         Arriving::Pick(pick) => write_pick(&section, slot, pick, plan),
-        Arriving::Second { name, items } => {
-            write_record(&section, slot, vec![format!("name = {name}")], plan);
+        Arriving::Second { name, items, slots } => {
+            let mut keys = vec![format!("name = {name}")];
+            let free_after = items.iter().map(|(slot, _)| *slot).max().is_some_and(|last| slots > last);
+            keys.extend(free_after.then(|| format!("{KEY_RING_SLOTS} = {slots}")));
+            write_record(&section, slot, keys, plan);
             for (slot, pick) in items {
                 write_pick(&ring_record(Some(&id), &ids.draw()), slot, pick, plan);
             }

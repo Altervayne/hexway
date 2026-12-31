@@ -12,6 +12,7 @@
 use super::operation::StoreOperation;
 use crate::config::look::SettingKey;
 use crate::config::records::{RecordClass, record_class_of};
+use crate::config::ring::{KEY_RING_SLOTS, SECTION_QUICK_RING};
 
 /// What a step asks of the running app, least to most.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,7 +29,7 @@ pub enum SettingsEffect {
 
 /// The keys only Start or the quick ring reads, the ring's shortcut among
 /// them: no bar shows any of them.
-const UNSHOWN_KEYS: [SettingKey; 14] = [
+const UNSHOWN_KEYS: [SettingKey; 16] = [
     SettingKey::StartSide,
     SettingKey::StartSideItems,
     SettingKey::StartLockLayout,
@@ -41,8 +42,10 @@ const UNSHOWN_KEYS: [SettingKey; 14] = [
     SettingKey::AccountNotchSize,
     SettingKey::RingHotkey,
     SettingKey::RingSideButton,
+    SettingKey::RingMouseClick,
     SettingKey::RingShape,
     SettingKey::RingSize,
+    SettingKey::RingEditor,
 ];
 
 /// What `operations` ask for: the most any one of them does.
@@ -79,6 +82,11 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
         ) => SettingsEffect::Nothing,
         Some(_) => SettingsEffect::Reconcile,
         None => {
+            // The ring's slot count is read with its items, and as they are.
+            let ring = section.eq_ignore_ascii_case(SECTION_QUICK_RING);
+            if ring && key.is_some_and(|key| key.eq_ignore_ascii_case(KEY_RING_SLOTS)) {
+                return SettingsEffect::Nothing;
+            }
             // The retired `band` goes with every write of the side panel.
             let retired = section.eq_ignore_ascii_case("start") && key.is_some_and(|key| key.eq_ignore_ascii_case("band"));
             let resolves = retired
@@ -149,9 +157,10 @@ mod tests {
 
     #[test]
     fn the_quick_ring_s_keys_resolve_in_place_and_no_bar_moves() {
-        for key in ["hotkey", "side_button", "shape", "size"] {
+        for key in ["hotkey", "side_button", "mouse_click", "shape", "size", "editor"] {
             assert_eq!(effect_of(&[set("quick_ring", key)]), SettingsEffect::Resolve, "{key}");
         }
+        assert_eq!(effect_of(&[set("quick_ring", "slots")]), SettingsEffect::Nothing, "as an item record");
         assert_eq!(effect_of(&[set("history", "hotkey")]), SettingsEffect::Reconcile, "the others stay as they were");
     }
 

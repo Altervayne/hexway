@@ -220,7 +220,7 @@ pub(in crate::ui) fn colours_control_size(
         forced_wide: true,
     };
     Some(match spec.id {
-        RowId::ThemePreview => wide(preview_draw::PREVIEW_HEIGHT),
+        RowId::ThemePreview => wide(preview_draw::preview_height(room)),
         RowId::Material => wide(material_cells(live_ground(model), room, measure, catalog).height()),
         RowId::Seed(Seed::Lens) => lens_draw::lens_size(model, room, measure, catalog),
         RowId::Seed(seed) => wide(seed_draw::seed_height(seed, room, measure, catalog)),

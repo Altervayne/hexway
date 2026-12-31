@@ -38,8 +38,10 @@ pub enum SettingKey {
     /// shape of its items and its size.
     RingHotkey,
     RingSideButton,
+    RingMouseClick,
     RingShape,
     RingSize,
+    RingEditor,
     /// Where a top or bottom bar puts Start and its windows.
     WindowAlignment,
     WindowButtons,
@@ -135,7 +137,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 95] = [
+    pub const ALL: [SettingKey; 97] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -160,8 +162,10 @@ impl SettingKey {
         SettingKey::StepHotkey,
         SettingKey::RingHotkey,
         SettingKey::RingSideButton,
+        SettingKey::RingMouseClick,
         SettingKey::RingShape,
         SettingKey::RingSize,
+        SettingKey::RingEditor,
         SettingKey::WindowAlignment,
         SettingKey::WindowButtons,
         SettingKey::WindowGrouping,

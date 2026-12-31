@@ -69,8 +69,9 @@ pub use account::{
 };
 pub use config_file::{ConfigFile, LauncherEntry};
 pub use ring::{
-    INNER_SLOTS, RING_SLOTS, RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSize,
-    RingTarget, SideButton, made_ring_trust, ring_edit, ring_record, runs_elevated, suggested_set, untrusted_ring_pick,
+    ChordButton, ChordKey, EffectiveRing, INNER_SLOTS, MouseChord, MouseClick, RING_SLOTS, RingContent, RingEdit, RingEditor, RingItem,
+    RingPick, RingRecords, RingRefusal, RingSize, RingSpot, RingTarget, SideButton, carried_ring_trust, made_ring_trust, ring_edit,
+    ring_record, runs_elevated, suggested_set, untrusted_ring_pick,
 };
 #[cfg(test)]
 pub use self::{config_file::ScreenSection, resolve::resolve, settings::store_from_text, start::IdSource};

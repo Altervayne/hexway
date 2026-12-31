@@ -31,7 +31,7 @@ impl AppState {
         );
         let instance = &self.bars[index];
         let shown = NoticeWindow::new(&self.render_device, chip, instance, self.motion_scale).and_then(|mut chip| {
-            chip.place_and_draw(&self.render_device, &self.settings.palette, instance)?;
+            chip.place_and_draw(&self.render_device, &self.settings.palette, &self.bars, None)?;
             Ok(chip)
         });
         match shown {
@@ -80,16 +80,7 @@ impl AppState {
         let Some(chip) = moving.chip.as_mut().filter(|chip| chip.handle == window) else {
             return false;
         };
-        let Some(instance) = self
-            .bars
-            .iter()
-            .find(|instance| instance.handle == moving.bar)
-        else {
-            return true;
-        };
-        if let Err(error) =
-            chip.place_and_draw(&self.render_device, &self.settings.palette, instance)
-        {
+        if let Err(error) = chip.place_and_draw(&self.render_device, &self.settings.palette, &self.bars, None) {
             self.note_render_failure("move bar chip draw failed", &error);
         }
         true

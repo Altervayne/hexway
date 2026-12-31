@@ -70,11 +70,11 @@ impl SettingsView {
         }
     }
 
-    /// How long until the picture that plays needs its next frame; `None` while
-    /// none plays.
+    /// How long until the picture that plays needs its next frame, or an item
+    /// held over a second ring opens it; `None` while neither.
     pub fn picture_frame(&self, now: Instant) -> Option<Duration> {
-        let (_, since) = self.room_play?;
-        (now.saturating_duration_since(since) < PLAY).then_some(Duration::from_millis(15))
+        let plays = self.room_play.filter(|(_, since)| now.saturating_duration_since(*since) < PLAY);
+        plays.map(|_| Duration::from_millis(15)).or_else(|| self.ring_hold_wait(now))
     }
 
     /// Draw the ways in `bounds`, and record where each answers.

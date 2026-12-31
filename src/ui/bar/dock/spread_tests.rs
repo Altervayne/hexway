@@ -220,7 +220,8 @@ fn what_opens_from_it_stands_off_the_form_it_goes_to_and_begins_at_its_row() {
         painted_at(&device, &mut bar, (LENGTH, 96));
         assert_eq!(bar.ground_inset(), top);
         let start = bar.start_button_anchor().expect("Start").rect;
-        assert_eq!((start.left, start.top), (row.left, top - 8.0), "8 over it, at the row's start");
+        let centred = (row.left + row.right - crate::ui::start::START_SIZE.width) / 2.0;
+        assert_eq!((start.left, start.top), (centred, top - 8.0), "8 over it, centred on the row");
         let menu = bar.start_menu_anchor().expect("Start's menu");
         assert_eq!((menu.left, menu.top, menu.right), (row.left, top, row.right));
         assert_eq!(bar.start_slice(), Some(slice), "the settings picture shows it floating");

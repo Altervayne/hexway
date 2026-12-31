@@ -9,6 +9,8 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::aim::RingMap;
+use super::drag::RingDrag;
 use super::model::{RingOffer, RingPageModel};
 use super::sheet_draw::ROW;
 use super::{RingPart, in_sheet};
@@ -17,13 +19,18 @@ use crate::ui::settings::SettingsView;
 use crate::ui::settings::rows::RowId;
 use crate::ui::settings::target::Target;
 
-/// What the page remembers of the keys and the clicks before.
-#[derive(Clone, Copy, Debug, Default)]
+/// What the page remembers of the keys, the clicks and the drag, and of what
+/// its card last drew.
+#[derive(Clone, Debug, Default)]
 pub(in crate::ui) struct RingInput {
     /// The character key last heard is still held, as far as is known.
     typing_held: bool,
     /// The click that opened or closed the sheet.
     sheet_click: Option<(Instant, LogicalPoint)>,
+    /// The last click on a slot, which a second one may double.
+    pub(super) slot_click: Option<(usize, Instant, LogicalPoint)>,
+    pub(super) drag: Option<RingDrag>,
+    pub(super) map: RingMap,
 }
 
 impl SettingsView {
@@ -41,6 +48,11 @@ impl SettingsView {
         // A press let go of on a line that changed under it does nothing.
         if moved || on_a_line && !same_lines() {
             self.pressed = self.pressed.filter(|target| !matches!(target, Target::Ring(_)));
+        }
+        // A drag of what changed under it is dropped, nothing made of it.
+        if moved || !same_lines() {
+            self.ring_drag_cancel();
+            self.ring_input.drag = None;
         }
         self.follow_offers(&old.offers);
         self.settle_ring_focus(moved);
@@ -162,13 +174,13 @@ impl SettingsView {
         }
     }
 
-    /// Where the focus rests on the card, near `line` when it still holds an
-    /// item: its cross, "Add an item", or the last cross of a full ring.
+    /// Where the focus rests on the card: the slot `line` while the ring still
+    /// has it, else "Add an item", or the last slot of a full ring.
     pub(super) fn ring_rest(&self, line: Option<usize>) -> RingPart {
         let ring = &self.model.ring;
-        match line.filter(|at| ring.line(*at).is_some()) {
-            Some(at) => RingPart::Remove(at),
-            None if ring.is_full() => RingPart::Remove(ring.shown().len().saturating_sub(1)),
+        match line.filter(|at| *at < ring.shown().len()) {
+            Some(at) => RingPart::Slot(at),
+            None if ring.is_full() => RingPart::Slot(ring.shown().len().saturating_sub(1)),
             None => RingPart::Add,
         }
     }
@@ -176,12 +188,24 @@ impl SettingsView {
     /// Whether `part` of the card is there and not dimmed.
     fn ring_part_answers(&self, part: RingPart) -> bool {
         let ring = &self.model.ring;
+        let chosen = ring.chosen().map(|(_, line)| line);
+        let second = |line: &super::RingLine| line.kind == super::RingKind::Second;
         match part {
-            RingPart::Edit(at) => ring.line(at).is_some_and(|line| line.kind == super::RingKind::Second),
-            RingPart::Back => ring.inside().is_some(),
-            RingPart::Up(at) => at > 0 && ring.line(at).is_some(),
-            RingPart::Down(at) => at + 1 < ring.shown().len() && ring.line(at).is_some(),
+            RingPart::Slot(at) => at < ring.places(),
+            RingPart::Edit(at) => ring.line(at).is_some_and(second),
+            RingPart::Back | RingPart::BackCell => ring.inside().is_some(),
+            RingPart::Shut(at) => self.ring_is_free(at) && at < ring.shown().len(),
+            RingPart::Gap(_) => false,
             RingPart::Remove(at) => ring.line(at).is_some(),
+            RingPart::Open => chosen.is_some_and(second),
+            RingPart::Again => chosen.is_some_and(|line| line.face.why.is_some()),
+            RingPart::Out => chosen.is_some() && ring.inside().is_some(),
+            RingPart::Into(slot) => {
+                chosen.is_some_and(|line| !second(line))
+                    && ring.inside().is_none()
+                    && slot.is_none_or(|slot| ring.line(slot).is_some_and(second))
+            }
+            RingPart::Drop => chosen.is_some(),
             RingPart::Add => !ring.is_full(),
             RingPart::Suggest => ring.is_first_use(),
             _ => true,
@@ -216,10 +240,10 @@ impl SettingsView {
     }
 }
 
-/// The line `part` is on.
+/// The slot `part` is on.
 pub(super) fn line_of(part: RingPart) -> Option<usize> {
     match part {
-        RingPart::Edit(at) | RingPart::Up(at) | RingPart::Down(at) | RingPart::Remove(at) => Some(at),
+        RingPart::Slot(at) | RingPart::Shut(at) | RingPart::Edit(at) | RingPart::Remove(at) => Some(at),
         _ => None,
     }
 }

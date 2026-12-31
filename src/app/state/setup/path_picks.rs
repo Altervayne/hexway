@@ -41,6 +41,7 @@ pub(in crate::app::state) enum PathUse {
     /// or of the second ring the item `parent` opens.
     RingItem {
         parent: Option<String>,
+        spot: crate::config::RingSpot,
     },
     /// The editors' field of this row.
     EditorField(crate::ui::StepRow),
@@ -165,7 +166,7 @@ impl AppState {
                 cell: None,
             }),
             PathUse::SettingsItem => self.add_path_from_settings(&path),
-            PathUse::RingItem { parent } => self.add_path_to_ring(parent.as_deref(), path),
+            PathUse::RingItem { parent, spot } => self.add_path_to_ring(parent.as_deref(), spot, path),
             PathUse::SideItem => self.add_path_item(&path),
             PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
             PathUse::ExportSetup => self.write_setup(path.into()),

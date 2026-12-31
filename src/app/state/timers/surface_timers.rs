@@ -6,7 +6,7 @@
 //! the icon pack's answers; and the pointer's rest on a menu row before its
 //! submenu opens or closes, and on a preview's card before its window peeks;
 //! and the waits before bars that could not be put right, and lost glass, are
-//! tried again.
+//! tried again, and the input language read again.
 //! They route through one tick of the app-wide table.
 
 // -- Std Imports --
@@ -48,6 +48,8 @@ pub(in crate::app::state) const BAR_RETRY_TIMER: TimerId = TimerId(72);
 pub(in crate::app::state) const GLASS_TIMER: TimerId = TimerId(76);
 /// The one-shot wait before the update's card counts on, or goes.
 pub(in crate::app::state) const UPDATE_TIMER: TimerId = TimerId(90);
+/// The one-shot wait before the input language is read again.
+pub(in crate::app::state) const LANGUAGE_TIMER: TimerId = TimerId(91);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +78,8 @@ pub(in crate::app::state) enum SurfaceTick {
     Glass,
     /// The update's card has a second to count, or was up long enough.
     Update,
+    /// The input language is due another read.
+    Language,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -94,6 +98,7 @@ pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick>
         BAR_RETRY_TIMER => Some(SurfaceTick::BarRetry),
         GLASS_TIMER => Some(SurfaceTick::Glass),
         UPDATE_TIMER => Some(SurfaceTick::Update),
+        LANGUAGE_TIMER => Some(SurfaceTick::Language),
         _ => None,
     }
 }

@@ -1270,6 +1270,8 @@ chip_unavailable = {chip} (indisponible ici)
 [settings.reason]
 works_while_replacing = Fonctionne quand Hexway remplace la barre des tâches Windows.
 works_with_win_shortcuts = Demande les raccourcis Windows par la barre de Hexway.
+# The click that opens the quick ring is one programs use to select items.
+ring_click_selects = Les programmes s'en servent pour sélectionner.
 keys_not_kept = Impossible à enregistrer : Hexway ne peut pas écrire state.ini sur ce PC.
 nothing_to_move = config.ini ne contient rien à transférer.
 tray_beside = Elles s'affichent ici quand Hexway remplace la barre des tâches Windows.
@@ -1453,6 +1455,8 @@ the_window = inconnue
 refused_minimize = L'application {window} s'exécute en tant qu'administrateur : réduisez sa fenêtre vous-même.
 refused_close = L'application {window} s'exécute en tant qu'administrateur : fermez sa fenêtre vous-même.
 refused_restore = L'application {window} s'exécute en tant qu'administrateur : affichez-la avec Alt+Tab.
+# A click on the keyboard language that a window refuses. {window}: its name.
+refused_layout = L'application {window} s'exécute en tant qu'administrateur : changez de clavier avec Windows+Espace.
 hung_minimize = L'application {window} ne répond pas : sa fenêtre sera réduite dès qu'elle répondra.
 hung_close = L'application {window} ne répond pas : sa fenêtre sera fermée dès qu'elle répondra.
 no_response = L'application {window} n'a pas répondu ; elle s'exécute peut-être en tant qu'administrateur.
@@ -3846,6 +3850,10 @@ microphone_named = {app} utilise votre microphone
 camera_named = {app} utilise votre caméra
 location_named = {app} utilise votre position
 input_language = Langue de saisie : {language}
+# Its second line. {layout}: the keyboard layout's name.
+keyboard_layout = Disposition du clavier : {layout}
+# In the bar's menu over the keyboard language. Opens Windows' language settings.
+language_settings = Paramètres de langue
 card_week = Semaine {week}
 card_world = {time} {place}
 card_network = {kind} : {verdict}
@@ -3949,9 +3957,9 @@ tray_icons[other] = {count} emplacements d'icônes
 
 [taskbar]
 # L'essai après Remplacer maintenant. {seconds} : les secondes restantes.
-trial = Garder Hexway comme barre des tâches ? La barre des tâches Windows revient dans {seconds} s.
+trial = Garder Hexway comme barre des tâches ? Celle de Windows revient dans {seconds} s.
 # {seconds} : les secondes restantes.
-update_trial = Windows a été mis à jour. Garder Hexway comme barre des tâches ? La barre des tâches Windows revient dans {seconds} s.
+update_trial = Windows mis à jour. Garder Hexway comme barre des tâches ? Celle de Windows revient dans {seconds} s.
 keep = Conserver
 bring_back = Revenir
 kept = Hexway est votre barre des tâches. Pour retrouver la barre des tâches Windows, désactivez ceci ou quittez Hexway.
@@ -3974,8 +3982,8 @@ could_not_hide = La barre des tâches Windows n'a pas pu être masquée : Hexway
 try_again = Réessayer
 keeps_coming_back = La barre des tâches Windows revient sans cesse : Hexway a cessé de la masquer.
 failed = Une partie de Hexway a cessé de fonctionner : la barre des tâches Windows est revenue.
-not_put_back = La barre des tâches Windows est revenue, mais son masquage automatique n'a pas pu être remis comme avant. Changez-le dans les paramètres de la barre des tâches Windows.
-unreadable = Hexway n'a pas pu lire sa note sur la barre des tâches Windows : il l'a affichée sans rien changer d'autre. Si elle se masque encore, désactivez "Masquer automatiquement la barre des tâches" dans les paramètres de la barre des tâches Windows.
+not_put_back = La barre des tâches Windows est revenue, sans son ancien masquage automatique. Réglez-le dans ses paramètres Windows.
+unreadable = Hexway n'a pas pu lire sa note sur la barre des tâches Windows et l'a seulement affichée. Si elle se masque encore, désactivez "Masquer automatiquement la barre des tâches" dans ses paramètres.
 status_net = Hexway garde la zone de notification, les paramètres rapides et l'horloge sur une barre tant qu'il remplace la barre des tâches Windows.
 # {number} : le numéro de l'écran dont la barre s'affiche.
 net_showed = Barre affichée sur l'écran {number} pour que la zone de notification, les paramètres rapides et l'horloge restent accessibles.
@@ -5612,6 +5620,21 @@ ring_side_choice.label = Quel bouton
 ring_side_choice.help = Ouvre aussi l'anneau dans les fenêtres de Hexway.
 ring_side_choice.keywords = anneau rapide souris bouton latéral précédent suivant pouce
 ring_side_choice.step = bouton latéral de l'anneau
+ring_click.label = Touche et clic de souris
+ring_click.help = Maintenez les touches et cliquez, hors plein écran.
+ring_click.keywords = anneau rapide souris clic touche modificateur ctrl alt maj shift gauche droit milieu menu radial
+ring_click.step = touche et clic pour l'anneau
+ring_click_keys.label = Maintenir
+ring_click_keys.help = Une ou plusieurs touches.
+ring_click_keys.keywords = anneau rapide souris clic maintenir touche modificateur ctrl contrôle alt maj shift menu radial
+ring_click_keys.step = touches du clic de l'anneau
+ring_click_control.step = Ctrl pour le clic de l'anneau
+ring_click_alt.step = Alt pour le clic de l'anneau
+ring_click_shift.step = Maj pour le clic de l'anneau
+ring_click_button.label = Et cliquez
+ring_click_button.help = Les programmes ne reçoivent pas ce clic.
+ring_click_button.keywords = anneau rapide souris clic bouton gauche droit milieu molette
+ring_click_button.step = bouton du clic de l'anneau
 ring_shape.label = Forme de l'anneau
 ring_shape.help = Des hexagones, ou des panneaux avec plus de place pour les noms.
 ring_shape.keywords = anneau rapide forme alvéoles hexagone panneaux plaque nom style menu radial
@@ -5626,6 +5649,12 @@ reset_quick_ring.keywords = réinitialiser anneau rapide défaut
 [settings.choice]
 ring_side_choice.back = Précédent
 ring_side_choice.forward = Suivant
+ring_click_keys.control = Ctrl
+ring_click_keys.alt = Alt
+ring_click_keys.shift = Maj
+ring_click_button.left = Gauche
+ring_click_button.right = Droit
+ring_click_button.middle = Milieu
 ring_shape.comb = Alvéoles
 ring_shape.signposts = Panneaux
 ring_size.small = Petite
@@ -5634,16 +5663,39 @@ ring_size.large = Grande
 
 [settings.step]
 ring_items = éléments de l'anneau rapide
+ring_editor = vue des éléments
 
 [settings.ring]
 empty_title = L'anneau est encore vide
 add = Ajouter un élément
 suggest = Partir d'un ensemble suggéré
 edit_second = Modifier son anneau
-up = Monter
-down = Descendre
 held = {held} sur {most}
-leaves_empty = Un élément retiré laisse un emplacement vide à remplir.
+stays = Un élément retiré laisse sa place libre : les autres gardent leur direction.
+view_ring = Anneau
+view_list = Liste
+add_here = Ajouter ici
+hint = Glissez un élément pour le déplacer, ou déposez-le entre deux autres.
+remove = Retirer
+again = Choisir à nouveau
+into = Mettre dans {name}
+into_one = Mettre dans un second anneau
+out = Remettre dans l'anneau
+drop_home = Relâchez pour le laisser à sa place.
+drop_remove = Déposez ici pour retirer {name}
+drop_close = Déposez ici pour fermer cet emplacement
+drop_into = Déposez pour le mettre dans {name}. Attendez pour l'ouvrir.
+drop_out = Déposez pour le remettre dans l'anneau. Attendez pour l'ouvrir.
+drop_swap = Déposez pour échanger avec {name}
+drop_gap = Déposez pour le mettre entre {first} et {second}
+drop_edge = Déposez pour le mettre ici
+drop_slot = Déposez pour le mettre à l'emplacement {slot}
+moved = {name} est à l'emplacement {slot}.
+swapped = {first} et {second} ont échangé leur place.
+went_into = {name} est maintenant dans {ring}.
+went_out = {name} est de retour dans l'anneau.
+shut = L'emplacement {slot} est fermé.
+deep = Un second anneau ne peut pas en contenir un autre.
 back_to_first = Retour à l'anneau
 removed = {name} n'est plus dans l'anneau rapide.
 full = L'anneau est plein. Retirez d'abord un élément.
@@ -5656,6 +5708,8 @@ kind_second = Second anneau
 kind_why = {kind} - {why}
 sheet_title = Ajouter à l'emplacement {slot}
 sheet_title_second = Ajouter à {ring}, emplacement {slot}
+sheet_between = Ajouter entre {first} et {second}
+sheet_again = Choisir à nouveau pour l'emplacement {slot}
 filter_all = Tout
 filter_commands = Commandes
 filter_routines = Routines

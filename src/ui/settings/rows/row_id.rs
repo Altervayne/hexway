@@ -188,11 +188,11 @@ pub(in crate::ui) enum RowId {
     TrayHotkey,
     StepHotkey,
     HistoryHotkey,
-    /// The shortcut that opens the quick ring; its page's side button and which one,
-    /// items, shape, size, and the filter and name field of its sheet.
+    /// The quick ring's: what opens it, its items, shape and size, and its sheet's fields.
     RingHotkey,
     RingSideButton,
     RingSideChoice,
+    RingClick(super::super::ring_page::ClickRow),
     RingItems,
     RingShape,
     RingSize,

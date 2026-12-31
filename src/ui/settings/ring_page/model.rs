@@ -4,7 +4,7 @@
 //! ring being filled, and the sheet that adds an item.
 
 // -- Crate Imports --
-use crate::config::{INNER_SLOTS, RING_SLOTS, RingEdit, RingTarget, SNAP_BUILTINS, TileTarget};
+use crate::config::{INNER_SLOTS, RING_SLOTS, RingEdit, RingSpot, RingTarget, SNAP_BUILTINS, TileTarget};
 use crate::locale::TextKey;
 use crate::ui::RingFace;
 use crate::ui::settings::copy;
@@ -51,7 +51,7 @@ impl RingKind {
             TileTarget::Command(_) => RingKind::Command,
             TileTarget::Routine(_) => RingKind::Routine,
             TileTarget::Launcher(_) => RingKind::Launcher,
-            TileTarget::Builtin(token) if is_screen_tool(token) => RingKind::ScreenTool,
+            TileTarget::Builtin(token) if is_module_action(token) => RingKind::ScreenTool,
             TileTarget::Builtin(_) => RingKind::Action,
         }
     }
@@ -74,9 +74,9 @@ impl RingKind {
     }
 }
 
-/// Whether the Hexway action `token` opens a screen tool.
-fn is_screen_tool(token: &str) -> bool {
-    matches!(token, "snip" | "measure" | "pick_colour") || SNAP_BUILTINS.contains(&token)
+/// Whether the Hexway action `token` belongs to a module.
+fn is_module_action(token: &str) -> bool {
+    matches!(token, "snip" | "measure" | "pick_colour" | "clipboard_history") || SNAP_BUILTINS.contains(&token)
 }
 
 /// An item of either ring.
@@ -101,8 +101,7 @@ pub struct RingOffer {
 /// The ring as the page shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RingPageModel {
-    /// The first ring by slot, up to the last one filled; none is an empty
-    /// slot.
+    /// The first ring by slot, as many as it has; none is a free slot.
     pub(crate) lines: Vec<Option<RingLine>>,
     /// What an item can be made of, known only while the sheet is open.
     pub(crate) offers: Vec<RingOffer>,
@@ -117,6 +116,10 @@ pub(in crate::ui) struct RingPageView {
     pub(super) sheet: Option<RingSheet>,
     /// The next layout scrolls the line the focus is on into view.
     pub(super) reveal: bool,
+    /// The slot the person is on, whose item the strip acts on.
+    pub(super) chosen: Option<usize>,
+    /// The strip offers each second ring to move the chosen item into.
+    pub(super) moving: bool,
 }
 
 /// The sheet that adds an item, while it is open.
@@ -133,6 +136,8 @@ pub(super) struct RingSheet {
     pub(super) filled: bool,
     /// The next frame scrolls the offer the focus is on into view.
     pub(super) reveal: bool,
+    /// Where the pick goes; the first free slot unless one was asked for.
+    pub(super) spot: RingSpot,
     /// The name typed for a second ring, while its field shows.
     pub(super) naming: Option<String>,
 }
@@ -170,10 +175,33 @@ impl RingPageModel {
         held >= most
     }
 
-    /// The place the next item takes: the first empty slot.
+    /// The place the next item takes: the first free slot.
     pub(super) fn next_free(&self) -> usize {
         let shown = self.shown();
         shown.iter().position(Option::is_none).unwrap_or(shown.len())
+    }
+
+    /// How many slots the card shows: a ring with none shows one to fill.
+    pub(super) fn places(&self) -> usize {
+        self.shown().len().max(1)
+    }
+
+    /// The item on the chosen slot, with that slot.
+    pub(super) fn chosen(&self) -> Option<(usize, &RingLine)> {
+        let at = self.view.chosen?;
+        Some((at, self.line(at)?))
+    }
+
+    /// Whether the sheet's pick replaces an item, which a full ring takes.
+    fn replaces(&self) -> bool {
+        let spot = self.view.sheet.as_ref().map(|sheet| sheet.spot);
+        matches!(spot, Some(RingSpot::Slot(slot)) if self.line(usize::from(slot) - 1).is_some())
+    }
+
+    /// The second rings of the first ring, by slot.
+    pub(super) fn seconds(&self) -> impl Iterator<Item = (usize, &RingLine)> {
+        let held = self.lines.iter().enumerate().filter_map(|(at, line)| Some((at, line.as_ref()?)));
+        held.filter(|(_, line)| line.kind == RingKind::Second)
     }
 
     /// The first ring holds nothing, and says how to start.
@@ -202,9 +230,10 @@ impl RingPageModel {
         if was_inside && self.inside().is_none() {
             self.view = RingPageView::default();
         }
-        if self.is_full() {
+        if self.is_full() && !self.replaces() {
             self.view.sheet = None;
         }
+        self.view.chosen = self.view.chosen.filter(|at| *at < self.places());
     }
 }
 
@@ -229,7 +258,7 @@ mod tests {
     #[test]
     fn the_screen_tools_are_told_from_the_other_actions() {
         let kind = |token: &str| RingKind::of(Some(&RingTarget::Tile(TileTarget::Builtin(token.to_owned()))));
-        for token in SNAP_BUILTINS.into_iter().chain(["snip", "measure", "pick_colour"]) {
+        for token in SNAP_BUILTINS.into_iter().chain(["snip", "measure", "pick_colour", "clipboard_history"]) {
             assert_eq!(kind(token), RingKind::ScreenTool, "{token}");
         }
         assert_eq!(kind("lock"), RingKind::Action);

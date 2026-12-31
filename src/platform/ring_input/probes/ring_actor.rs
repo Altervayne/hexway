@@ -40,7 +40,7 @@ use crate::platform::reserved_messages::WATCH_SIGNAL_MESSAGE;
 use crate::platform::ring_input::button_hook::{RingButtonHook, claim_front};
 use crate::platform::ring_input::hook_thread::HookThread;
 use crate::platform::ring_input::keys_hook::RingKeysHook;
-use crate::platform::ring_input::{RingInput, RingKey, SideButton};
+use crate::platform::ring_input::{RingInput, RingKey, RingPresses, SideButton};
 use crate::platform::worker_wakeup::WorkerPoster;
 use crate::platform::{
     ClickSource, WinKeyConfig, WinKeyHook, bring_forward, enumerate_monitors, foreign_window, runs_elevated,
@@ -82,13 +82,13 @@ pub(super) fn run() {
     });
     let clicks = (setting("RING_CLICKS") == "1").then(|| ClickSource::start().expect("the click hook"));
     let mut button = RingButtonHook::new(poster);
-    button.set_gate(setting("RING_GATE") != "closed");
+    button.set_gate(setting("RING_GATE") != "closed", false);
     let chosen = match setting("RING_BUTTON").as_str() {
         "back" => Some(SideButton::Back),
         "forward" => Some(SideButton::Forward),
         _ => None,
     };
-    assert!(button.choose(chosen), "the side button's hook");
+    assert!(button.choose(RingPresses { side: chosen, click: None }), "the side button's hook");
     let burning = (setting("RING_BURN") == "1").then(burn::start);
     let ring = Ring { window, keys: RingKeysHook::new(poster), button, clicks, burning, _win_key, open: false };
     RING.with(|cell| *cell.borrow_mut() = Some(ring));
@@ -118,7 +118,7 @@ fn with_ring(run: impl FnOnce(&mut Ring)) {
 impl Ring {
     fn show(&mut self, shortcut: Option<HotkeyChord>) {
         self.open = true;
-        assert!(self.keys.open(shortcut, shortcut.is_some()), "the ring's keyboard hook");
+        assert!(self.keys.open(shortcut, shortcut.is_some(), None), "the ring's keyboard hook");
         // SAFETY: shows this thread's own window without activating it.
         let _ = unsafe { ShowWindow(self.window, SW_SHOWNA) };
         say("opened");
@@ -149,7 +149,7 @@ impl Ring {
         }
         for heard in self.button.take().into_iter().chain(self.keys.take()) {
             let picks = match heard.input {
-                RingInput::ButtonDown(_) => {
+                RingInput::ButtonDown(_) | RingInput::ClickDown(_) => {
                     say("heard button down");
                     self.show(None);
                     continue;

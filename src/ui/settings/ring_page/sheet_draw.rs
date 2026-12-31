@@ -57,7 +57,7 @@ impl SettingsView {
         let filter = segmented_size(&widths, width - PADDING * 2.0);
         let words = self.catalog.text(copy::RING_NOT_OFFERED);
         let foot = wrap(&|text| measure(text, TextStyle::Caption), words, width - PADDING * 2.0);
-        let second = self.model.ring.inside().is_none();
+        let second = self.takes_second();
         let filter_height = filter.1 + 24.0;
         let foot_height = 12.0 + foot.len() as f32 * TEXT_LINE + 8.0 + SMALL_BUTTON_HEIGHT + 12.0;
         let around = TITLE + filter_height + if second { ROW } else { 0.0 } + foot_height;
@@ -133,11 +133,7 @@ impl SettingsView {
     }
 
     fn draw_ring_sheet_title(&mut self, context: &mut RenderContext<'_>, palette: &Palette, bounds: LogicalRect) -> Result<(), RenderError> {
-        let slot = (self.model.ring.next_free() + 1).to_string();
-        let title = match self.model.ring.inside() {
-            Some((_, line)) => self.catalog.fill(copy::RING_SHEET_TITLE_SECOND, [&line.face.name, &slot]),
-            None => self.catalog.fill(copy::RING_SHEET_TITLE, [&slot]),
-        };
+        let title = self.ring_sheet_title();
         let middle = (bounds.top + bounds.bottom) / 2.0;
         let close = self.catalog.text(copy::CLOSE_BUTTON);
         let width = button_room(&|text, style| context.measure_text(text, style).width, close, false);

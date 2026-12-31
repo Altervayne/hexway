@@ -15,7 +15,7 @@ use crate::config::{
 };
 use crate::locale::{Catalog, TextKey};
 use crate::platform::PathPresence;
-use crate::ui::SessionRows;
+use crate::ui::{ModuleLogo, SessionRows, action_logo};
 use crate::ui::copy::{Phrase, builtin_name, not_added_reason, routine_name};
 
 const NOT_INSTALLED: TextKey = TextKey::new("start.tile.not_installed");
@@ -71,6 +71,23 @@ impl ItemState {
 }
 
 impl Known<'_> {
+    /// The logo an item opening `target` wears: that of the module whose
+    /// action it starts, directly or through a saved command.
+    pub(super) fn logo_of(&self, target: Option<&RingTarget>) -> Option<ModuleLogo> {
+        let starts = match target {
+            Some(RingTarget::Tile(TileTarget::Builtin(token))) => action_named(token),
+            Some(RingTarget::Tile(TileTarget::Command(id))) => {
+                let command = self.store.start().commands().iter().find(|command| command.id == *id);
+                command.and_then(|command| match &command.run {
+                    Runnable::Action(token) => action_named(token),
+                    _ => None,
+                })
+            }
+            _ => None,
+        };
+        starts.and_then(|action| action_logo(action, self.not_added))
+    }
+
     /// Whether an item opening `target`, falling back to `target_path`, can
     /// run. No target is a kind this build does not know.
     pub(super) fn state_of(&self, target: Option<&RingTarget>, target_path: Option<&str>) -> ItemState {

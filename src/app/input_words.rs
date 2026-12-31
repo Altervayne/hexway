@@ -27,6 +27,7 @@ pub(in crate::app) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<Sta
         Key::Tab => StartKey::Tab,
         Key::Backspace => StartKey::Backspace,
         Key::Delete => StartKey::Delete,
+        Key::Insert => StartKey::Insert,
         Key::F2 => StartKey::Rename,
         Key::F3 => StartKey::Find,
         Key::F10 | Key::Apps => StartKey::ContextMenu,

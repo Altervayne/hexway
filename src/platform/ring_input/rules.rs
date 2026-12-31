@@ -9,6 +9,7 @@
 
 // -- Crate Imports --
 use super::key_id::{KeyId, Keys};
+use super::opening_keys::OpeningKeys;
 use super::order::{RingOrder, Shortcut};
 use super::{RingInput, RingKey};
 use crate::platform::masking_key::acts_alone;
@@ -67,7 +68,7 @@ impl MainKey {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct KeyRules {
-    ring: u16,
+    ring: u8,
     /// The ring keys swallowed and not yet released.
     held: Keys,
     /// Those of an earlier ring: only their release is still swallowed.
@@ -87,6 +88,8 @@ pub(super) struct KeyRules {
     looked: bool,
     /// A key reached the app, so the ring is closing: nothing more is taken.
     leaving: bool,
+    /// The opening click's modifiers still held.
+    opening: OpeningKeys,
 }
 
 impl KeyRules {
@@ -97,6 +100,7 @@ impl KeyRules {
             return PASS;
         }
         self.follow(order);
+        self.mask_due |= self.opening.follow(event.key, event.down, &mut is_down);
         let is_main = self.main.as_mut().is_some_and(|main| main.is_of(&event));
         if !event.down {
             return self.on_release(event.id, is_main, order);
@@ -139,7 +143,9 @@ impl KeyRules {
             return PASS;
         }
         // The shortcut's own modifiers are still down until its main key is up.
-        let chord = !self.main_down && [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(&mut is_down);
+        // Nor do those still held from the click that opened the ring.
+        let chord = !self.main_down
+            && [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].into_iter().any(|key| !self.opening.takes(key) && is_down(key));
         match ring_key(event.key) {
             Some(key) if !stalled && !chord && self.held.add(event.id) => {
                 Directive { swallow: true, say: Some(RingInput::Key(key)) }
@@ -169,8 +175,9 @@ impl KeyRules {
     /// Look whether the shortcut's main key came up unheard. On the ring's
     /// first look it did before the hook was in, which is a tap; later the
     /// hook was gone meanwhile, and where the pointer was is not known.
-    pub(super) fn look(&mut self, order: RingOrder, is_down: impl FnOnce(u32) -> bool) -> Option<RingInput> {
+    pub(super) fn look(&mut self, order: RingOrder, mut is_down: impl FnMut(u32) -> bool) -> Option<RingInput> {
         self.follow(order);
+        self.opening.prune(&mut is_down);
         let first = !std::mem::replace(&mut self.looked, true);
         self.main.filter(|main| self.main_down && !is_down(main.key))?;
         self.main_down = false;
@@ -195,10 +202,10 @@ impl KeyRules {
         first.then_some(release)
     }
 
-    /// Whether a press still waits for its release: a swallowed one, or the
-    /// shortcut's.
+    /// Whether a press still waits for its release: a swallowed one, the
+    /// shortcut's, or a modifier of the click.
     pub(super) fn holds(&self) -> bool {
-        !self.held.is_empty() || !self.owed.is_empty() || self.main_down
+        !self.held.is_empty() || !self.owed.is_empty() || self.main_down || self.opening.holds()
     }
 
     /// Forget the held keys: their releases may have gone by. Not the
@@ -213,7 +220,7 @@ impl KeyRules {
         }
         // The shortcut's own press ended every other key's repeats, so what
         // comes next is a fresh press. A side button's press does not.
-        let mut fresh = KeyRules { ring: order.ring, last: self.last, ..KeyRules::default() };
+        let mut fresh = KeyRules { ring: order.ring, last: self.last, opening: order.opening, ..KeyRules::default() };
         (fresh.held, fresh.owed) = (self.held, self.owed);
         (fresh.main, fresh.main_down) = (self.main, self.main_down);
         if let Some(shortcut) = order.shortcut.filter(|_| order.by_shortcut) {
@@ -274,6 +281,8 @@ mod tests {
     use super::{
         KeyEvent, KeyId, KeyRules, RingOrder, Shortcut, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, ring_key,
     };
+    use crate::platform::ring_input::button_rules::Keys;
+    use crate::platform::ring_input::opening_keys::OpeningKeys;
     use crate::platform::ring_input::{RingInput, RingKey};
     use crate::platform::win_key::{HookDirective, HookGate, HookKey, HookRules, WinChord, WinChordMods, WinKeyConfig};
 
@@ -307,7 +316,7 @@ mod tests {
     }
 
     fn open() -> RingOrder {
-        RingOrder { ring: 1, open: true, shortcut: Some(shortcut()), by_shortcut: true, repeat_gap: 1200 }
+        RingOrder { ring: 1, open: true, shortcut: Some(shortcut()), by_shortcut: true, repeat_gap: 1200, ..RingOrder::default() }
     }
 
     fn closed() -> RingOrder {
@@ -755,6 +764,83 @@ mod tests {
         desk.release(THREE, button);
         assert_eq!(desk.said.len(), 1);
         assert!(desk.app.is_empty());
+    }
+
+    const LEFT_CONTROL: u32 = 0xA2;
+    const LEFT_ALT: u32 = 0xA4;
+    const LEFT: u32 = 0x25;
+    const TAB: u32 = 0x09;
+
+    /// The order of a ring a click with Alt held opened.
+    fn clicked() -> RingOrder {
+        let alt = Keys { alt: true, ..Keys::default() };
+        RingOrder { by_shortcut: false, opening: OpeningKeys::of(alt), ..open() }
+    }
+
+    #[test]
+    fn the_click_s_modifiers_still_held_leave_its_keys_to_the_ring() {
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        for key in [ESCAPE, LEFT, THREE, ENTER] {
+            desk.tap(key, clicked());
+        }
+        assert_eq!(desk.said.len(), 4);
+        assert!(desk.said.iter().all(|said| matches!(said, RingInput::Key(_))), "{:?}", desk.said);
+        assert!(desk.app.is_empty(), "no Alt+Esc and no Alt+Left");
+    }
+
+    #[test]
+    fn a_modifier_pressed_anew_or_beside_the_click_s_makes_a_chord_as_ever() {
+        let closes = |desk: &Desk, key: u32| {
+            assert_eq!(desk.said, [RingInput::OtherKey]);
+            assert!(desk.app.contains(&(key, true)));
+        };
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        desk.release(LEFT_ALT, clicked());
+        desk.press(LEFT_ALT, clicked());
+        desk.tap(ESCAPE, clicked());
+        closes(&desk, ESCAPE);
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        desk.tap(TAB, clicked());
+        closes(&desk, TAB);
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        desk.press(LEFT_CONTROL, clicked());
+        desk.tap(ESCAPE, clicked());
+        closes(&desk, ESCAPE);
+        // Let go before the hook was in, and pressed again unheard.
+        let mut desk = Desk::default();
+        desk.press(LEFT_ALT, clicked());
+        desk.tap(ESCAPE, clicked());
+        closes(&desk, ESCAPE);
+    }
+
+    #[test]
+    fn each_repeat_of_the_click_s_modifier_is_masked_until_it_is_up_whatever_the_ring_does() {
+        let closed = RingOrder { open: false, ..clicked() };
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        assert_eq!(desk.rules.look(clicked(), |_| true), None);
+        assert!(desk.rules.holds() && !desk.rules.take_mask(), "the click's own press was masked");
+        for order in [clicked(), closed, closed] {
+            desk.press(LEFT_ALT, order);
+            assert!(desk.rules.take_mask(), "a repeat is masked before the release can come");
+        }
+        desk.release(LEFT_ALT, closed);
+        assert!(!desk.rules.holds() && !desk.rules.take_mask());
+        assert!(desk.app.iter().all(|(key, _)| *key == LEFT_ALT) && desk.app.len() == 4, "none of it is taken");
+    }
+
+    #[test]
+    fn a_click_s_modifier_let_go_unheard_holds_nothing() {
+        let mut desk = Desk::with_down(&[LEFT_ALT]);
+        assert_eq!(desk.rules.look(clicked(), |_| true), None);
+        desk.rules.forget();
+        assert!(desk.rules.holds(), "still down, it is still to be masked");
+        desk.rules.look(clicked(), |_| false);
+        assert!(!desk.rules.holds(), "a lock or another desktop leaves nothing stuck");
+        let shift = Keys { shift: true, ..Keys::default() };
+        let order = RingOrder { opening: OpeningKeys::of(shift), ..clicked() };
+        let mut desk = Desk::with_down(&[0xA0]);
+        desk.press(0xA0, order);
+        assert!(!desk.rules.take_mask(), "Shift alone does nothing");
     }
 
     #[test]

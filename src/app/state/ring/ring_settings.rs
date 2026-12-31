@@ -10,8 +10,8 @@ use super::resolve::{ItemState, Known};
 use crate::app::state::AppState;
 use crate::app::state::setup::{PathUse, SIDE_BUILTINS};
 use crate::config::{
-    RingContent, RingEdit, RingItem, RingPick, RingRefusal, RingTarget, SNAP_BUILTINS, SettingsStore, StoreOperation, TileTarget, made_ring_trust,
-    ring_edit, ring_record, suggested_set,
+    RingContent, RingEdit, RingItem, RingPick, RingRecords, RingRefusal, RingSpot, RingTarget, SNAP_BUILTINS, SettingsStore,
+    StoreOperation, TileTarget, carried_ring_trust, made_ring_trust, ring_edit, ring_record, suggested_set,
 };
 use crate::locale::TextKey;
 use crate::platform::InstalledApp;
@@ -47,14 +47,19 @@ pub(super) fn offered_adds(store: &SettingsStore, apps: &[InstalledApp]) -> Vec<
     adds
 }
 
-/// A ring's lines, by slot, each shown as `face_of` says.
-pub(super) fn ring_lines(items: &[RingItem], face_of: &dyn Fn(&RingPick) -> RingFace) -> Vec<Option<RingLine>> {
+/// The first ring's lines, or those of the second ring `parent` opens, by
+/// slot, each shown as `face_of` says.
+pub(super) fn ring_lines(
+    ring: &RingRecords,
+    parent: Option<&str>,
+    face_of: &dyn Fn(&RingPick) -> RingFace,
+) -> Vec<Option<RingLine>> {
     let line = |item: &RingItem| match &item.content {
-        RingContent::Second { name, items } => RingLine {
+        RingContent::Second { name, .. } => RingLine {
             id: item.id.clone(),
             face: second_ring_face(name.clone()),
             kind: RingKind::Second,
-            inner: ring_lines(items, face_of),
+            inner: ring_lines(ring, Some(&item.id), face_of),
         },
         RingContent::Pick(pick) => RingLine {
             id: item.id.clone(),
@@ -63,7 +68,8 @@ pub(super) fn ring_lines(items: &[RingItem], face_of: &dyn Fn(&RingPick) -> Ring
             inner: Vec::new(),
         },
     };
-    by_slot(items).map(|item| item.map(line)).collect()
+    let items = ring.ring(parent).unwrap_or_default();
+    by_slot(items, ring.count(parent)).map(|item| item.map(line)).collect()
 }
 
 /// Whether this PC runs the Hexway action `token`.
@@ -98,28 +104,52 @@ pub(super) trait RingDesk {
     /// Make `operations` one step. Returns its serial when it can be undone.
     fn commit(&mut self, operations: Vec<StoreOperation>) -> Option<u64>;
     fn trust(&mut self, entries: Vec<(String, String)>);
+    /// Trust `entries` until Hexway ends, as "Run once" does.
+    fn trust_for_session(&mut self, entries: Vec<(String, String)>);
+    /// Whether `record` is trusted at `print` on this machine.
+    fn trusts(&self, record: &str, print: &str) -> bool;
+    /// Whether "Run once" trusted `record` at `print`.
+    fn trusts_for_session(&self, record: &str, print: &str) -> bool;
     fn work_on_view(&mut self, act: &mut dyn FnMut(&mut SettingsView));
     /// Say `words` in Settings, with the Undo of the step `undo`.
     fn say(&mut self, words: Phrase, undo: Option<u64>);
 }
 
 /// Make `edit` on the first ring, or on the second ring `parent` opens, as
-/// one step, and say `said` with its Undo.
+/// one step, and say `said` with its Undo. An item that goes to another ring
+/// keeps the trust it had, on the record it is now: what "Run once"
+/// allowed stays for the session and is never saved.
 pub(super) fn edit_ring(desk: &mut impl RingDesk, parent: Option<&str>, edit: RingEdit, said: Option<Phrase>) {
-    let (adds, seconds) = (matches!(edit, RingEdit::Add { .. }), matches!(edit, RingEdit::AddSecond { .. }));
+    let added = match &edit {
+        RingEdit::At { add, .. } => add.as_ref(),
+        edit => edit,
+    };
+    let (adds, seconds) = (matches!(added, RingEdit::Add { .. }), matches!(added, RingEdit::AddSecond { .. }));
+    let moved = match &edit {
+        RingEdit::Transfer { id, to, .. } => Some((desk.store().ring().clone(), ring_record(parent, id), to.clone())),
+        _ => None,
+    };
     let (operations, id) = match desk.change(parent, edit) {
         Ok(change) => change,
         Err(refusal) => {
             let words = match refusal {
                 RingRefusal::Full => copy::RING_FULL,
                 RingRefusal::EndsSession => ENDS_SESSION,
-                RingRefusal::Unchanged | RingRefusal::TooDeep => return,
+                RingRefusal::TooDeep => copy::RING_DEEP,
+                RingRefusal::Unchanged => return,
             };
             return desk.say(Phrase::new(words), None);
         }
     };
     let serial = desk.commit(operations);
-    if adds {
+    if let Some((before, old, to)) = moved {
+        let new = ring_record(to.as_deref(), &id);
+        let after = desk.store().ring();
+        let saved = carried_ring_trust(&before, &old, after, &new, &|record, print| desk.trusts(record, print));
+        let session = carried_ring_trust(&before, &old, after, &new, &|record, print| desk.trusts_for_session(record, print));
+        desk.trust_for_session(session);
+        desk.trust(saved);
+    } else if adds {
         let made = made_ring_trust(desk.store().ring(), &ring_record(parent, &id));
         desk.trust(made);
     } else if seconds && desk.store().ring().ring(Some(&id)).is_some() {
@@ -131,8 +161,8 @@ pub(super) fn edit_ring(desk: &mut impl RingDesk, parent: Option<&str>, edit: Ri
 }
 
 /// Add `path`, picked for the first ring or for the second ring `parent`
-/// opens. That ring gone meanwhile, nothing is added.
-pub(super) fn add_path_to_ring(desk: &mut impl RingDesk, parent: Option<&str>, path: String) {
+/// opens, at `spot`. That ring gone meanwhile, nothing is added.
+pub(super) fn add_path_to_ring(desk: &mut impl RingDesk, parent: Option<&str>, spot: RingSpot, path: String) {
     if desk.store().ring().ring(parent).is_none() {
         return desk.say(Phrase::new(copy::RING_GONE), None);
     }
@@ -142,7 +172,12 @@ pub(super) fn add_path_to_ring(desk: &mut impl RingDesk, parent: Option<&str>, p
         }
     });
     let target = RingTarget::Tile(TileTarget::Path(path));
-    edit_ring(desk, parent, RingEdit::Add { target, label: String::new(), target_path: None }, None);
+    let add = RingEdit::Add { target, label: String::new(), target_path: None };
+    let edit = match spot {
+        RingSpot::Free => add,
+        spot => RingEdit::At { spot, add: Box::new(add) },
+    };
+    edit_ring(desk, parent, edit, None);
 }
 
 impl RingDesk for AppState {
@@ -163,6 +198,20 @@ impl RingDesk for AppState {
         self.trust_made_pin(entries);
     }
 
+    fn trust_for_session(&mut self, entries: Vec<(String, String)>) {
+        for (record, fingerprint) in entries {
+            self.runs.session_trust.trust(&record, &fingerprint);
+        }
+    }
+
+    fn trusts(&self, record: &str, print: &str) -> bool {
+        self.runs.trust.trusts(record, print)
+    }
+
+    fn trusts_for_session(&self, record: &str, print: &str) -> bool {
+        self.runs.session_trust.trusts(record, print)
+    }
+
     fn work_on_view(&mut self, act: &mut dyn FnMut(&mut SettingsView)) {
         self.with_view(act);
     }
@@ -180,7 +229,7 @@ impl AppState {
     /// made of is worked out only while the page's sheet is open.
     pub(in crate::app::state) fn ring_page_model(&self) -> RingPageModel {
         let known = self.known_to_ring(&[]);
-        let lines = ring_lines(self.settings.session.store().ring().items(), &|pick| self.ring_pick_face(pick, &known));
+        let lines = ring_lines(self.settings.session.store().ring(), None, &|pick| self.ring_pick_face(pick, &known));
         let open = self.settings_app.instance.as_ref().is_some_and(|instance| instance.view.ring_sheet_open());
         RingPageModel::new(lines, if open { self.ring_offers() } else { Vec::new() })
     }
@@ -209,13 +258,14 @@ impl AppState {
                 let offers = self.ring_offers();
                 self.with_view(|view| view.set_ring_offers(offers));
             }
-            RingAction::PickPath { parent, kind } => self.pick_path_for(PathUse::RingItem { parent }, kind),
+            RingAction::PickPath { parent, spot, kind } => self.pick_path_for(PathUse::RingItem { parent, spot }, kind),
+            RingAction::SayFull => self.say(Phrase::new(copy::RING_FULL), None),
         }
     }
 
     /// Add `path`, picked from the page's sheet.
-    pub(in crate::app::state) fn add_path_to_ring(&mut self, parent: Option<&str>, path: String) {
-        add_path_to_ring(self, parent, path);
+    pub(in crate::app::state) fn add_path_to_ring(&mut self, parent: Option<&str>, spot: RingSpot, path: String) {
+        add_path_to_ring(self, parent, spot, path);
     }
 
     /// Write the suggested set, of what this PC runs, into the empty ring.

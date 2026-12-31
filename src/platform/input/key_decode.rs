@@ -10,7 +10,7 @@
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_APPS, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END,
-    VK_ESCAPE, VK_F2, VK_F3, VK_F10, VK_HOME, VK_LEFT, VK_MENU, VK_NEXT, VK_OEM_MINUS, VK_OEM_PLUS,
+    VK_ESCAPE, VK_F2, VK_F3, VK_F10, VK_HOME, VK_INSERT, VK_LEFT, VK_MENU, VK_NEXT, VK_OEM_MINUS, VK_OEM_PLUS,
     VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 
@@ -162,6 +162,7 @@ pub(in crate::platform) fn command_key(virtual_key: u16, modifiers: KeyModifiers
         VK_TAB => Key::Tab,
         VK_BACK => Key::Backspace,
         VK_DELETE => Key::Delete,
+        VK_INSERT => Key::Insert,
         VK_F2 => Key::F2,
         VK_F3 => Key::F3,
         VK_APPS => Key::Apps,

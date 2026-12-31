@@ -33,6 +33,33 @@ pub fn untrusted_ring_pick(
     (!trusted(&record, &fingerprint)).then_some((record, fingerprint))
 }
 
+/// The trust an item keeps when it moves to another ring, and with it to
+/// another section: `before` holds it as `old`, `after` as `new`. Each thing
+/// it may run that `trusted` trusted it to run is trusted on the new section;
+/// what it was not trusted for stays so.
+pub fn carried_ring_trust(
+    before: &RingRecords,
+    old: &str,
+    after: &RingRecords,
+    new: &str,
+    trusted: &dyn Fn(&str, &str) -> bool,
+) -> Vec<(String, String)> {
+    let Some((_, pick)) = before.picks().find(|(record, _)| record == old) else {
+        return Vec::new();
+    };
+    let own = match &pick.target {
+        Some(RingTarget::Tile(tile)) => Some(tile.clone()),
+        _ => None,
+    };
+    let fallback = pick.target_path.clone().map(TileTarget::Path);
+    own.into_iter()
+        .chain(fallback)
+        .filter(|running| untrusted_ring_pick(before, old, running, &|_, _| false).is_some())
+        .filter(|running| untrusted_ring_pick(before, old, running, trusted).is_none())
+        .filter_map(|running| untrusted_ring_pick(after, new, &running, &|_, _| false))
+        .collect()
+}
+
 /// Whether `target` is a Hexway action that opens something as administrator.
 pub fn runs_elevated(target: &TileTarget) -> bool {
     matches!(target, TileTarget::Builtin(token) if token == "terminal_admin")

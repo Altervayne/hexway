@@ -2,13 +2,14 @@
 
 // -- Crate Imports --
 use super::{RingFace, RingIcon};
-use crate::config::{RingTarget, TileTarget};
+use crate::config::{Module, ModuleSet, RingTarget, TileTarget};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::Glyph;
+use crate::ui::ModuleLogo;
 use crate::ui::glyphs::glyph_edit::{BACK, CLOSE, PLUS};
 use crate::ui::glyphs::{action_glyph, glyph_set, glyph_settings};
 use crate::ui::start::IconOf;
-use crate::ui::widget::QuickAction;
+use crate::ui::widget::{Needs, QuickAction};
 
 const CANCEL: TextKey = TextKey::new("common.cancel");
 const EMPTY: TextKey = TextKey::new("ring.empty");
@@ -46,6 +47,20 @@ pub(crate) fn ring_face(name: String, target: Option<&RingTarget>, action: Optio
         None => &CLOSE,
     };
     RingFace { name, icon: RingIcon::Glyph(glyph), why: None, tip_why: None, opens: false }
+}
+
+/// The logo an item that starts `action` wears: its module's. Snip and the
+/// clipboard history open Windows' own without their module, and wear its
+/// logo only once it is added.
+pub(crate) fn action_logo(action: QuickAction, not_added: ModuleSet) -> Option<ModuleLogo> {
+    let added = |module| (!not_added.has(module)).then_some(module);
+    let module = match (action, action.needs()) {
+        (_, Needs::One(module)) => Some(module),
+        (QuickAction::Snip, _) => added(Module::Hexsnap),
+        (QuickAction::ClipboardHistory, _) => added(Module::Hexboard),
+        _ => None,
+    };
+    module.map(ModuleLogo::of)
 }
 
 /// The face of the item called `name` that opens a second ring.

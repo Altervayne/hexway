@@ -18,12 +18,13 @@ impl AppState {
     /// Let a notice chip go: it fades out in place, clicks passing through,
     /// and is destroyed once its fade has run; at once without motion.
     pub(in crate::app::state) fn let_notice_go(&mut self, notice: Option<NoticeWindow>) {
-        let Some(notice) = notice.filter(|_| self.exit_motion() != MotionScale::Off) else {
-            return;
-        };
-        let serial = self.exits.next_serial();
-        self.exits.notices.hold(serial, notice);
-        self.leave_for_good(SurfaceId::Notice(serial), CHIP.exit);
+        if let Some(notice) = notice.filter(|_| self.exit_motion() != MotionScale::Off) {
+            let serial = self.exits.next_serial();
+            self.exits.notices.hold(serial, notice);
+            self.leave_for_good(SurfaceId::Notice(serial), CHIP.exit);
+        }
+        // Those over it come down.
+        self.stand_chips();
     }
 
     /// Let a balloon banner go, as a notice chip does.

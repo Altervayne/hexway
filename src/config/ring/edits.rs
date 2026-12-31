@@ -1,10 +1,12 @@
 //! The ring's edits, each one step built from the records `settings.ini`
-//! holds now. A new item takes the first free slot of its ring; a move
-//! writes slots only, swapping with the item it lands on; removing an item
-//! removes the items of its second ring.
+//! holds now. A new item takes the first free slot of its ring, or the place
+//! asked for; a move swaps with what it lands on; a removed item leaves its
+//! slot free until it is closed; removing an item removes the items of its
+//! second ring.
 
 // -- Crate Imports --
-use super::records::{INNER_SLOTS, RING_SLOTS, RingItem, ring_record};
+use super::records::{RingContent, ring_record};
+use super::slots::Slots;
 use super::target::RingTarget;
 use crate::config::records::{RecordClass, header_parent, record_class_of};
 use crate::config::settings::{SettingsStore, StoreOperation};
@@ -21,15 +23,39 @@ pub enum RingEdit {
     },
     /// An item that opens a second ring, under this name.
     AddSecond { name: String },
+    /// `add`, an `Add` or an `AddSecond`, at this place. A slot that holds an
+    /// item has it replaced.
+    At { spot: RingSpot, add: Box<RingEdit> },
     Remove { id: String },
     Move { id: String, slot: u8 },
+    /// What slot `from` holds, an item or nothing, goes just before slot
+    /// `before`.
+    Shift { from: u8, before: u8 },
+    /// The item goes to the first ring (`to` is `None`) or to the second ring
+    /// the item `to` opens, and its slot here stays free. A slot that holds
+    /// an item takes it just before that one.
+    Transfer { id: String, to: Option<String>, spot: RingSpot },
+    /// The free slot `slot` leaves the ring.
+    Close { slot: u8 },
+}
+
+/// A place in a ring, its slots counted from 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RingSpot {
+    /// The first free slot.
+    #[default]
+    Free,
+    Slot(u8),
+    /// Between the slot before this one and this one; one past the last slot
+    /// is after it.
+    Before(u8),
 }
 
 /// Why a change to a ring is not made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RingRefusal {
-    /// It changes nothing: no such item or ring, the slot it is in already,
-    /// or a blank name.
+    /// It changes nothing: no such item, ring or slot, the place it is in
+    /// already, or a blank name.
     Unchanged,
     /// Every slot is taken.
     Full,
@@ -41,7 +67,7 @@ pub enum RingRefusal {
 
 /// The operations making `edit` on the first ring of `store`, or on the
 /// second ring `parent` opens, and the id of the item it adds, takes off or
-/// moves.
+/// moves; empty for a change of free slots alone.
 pub fn ring_edit(
     store: &SettingsStore,
     parent: Option<&str>,
@@ -49,11 +75,50 @@ pub fn ring_edit(
     source: &mut dyn IdSource,
     held_ids: &[String],
 ) -> Result<(Vec<StoreOperation>, String), RingRefusal> {
-    let items = store.ring().ring(parent).ok_or(RingRefusal::Unchanged)?;
-    let slots = if parent.is_some() { INNER_SLOTS } else { RING_SLOTS };
-    let section = |id: &str| ring_record(parent, id);
-    let held = |id: &str| items.iter().find(|item| item.id == id).ok_or(RingRefusal::Unchanged);
-    let keys = match edit {
+    let mut ring = Slots::of(store.ring(), parent).ok_or(RingRefusal::Unchanged)?;
+    let mut draw = || IdDrawer::new(source, store.start().span_names(), held_ids).draw();
+    let (spot, add) = match edit {
+        RingEdit::Add { .. } | RingEdit::AddSecond { .. } => (RingSpot::Free, edit),
+        RingEdit::At { spot, add } => (spot, *add),
+        RingEdit::Remove { id } => {
+            let slot = ring.slot_of(&id).ok_or(RingRefusal::Unchanged)?;
+            let mut operations = removal(store, parent, &id);
+            ring.set(slot, None);
+            operations.extend(ring.written());
+            return Ok((operations, id));
+        }
+        RingEdit::Move { id, slot } => {
+            let from = ring.slot_of(&id).ok_or(RingRefusal::Unchanged)?;
+            if slot == from || !(1..=ring.most()).contains(&slot) {
+                return Err(RingRefusal::Unchanged);
+            }
+            ring.swap(from, slot);
+            return Ok((ring.written(), id));
+        }
+        RingEdit::Shift { from, before } => {
+            let id = ring.held(from).unwrap_or_default().to_owned();
+            return ring.shift(from, before).then(|| (ring.written(), id)).ok_or(RingRefusal::Unchanged);
+        }
+        RingEdit::Close { slot } => {
+            return ring.close(slot).then(|| (ring.written(), String::new())).ok_or(RingRefusal::Unchanged);
+        }
+        RingEdit::Transfer { id, to, spot } => {
+            let (from, to) = (ring, to.as_deref());
+            return transfer(store, from, parent, &id, to, spot, draw());
+        }
+    };
+    let keys = keys_of(parent, add)?;
+    let id = draw();
+    let (slot, replaced) = put(&mut ring, spot, &id)?;
+    let mut operations = replaced.map_or_else(Vec::new, |replaced| removal(store, parent, &replaced));
+    operations.extend(ring.written());
+    operations.push(insert(ring_record(parent, &id), slot, keys));
+    Ok((operations, id))
+}
+
+/// The keys a new item's record holds, besides its slot.
+fn keys_of(parent: Option<&str>, add: RingEdit) -> Result<Vec<(&'static str, String)>, RingRefusal> {
+    match add {
         RingEdit::Add { target, label, target_path } => {
             if target.ends_session() {
                 return Err(RingRefusal::EndsSession);
@@ -61,50 +126,86 @@ pub fn ring_edit(
             let mut keys = vec![("target", target.to_text())];
             keys.extend(Some(label.trim()).filter(|label| !label.is_empty()).map(|label| ("label", label.to_owned())));
             keys.extend(target_path.map(|path| ("target_path", path)));
-            keys
+            Ok(keys)
         }
         RingEdit::AddSecond { name } => {
             if parent.is_some() {
                 return Err(RingRefusal::TooDeep);
             }
             let name = name.trim();
-            if name.is_empty() {
-                return Err(RingRefusal::Unchanged);
-            }
-            vec![("name", name.to_owned())]
+            let keys = vec![("name", name.to_owned())];
+            (!name.is_empty()).then_some(keys).ok_or(RingRefusal::Unchanged)
         }
-        RingEdit::Remove { id } => {
-            held(&id)?;
-            let mut operations = Vec::new();
-            if parent.is_none() {
-                operations.extend(inner_removals(store, &id));
-            }
-            operations.push(StoreOperation::RemoveRecord { section: section(&id) });
-            return Ok((operations, id));
-        }
-        RingEdit::Move { id, slot } => {
-            let from = held(&id)?.slot;
-            if slot == from || !(1..=slots).contains(&slot) {
-                return Err(RingRefusal::Unchanged);
-            }
-            let set_slot = |id: &str, slot: u8| StoreOperation::SetKey {
-                section: section(id),
-                key: "slot".to_owned(),
-                value: slot.to_string(),
-            };
-            let mut operations = vec![set_slot(&id, slot)];
-            operations.extend(items.iter().find(|item| item.slot == slot).map(|item| set_slot(&item.id, from)));
-            return Ok((operations, id));
-        }
-    };
-    let slot = first_free(items, slots).ok_or(RingRefusal::Full)?;
-    let id = IdDrawer::new(source, store.start().span_names(), held_ids).draw();
-    Ok((vec![insert(section(&id), slot, keys)], id))
+        _ => Err(RingRefusal::Unchanged),
+    }
 }
 
-/// The first slot of `1..=slots` no item holds.
-fn first_free(items: &[RingItem], slots: u8) -> Option<u8> {
-    (1..=slots).find(|slot| items.iter().all(|item| item.slot != *slot))
+/// Give the item `id` the place `spot` of `ring`: the slot it takes, and the
+/// item that held it and gives it up.
+fn put(ring: &mut Slots<'_>, spot: RingSpot, id: &str) -> Result<(u8, Option<String>), RingRefusal> {
+    let slot = match spot {
+        RingSpot::Free => ring.first_free().ok_or(RingRefusal::Full)?,
+        RingSpot::Slot(slot) if (1..=ring.most()).contains(&slot) => slot,
+        RingSpot::Before(before) if (1..=ring.count() + 1).contains(&before) => {
+            return ring.insert(before, id.to_owned()).map(|slot| (slot, None)).ok_or(RingRefusal::Full);
+        }
+        RingSpot::Slot(_) | RingSpot::Before(_) => return Err(RingRefusal::Unchanged),
+    };
+    let replaced = ring.held(slot).map(str::to_owned);
+    ring.set(slot, Some(id.to_owned()));
+    Ok((slot, replaced))
+}
+
+/// The item `id` of the ring `from` rewritten as `new` in the ring `to`
+/// opens, with every key its record had.
+fn transfer(
+    store: &SettingsStore,
+    mut from: Slots<'_>,
+    parent: Option<&str>,
+    id: &str,
+    to: Option<&str>,
+    spot: RingSpot,
+    new: String,
+) -> Result<(Vec<StoreOperation>, String), RingRefusal> {
+    let slot = from.slot_of(id).ok_or(RingRefusal::Unchanged)?;
+    if parent == to {
+        return Err(RingRefusal::Unchanged);
+    }
+    let second = from.items.iter().any(|item| item.id == id && matches!(item.content, RingContent::Second { .. }));
+    if second && to.is_some() {
+        return Err(RingRefusal::TooDeep);
+    }
+    let mut ring = Slots::of(store.ring(), to).ok_or(RingRefusal::Unchanged)?;
+    let spot = match spot {
+        RingSpot::Slot(taken) if ring.held(taken).is_some() => RingSpot::Before(taken),
+        spot => spot,
+    };
+    let (taken, _) = put(&mut ring, spot, &new)?;
+    let old = ring_record(parent, id);
+    let held = store.record_keys(&|name| name.eq_ignore_ascii_case(&old));
+    let keys: Vec<(&str, String)> = held
+        .iter()
+        .flat_map(|(_, keys)| keys)
+        .filter(|(key, _)| !["slot", "name", "slots"].iter().any(|left| key.eq_ignore_ascii_case(left)))
+        .map(|(key, value)| (key.as_str(), value.clone()))
+        .collect();
+    from.set(slot, None);
+    let mut operations = vec![StoreOperation::RemoveRecord { section: old.clone() }];
+    operations.extend(from.written());
+    operations.extend(ring.written());
+    operations.push(insert(ring_record(to, &new), taken, keys));
+    Ok((operations, new))
+}
+
+/// The removal of the item `id` of the ring `parent` opens, and of its second
+/// ring.
+fn removal(store: &SettingsStore, parent: Option<&str>, id: &str) -> Vec<StoreOperation> {
+    let mut operations = Vec::new();
+    if parent.is_none() {
+        operations.extend(inner_removals(store, id));
+    }
+    operations.push(StoreOperation::RemoveRecord { section: ring_record(parent, id) });
+    operations
 }
 
 /// The insert of the record `section` in `slot`, holding `keys`.
@@ -133,7 +234,7 @@ fn inner_removals<'a>(store: &'a SettingsStore, id: &str) -> impl Iterator<Item 
 
 #[cfg(test)]
 mod tests {
-    use super::{RingEdit, RingRefusal, ring_edit};
+    use super::{RingEdit, RingRefusal, RingSpot, ring_edit};
     use crate::config::ring::{RingContent, RingTarget};
     use crate::config::start::{IdSource, TileTarget};
     use crate::config::{History, SettingsStore, Step, StepDirection, StoreOperation, plan_step, store_from_text};
@@ -240,5 +341,174 @@ mod tests {
         }
         let ninth = ring_edit(&full, None, builtin("lock"), &mut ids, &[]).map(|_| ());
         assert_eq!(ninth, Err(RingRefusal::Full));
+    }
+
+    /// What each slot of a ring opens, `-` for a free one.
+    fn shape(store: &SettingsStore, parent: Option<&str>) -> Vec<String> {
+        let items = store.ring().ring(parent).expect("a ring");
+        let named = |content: &RingContent| match content {
+            RingContent::Second { name, .. } => name.clone(),
+            RingContent::Pick(pick) => match &pick.target {
+                Some(RingTarget::Tile(TileTarget::Builtin(token))) => token.clone(),
+                _ => "?".to_owned(),
+            },
+        };
+        (1..=store.ring().count(parent))
+            .map(|slot| items.iter().find(|item| item.slot == slot).map_or_else(|| "-".to_owned(), |item| named(&item.content)))
+            .collect()
+    }
+
+    /// One edit as a step, checked to undo back to the very file.
+    fn stepped(store: &SettingsStore, parent: Option<&str>, edit: RingEdit) -> SettingsStore {
+        let (operations, _) = ring_edit(store, parent, edit, &mut Counting(100), &[]).expect("a change");
+        // A section taken out comes back at the end, and an emptied one stays.
+        let sorted = |store: &SettingsStore| {
+            let mut lines = store.line_texts().to_vec();
+            lines.retain(|line| !line.is_empty() && line != "[quick_ring]");
+            lines.sort();
+            lines
+        };
+        let back = undone(store, &operations);
+        assert_eq!((back.ring(), sorted(&back)), (store.ring(), sorted(store)), "one undo step");
+        store.with_operations(&operations).expect("applies").0
+    }
+
+    fn at(spot: RingSpot, token: &str) -> RingEdit {
+        RingEdit::At { spot, add: Box::new(builtin(token)) }
+    }
+
+    fn id_at(store: &SettingsStore, parent: Option<&str>, slot: u8) -> String {
+        let items = store.ring().ring(parent).expect("a ring");
+        items.iter().find(|item| item.slot == slot).expect("held").id.clone()
+    }
+
+    fn filled(tokens: &[&str]) -> SettingsStore {
+        let mut store = store_from_text("");
+        let mut ids = Counting(0);
+        for token in tokens {
+            store = edited(&store, None, builtin(token), &mut ids).0;
+        }
+        store
+    }
+
+    const EIGHT: [&str; 8] = ["lock", "measure", "snip", "a1", "a2", "a3", "a4", "a5"];
+
+    #[test]
+    fn a_removed_item_leaves_its_slot_free_at_both_ends_until_it_is_closed() {
+        let store = filled(&["lock", "measure", "snip"]);
+        let last = stepped(&store, None, RingEdit::Remove { id: id_at(&store, None, 3) });
+        assert_eq!(shape(&last, None), ["lock", "measure", "-"]);
+        assert!(last.line_texts().iter().any(|line| line == "slots = 3"));
+        let first = stepped(&last, None, RingEdit::Remove { id: id_at(&last, None, 1) });
+        assert_eq!(shape(&first, None), ["-", "measure", "-"]);
+        let closed = stepped(&first, None, RingEdit::Close { slot: 3 });
+        assert_eq!(shape(&closed, None), ["-", "measure"]);
+        assert!(!closed.line_texts().iter().any(|line| line.starts_with("slots")), "no free slot ends it");
+        assert_eq!(shape(&stepped(&first, None, RingEdit::Close { slot: 1 }), None), ["measure", "-"]);
+        let empty = stepped(&first, None, RingEdit::Remove { id: id_at(&first, None, 2) });
+        assert_eq!(shape(&empty, None), [""; 0]);
+        assert!(!empty.line_texts().iter().any(|line| line.starts_with("slots")));
+        for slot in [0, 2, 9] {
+            let refused = ring_edit(&first, None, RingEdit::Close { slot }, &mut Counting(0), &[]);
+            assert_eq!(refused.map(|_| ()), Err(RingRefusal::Unchanged), "slot {slot} is not free");
+        }
+    }
+
+    #[test]
+    fn an_item_is_added_at_the_slot_asked_for_and_replaces_what_it_holds() {
+        let store = filled(&["lock", "measure"]);
+        assert_eq!(shape(&stepped(&store, None, at(RingSpot::Slot(5), "snip")), None), ["lock", "measure", "-", "-", "snip"]);
+        assert_eq!(shape(&stepped(&store, None, at(RingSpot::Slot(1), "snip")), None), ["snip", "measure"]);
+        let second = stepped(&store_from_text(TEXT), None, at(RingSpot::Slot(1), "snip"));
+        assert_eq!(shape(&second, None), ["snip", "lock"]);
+        assert!(!second.line_texts().iter().any(|line| line.starts_with("[ring_inner.")), "its second ring goes too");
+        let ninth = ring_edit(&store, None, at(RingSpot::Slot(9), "snip"), &mut Counting(0), &[]);
+        assert_eq!(ninth.map(|_| ()), Err(RingRefusal::Unchanged));
+    }
+
+    #[test]
+    fn an_insert_uses_the_nearest_free_slot_first_and_is_refused_with_none_left() {
+        let store = filled(&["lock", "measure", "snip"]);
+        assert_eq!(shape(&stepped(&store, None, at(RingSpot::Before(1), "new")), None), ["new", "lock", "measure", "snip"]);
+        assert_eq!(shape(&stepped(&store, None, at(RingSpot::Before(4), "new")), None), ["lock", "measure", "snip", "new"]);
+        let gapped = stepped(&store, None, RingEdit::Remove { id: id_at(&store, None, 3) });
+        let inserted = stepped(&gapped, None, at(RingSpot::Before(1), "new"));
+        assert_eq!(shape(&inserted, None), ["new", "lock", "measure"]);
+        let gapped = stepped(&store, None, RingEdit::Remove { id: id_at(&store, None, 1) });
+        assert_eq!(shape(&stepped(&gapped, None, at(RingSpot::Before(3), "new")), None), ["measure", "new", "snip"]);
+        let full = filled(&EIGHT);
+        for before in [1, 9] {
+            let refused = ring_edit(&full, None, at(RingSpot::Before(before), "new"), &mut Counting(0), &[]);
+            assert_eq!(refused.map(|_| ()), Err(RingRefusal::Full));
+        }
+        let room = stepped(&full, None, RingEdit::Remove { id: id_at(&full, None, 8) });
+        assert_eq!(shape(&stepped(&room, None, at(RingSpot::Before(1), "new")), None)[..3], ["new", "lock", "measure"]);
+    }
+
+    #[test]
+    fn a_shift_takes_items_and_free_slots_between_two_others() {
+        let store = filled(&["lock", "measure", "snip"]);
+        let store = stepped(&store, None, RingEdit::Remove { id: id_at(&store, None, 2) });
+        assert_eq!(shape(&stepped(&store, None, RingEdit::Shift { from: 3, before: 1 }), None), ["snip", "lock", "-"]);
+        assert_eq!(shape(&stepped(&store, None, RingEdit::Shift { from: 1, before: 4 }), None), ["-", "snip", "lock"]);
+        assert_eq!(shape(&stepped(&store, None, RingEdit::Shift { from: 2, before: 1 }), None), ["-", "lock", "snip"]);
+        for (from, before) in [(1, 1), (1, 2), (4, 1), (1, 5), (0, 1)] {
+            let refused = ring_edit(&store, None, RingEdit::Shift { from, before }, &mut Counting(0), &[]);
+            assert_eq!(refused.map(|_| ()), Err(RingRefusal::Unchanged), "{from} before {before}");
+        }
+    }
+
+    #[test]
+    fn a_second_ring_keeps_its_own_free_slots() {
+        let store = store_from_text(TEXT);
+        let removed = stepped(&store, Some("a"), RingEdit::Remove { id: "c".to_owned() });
+        assert_eq!(shape(&removed, Some("a")), ["snip", "-"]);
+        assert_eq!(shape(&removed, None), ["Capture", "lock"]);
+        assert!(removed.line_texts().iter().any(|line| line == "slots = 2"));
+        let closed = stepped(&removed, Some("a"), RingEdit::Close { slot: 2 });
+        assert_eq!(shape(&closed, Some("a")), ["snip"]);
+        assert!(closed.line_texts().iter().any(|line| line == "later = kept"));
+    }
+
+    #[test]
+    fn an_item_moves_into_a_second_ring_and_out_of_it_with_all_its_keys() {
+        let text = format!("{TEXT}label = Desk\norigin = import\nlater = 1\n");
+        let store = store_from_text(&text);
+        let into = RingEdit::Transfer { id: "d".to_owned(), to: Some("a".to_owned()), spot: RingSpot::Free };
+        let moved = stepped(&store, None, into);
+        assert_eq!(shape(&moved, Some("a")), ["snip", "lock", "lock"]);
+        assert_eq!(shape(&moved, None), ["Capture", "-"]);
+        for line in ["label = Desk", "origin = import", "later = 1"] {
+            assert!(moved.line_texts().iter().any(|held| held == line), "{line}");
+        }
+        let out = RingEdit::Transfer { id: id_at(&moved, Some("a"), 1), to: None, spot: RingSpot::Slot(1) };
+        let back = stepped(&moved, Some("a"), out);
+        assert_eq!(shape(&back, None), ["snip", "Capture"], "before the item it was dropped on, using the free slot");
+        assert_eq!(shape(&back, Some("a")), ["-", "lock", "lock"]);
+        let refused = |parent, id: &str, to: Option<&str>| {
+            let edit = RingEdit::Transfer { id: id.to_owned(), to: to.map(str::to_owned), spot: RingSpot::Free };
+            ring_edit(&store, parent, edit, &mut Counting(0), &[]).map(|_| ())
+        };
+        assert_eq!(refused(None, "a", Some("a")), Err(RingRefusal::TooDeep));
+        assert_eq!(refused(None, "d", None), Err(RingRefusal::Unchanged));
+        assert_eq!(refused(None, "d", Some("d")), Err(RingRefusal::Unchanged), "it opens no ring");
+        assert_eq!(refused(None, "gone", Some("a")), Err(RingRefusal::Unchanged));
+        let mut full = store;
+        let mut ids = Counting(0);
+        for _ in 0..5 {
+            full = edited(&full, Some("a"), builtin("lock"), &mut ids).0;
+        }
+        let into = RingEdit::Transfer { id: "d".to_owned(), to: Some("a".to_owned()), spot: RingSpot::Free };
+        assert_eq!(ring_edit(&full, None, into, &mut ids, &[]).map(|_| ()), Err(RingRefusal::Full));
+    }
+
+    #[test]
+    fn a_file_without_a_slot_count_reads_as_up_to_its_last_item() {
+        let store = store_from_text("[ring_item.a]\nslot = 4\ntarget = builtin:lock\n");
+        assert_eq!(shape(&store, None), ["-", "-", "-", "lock"]);
+        let saved = store_from_text("[quick_ring]\nslots = 6\n[ring_item.a]\nslot = 2\ntarget = builtin:lock\n");
+        assert_eq!(shape(&saved, None), ["-", "lock", "-", "-", "-", "-"]);
+        let bad = store_from_text("[quick_ring]\nslots = 20\n[ring_item.a]\nslot = 2\ntarget = builtin:lock\n");
+        assert_eq!(bad.ring().count(None), 2);
     }
 }

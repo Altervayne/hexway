@@ -5,20 +5,23 @@
 // -- Crate Imports --
 use super::keys::draw_number;
 use super::layout::{Content, content};
+use super::marks::{RingMarks, draw_add_here};
 use super::plate::{PlateState, cell_shape, draw_cell, draw_focus, draw_hub, faded, hub_shape};
-use super::signposts::{draw_spoke, is_cut, words_box};
+use super::name_fit::draw_name;
+use super::signposts::{PLATE_NAME_SIZE, draw_spoke, is_cut, words_box};
 use super::tip::draw_tip;
 use super::trail::draw_way_back;
 use super::words;
 use super::{RingFace, RingIcon, RingStage, RingView};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::theme::Palette;
+use crate::render::theme::{LogoInks, Palette};
 use crate::render::{
     Color, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, OwnedPath, PathCap,
     PathFinish, PathJoin, RenderContext, Shadow, Shape, TextAlignment, TextStyle,
 };
 use crate::ring::{Aim, Cell, Point};
+use crate::ui::glyphs::draw_module_logo;
 use crate::ui::glyphs::glyph_edit::{CHEVRON_RIGHT, CLOSE};
 use crate::ui::start::icon_key;
 
@@ -26,6 +29,8 @@ use crate::ui::start::icon_key;
 const PASSED_OVER: f32 = 0.15;
 /// How much of an unavailable item's icon is left.
 const UNAVAILABLE: f32 = 0.45;
+/// How much of a cell is left where its item was carried off.
+const MOVING: f32 = 0.3;
 
 /// What a slot's plate shows under `view`.
 pub(super) fn state_of(view: &RingView<'_>, index: usize) -> PlateState {
@@ -70,7 +75,9 @@ fn boxes_of(context: &RenderContext<'_>, face: &RingFace, stage: &RingStage, cel
 pub(super) fn wants_tip(context: &RenderContext<'_>, face: &RingFace, stage: &RingStage, cell: &Cell) -> bool {
     let name = |text: &str| context.measure_text(text, TextStyle::PlateName).width;
     let why = |text: &str| context.measure_text(text, TextStyle::Readout).width;
-    cell.spoke.is_none() || is_cut(&name, &why, &boxes_of(context, face, stage, cell))
+    let boxes = boxes_of(context, face, stage, cell);
+    let shrunk = boxes.name_size / PLATE_NAME_SIZE;
+    cell.spoke.is_none() || is_cut(&|text| name(text) * shrunk, &why, &boxes)
 }
 
 pub(crate) fn draw_ring(
@@ -81,8 +88,22 @@ pub(crate) fn draw_ring(
     view: &RingView<'_>,
     stage: RingStage,
 ) -> Result<(), RenderError> {
+    draw_marked_ring(context, palette, style, catalog, view, (stage, None))
+}
+
+/// The ring, or with `marks` the ring being changed: each free slot says it
+/// takes an item, the slots marked are outlined, and no tip shows.
+pub(crate) fn draw_marked_ring(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    style: BarStyle,
+    catalog: &Catalog,
+    view: &RingView<'_>,
+    (stage, marks): (RingStage, Option<&RingMarks<'_>>),
+) -> Result<(), RenderError> {
     let alpha = |index: usize| match view.only {
         Some(only) if only != index => PASSED_OVER,
+        _ if marks.is_some_and(|marks| marks.moving == Some(index)) => MOVING,
         _ => 1.0,
     };
     if let Some(first) = view.first {
@@ -104,12 +125,16 @@ pub(crate) fn draw_ring(
         draw_cell(context, palette, style, (&stage, cell), state, alpha(index))?;
         match view.faces.get(index).and_then(Option::as_ref) {
             Some(face) => draw_item(context, palette, style, (face, state), &stage, cell, alpha(index))?,
+            None if let Some(marks) = marks => draw_add_here(context, palette, style, (&stage, cell), marks.add_here)?,
             None => {
                 let area = stage.rect(cell.content);
                 let area = if cell.spoke.is_some() { words_box(area, false, false) } else { area };
                 let ink = faded(palette.text_secondary, alpha(index));
                 context.draw_text(words::empty(catalog), TextStyle::Readout, area, ink, name_style(cell).1)?;
             }
+        }
+        if let Some(marks) = marks {
+            marks.draw(context, palette, style, (&stage, cell), index)?;
         }
         if view.focus == Some(index) {
             draw_focus(context, palette, style, (&stage, cell))?;
@@ -129,6 +154,7 @@ pub(crate) fn draw_ring(
     draw_hub_words(context, palette, style, catalog, view, &stage, cancel)?;
     if let Some((face, cell)) = named(view)
         && view.only.is_none()
+        && marks.is_none()
         && wants_tip(context, face, &stage, cell)
     {
         draw_tip(context, palette, style, &stage, (view.layout, view.first), &words::tip_line(face, catalog))?;
@@ -143,7 +169,7 @@ fn finish(style: BarStyle) -> GlyphFinish {
     }
 }
 
-fn draw_item(
+pub(super) fn draw_item(
     context: &mut RenderContext<'_>,
     palette: &Palette,
     style: BarStyle,
@@ -170,10 +196,15 @@ fn draw_item(
         PlateState::Off { .. } => alpha * UNAVAILABLE,
         _ => alpha,
     };
-    draw_icon(context, palette, style, face, boxes.icon, (faded(ink, icon_alpha / alpha), icon_alpha))?;
-    for (line, bounds) in &boxes.names {
-        context.draw_text(line, name_style, *bounds, ink, alignment)?;
+    match &face.icon {
+        // Brand inks would be lost on the accent: a lit logo takes the text's.
+        RingIcon::Logo(logo) if state == PlateState::Lit => {
+            let inks = LogoInks { brackets: ink, bar: ink, motif: ink, petal_near: ink, petal_far: ink };
+            draw_module_logo(context, boxes.icon, *logo, &inks, icon_alpha / alpha)?;
+        }
+        _ => draw_icon(context, palette, style, face, boxes.icon, (faded(ink, icon_alpha / alpha), icon_alpha))?,
     }
+    draw_name(context, &boxes, (name_style, alignment), ink)?;
     if let Some((why, bounds)) = &boxes.why {
         context.draw_text(why, TextStyle::Readout, *bounds, why_ink, alignment)?;
     }
@@ -195,6 +226,7 @@ pub(crate) fn draw_icon(
 ) -> Result<(), RenderError> {
     match &face.icon {
         RingIcon::Glyph(glyph) => context.stroke_glyph(glyph, bounds, ink, finish(style)),
+        RingIcon::Logo(logo) => draw_module_logo(context, bounds, *logo, &palette.logo, alpha),
         RingIcon::Picture(of) => {
             let pixels = context.dpi_scale().logical_to_physical(bounds.width()).max(1) as u32;
             if context.draw_image(icon_key(of, pixels), bounds, alpha)? {

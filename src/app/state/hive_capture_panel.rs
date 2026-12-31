@@ -124,7 +124,7 @@ impl AppState {
             .bars
             .iter()
             .find(|instance| instance.handle == bar)
-            .and_then(|instance| instance.bar.start_button_anchor())
+            .and_then(|instance| instance.bar.panel_anchor_for(crate::ui::START_SIZE.width))
             .map(|anchor| anchor.rect);
         self.open_flyout(bar, hit, flyout, return_to);
     }

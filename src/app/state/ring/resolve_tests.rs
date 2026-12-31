@@ -24,7 +24,7 @@ fn app(name: &str, program: &str) -> InstalledApp {
     }
 }
 
-fn known<'a>(store: &'a SettingsStore, lookup: &'a AppLookup, probed: &'a [(String, PathPresence)]) -> Known<'a> {
+pub(super) fn known<'a>(store: &'a SettingsStore, lookup: &'a AppLookup, probed: &'a [(String, PathPresence)]) -> Known<'a> {
     Known { store, launchers: &[], lookup, apps_known: true, probed, sessions: SessionRows::default(), not_added: ModuleSet::NONE }
 }
 

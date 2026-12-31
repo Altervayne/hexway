@@ -43,7 +43,8 @@ fn what_a_plate_says_stays_in_it_and_no_two_boxes_cover_each_other() {
                 let plate = cell_bounds(&stage, cell);
                 let boxes: Content = content(&measure, &item, &stage, cell);
                 let (last, whole) = boxes.names.split_last().expect("a name");
-                assert!(whole.iter().all(|(line, bounds)| measure(line) <= bounds.width()), "{tag} {}", item.name);
+                let shrunk = boxes.name_size / 13.0;
+                assert!(whole.iter().all(|(line, bounds)| measure(line) * shrunk <= bounds.width() + 0.01), "{tag} {}", item.name);
                 let mut drawn = vec![boxes.icon, last.1];
                 drawn.extend(whole.iter().map(|(_, bounds)| *bounds));
                 drawn.extend(boxes.why.iter().map(|(_, bounds)| *bounds));
@@ -78,7 +79,8 @@ fn only_a_cut_name_or_reason_gets_a_tip_and_a_comb_cell_always_does() {
                 assert!(wants(face(name, None), RingShape::Comb), "{name}");
             }
             assert!(!wants(face("Blender", Some("Not installed")), RingShape::Signposts));
-            for name in [LONG[0], "Ouvrir le dossier des livrables du trimestre du client"] {
+            let longer = format!("{} on the shared network drive of the whole office", LONG[0]);
+            for name in [longer.as_str(), "Ouvrir le dossier des livrables du trimestre du client sur le lecteur partag\u{e9} du bureau"] {
                 assert!(wants(face(name, None), RingShape::Signposts), "{name}");
             }
             assert!(wants(face("Blender", Some("Not available on this PC any more")), RingShape::Signposts));

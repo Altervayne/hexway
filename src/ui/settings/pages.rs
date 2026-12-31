@@ -183,6 +183,8 @@ impl Page {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
                 RowId::BarStyle => vec![SettingKey::BarStyle, SettingKey::Style],
                 RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
+                // The card keeps which of its two views shows.
+                RowId::RingItems => vec![SettingKey::RingEditor],
                 // The name, picture, layout and notch size Start shows are the
                 // person's cover: no page reset takes them, only their own
                 // rows' resets.
@@ -251,7 +253,7 @@ mod tests {
             ),
             (Page::Start, &[StartLockLayout, StartSide, StartSideItems, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
-            (Page::QuickRing, &[RingHotkey, RingSideButton, RingShape, RingSize]),
+            (Page::QuickRing, &[RingEditor, RingHotkey, RingSideButton, RingMouseClick, RingShape, RingSize]),
             (
                 Page::Calendar,
                 &[CalendarAgenda, CalendarNextEvent, WorldZone(0), WorldZone(1), WorldLabel(0), WorldLabel(1)],

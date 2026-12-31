@@ -64,7 +64,7 @@ fn every_two_line_name_and_reason_stays_in_its_cell() {
                         assert!(boxes.names.len() <= if item.why.is_some() { 1 } else { 2 });
                         // Every line but the last fits as wrapped; the last is cut in its box.
                         for (line, bounds) in &boxes.names[..boxes.names.len() - 1] {
-                            assert!(measure(line) <= bounds.width(), "{tag} {line}");
+                            assert!(measure(line) * boxes.name_size / 12.0 <= bounds.width() + 0.01, "{tag} {line}");
                         }
                         for bounds in rows(&boxes) {
                             for (x, y) in [(bounds.left, bounds.top), (bounds.right, bounds.top), (bounds.left, bounds.bottom), (bounds.right, bounds.bottom)] {

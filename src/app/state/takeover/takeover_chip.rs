@@ -10,7 +10,7 @@ use super::super::screens::NoticeWindow;
 use crate::app::takeover::{TakeoverPhase, TrialStep, WayBack};
 use crate::platform::{MouseEvent, WindowHandle};
 use crate::ui::settings_copy as copy;
-use crate::ui::{NoticeButton, NoticeChip};
+use crate::ui::{COUNT_MARK, NoticeButton, NoticeChip};
 
 impl AppState {
     /// The clock ticked: the hold is checked, a give-back still due is
@@ -41,7 +41,7 @@ impl AppState {
         let seconds = until.saturating_sub(self.takeover.clock()).as_secs_f32().ceil() as u32;
         let catalog = self.catalog();
         let key = if updated { copy::REPLACE_UPDATE_TRIAL } else { copy::REPLACE_TRIAL };
-        let line = catalog.fill(key, [&seconds.to_string()]);
+        let line = catalog.fill(key, [COUNT_MARK]);
         let Some(index) = main_or_first(&self.bars).map(|index| notice_part(&self.bars, index)) else {
             return;
         };
@@ -49,24 +49,23 @@ impl AppState {
         if self.takeover.chip.as_ref().is_some_and(|chip| chip.bar != bar.handle) {
             self.takeover.chip = None;
         }
-        let drawn = match self.takeover.chip.as_mut() {
+        let made = match self.takeover.chip.as_mut() {
             Some(chip) => {
                 chip.chip.set_line(line);
-                chip.place_and_draw(&self.render_device, &self.settings.palette, bar)
+                chip.chip.set_count(seconds);
+                Ok(())
             }
             None => {
                 let button = |key, accent| NoticeButton { label: catalog.text(key).to_owned(), accent };
                 let buttons = vec![button(copy::KEEP_BUTTON, true), button(copy::BRING_BACK_BUTTON, false)];
-                let chip = NoticeChip::new(line, buttons, self.settings.effective.look.bar_style);
-                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut chip| {
-                    chip.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
-                    self.takeover.chip = Some(chip);
-                    Ok(())
-                })
+                let mut chip = NoticeChip::new(line, buttons, self.settings.effective.look.bar_style);
+                chip.set_count(seconds);
+                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).map(|chip| self.takeover.chip = Some(chip))
             }
         };
-        if let Err(error) = drawn {
-            self.note_render_failure("takeover chip failed", &error);
+        match made {
+            Ok(()) => self.stand_chips(),
+            Err(error) => self.note_render_failure("takeover chip failed", &error),
         }
     }
 

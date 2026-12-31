@@ -7,6 +7,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::RingPart;
 use super::sample_tests::{Desk, FULL};
+use crate::config::RingSpot;
 use crate::render::{LogicalPoint, LogicalSize};
 use crate::ui::settings::SETTINGS_MINIMUM_SIZE;
 use crate::ui::settings::geometry::STATUS_HEIGHT;
@@ -141,7 +142,8 @@ fn escape_closes_the_name_then_the_sheet_and_a_blank_name_adds_nothing() {
 fn picking_a_path_leaves_the_sheet_open_until_something_is_picked() {
     let mut desk = open();
     let outcome = desk.view.activate(Target::Ring(RingPart::Browse(PathKind::Folder)), Instant::now());
-    assert_eq!(outcome.action, SettingsAction::Ring(super::RingAction::PickPath { parent: None, kind: PathKind::Folder }));
+    let asked = super::RingAction::PickPath { parent: None, spot: RingSpot::Free, kind: PathKind::Folder };
+    assert_eq!(outcome.action, SettingsAction::Ring(asked));
     assert!(desk.view.ring_sheet_open());
     desk.view.ring_item_added();
     assert!(!desk.view.ring_sheet_open());
@@ -175,7 +177,7 @@ fn the_sheet_stays_between_the_caption_and_the_status_bar_at_every_size() {
 #[test]
 fn the_sheet_names_the_slot_it_fills() {
     let mut desk = Desk::new(FULL);
-    desk.press(RingPart::Remove(4));
+    desk.delete(4);
     desk.press(RingPart::Add);
     assert_eq!(desk.view.model.ring.next_free(), 4);
     desk.view.set_size(LogicalSize { width: 1900.0, height: 1200.0 });

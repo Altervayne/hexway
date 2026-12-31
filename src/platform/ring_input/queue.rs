@@ -108,6 +108,7 @@ fn pack(input: RingInput) -> (u8, u64) {
         RingInput::ShortcutReleased(Some(point)) => (13, place(point)),
         RingInput::ShortcutWasUp => (14, 0),
         RingInput::ButtonUnheard => (15, 0),
+        RingInput::ClickDown(point) => (16, place(point)),
     }
 }
 
@@ -131,6 +132,7 @@ fn unpack(kind: u8, place: u64) -> Option<RingInput> {
         13 => RingInput::ShortcutReleased(Some(point)),
         14 => RingInput::ShortcutWasUp,
         15 => RingInput::ButtonUnheard,
+        16 => RingInput::ClickDown(point),
         _ => return None,
     })
 }
@@ -156,6 +158,7 @@ mod tests {
             .chain([RingInput::ShortcutReleased(None), RingInput::ShortcutReleased(Some(point)), RingInput::ShortcutWasUp])
             .chain([RingInput::OtherKey, RingInput::Unheard, RingInput::ButtonUnheard])
             .chain([RingInput::ButtonDown(point), RingInput::ButtonUp(PhysicalPoint { x: 4000, y: -7 })])
+            .chain([RingInput::ClickDown(point)])
             .collect()
     }
 

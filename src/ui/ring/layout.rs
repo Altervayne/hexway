@@ -5,10 +5,12 @@
 use super::{ICON_SIDE, RingFace, RingStage, signposts};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ring::{CELL_RADIUS, Cell, HUB_RADIUS, Point, Rect};
-use crate::ui::controls::wrap;
+use super::name_fit::{Fitted, fit_name};
 
 /// The pitch of a name's lines, and of the reason's line.
 const NAME_PITCH: f32 = 14.0;
+/// The size of a comb cell's name, `TextStyle::Caption`'s.
+const NAME_SIZE: f32 = 12.0;
 pub(super) const WHY_PITCH: f32 = 13.0;
 pub(super) const NAME_LINES: usize = 2;
 
@@ -17,14 +19,14 @@ const HALF_WIDTH: f32 = 0.866_025_4;
 const SQUARE_ROOT_OF_THREE: f32 = 1.732_050_8;
 
 impl RingStage {
-    pub(super) fn point(&self, at: Point) -> LogicalPoint {
+    pub(in crate::ui) fn point(&self, at: Point) -> LogicalPoint {
         LogicalPoint {
             x: self.centre.x + at.x as f32 * self.size,
             y: self.centre.y + at.y as f32 * self.size,
         }
     }
 
-    pub(super) fn rect(&self, ring: Rect) -> LogicalRect {
+    pub(in crate::ui) fn rect(&self, ring: Rect) -> LogicalRect {
         let top_left = self.point(Point::new(ring.left, ring.top));
         let bottom_right = self.point(Point::new(ring.right, ring.bottom));
         LogicalRect { left: top_left.x, top: top_left.y, right: bottom_right.x, bottom: bottom_right.y }
@@ -59,24 +61,11 @@ pub(super) fn hub_bounds(stage: &RingStage) -> LogicalRect {
 pub(super) struct Content {
     pub(super) icon: LogicalRect,
     pub(super) names: Vec<(String, LogicalRect)>,
+    /// The size the name is drawn at, smaller where only that shows it whole.
+    pub(super) name_size: f32,
     pub(super) why: Option<(String, LogicalRect)>,
     /// The mark of an item that opens a second ring.
     pub(super) chevron: LogicalRect,
-}
-
-/// The name in at most `lines` lines no wider than `width`, the last one
-/// holding all that is left, for the drawing to cut.
-pub(super) fn name_lines(measure: &dyn Fn(&str) -> f32, name: &str, width: f32, lines: usize) -> Vec<String> {
-    let mut wrapped = wrap(measure, name, width);
-    if wrapped.len() > lines {
-        let mut rest = name;
-        for line in &wrapped[..lines - 1] {
-            rest = rest.strip_prefix(line.as_str()).unwrap_or(rest).trim_start();
-        }
-        wrapped.truncate(lines - 1);
-        wrapped.push(rest.to_owned());
-    }
-    wrapped
 }
 
 /// An item's icon, name and reason, stacked and centred in its cell, or side
@@ -87,25 +76,30 @@ pub(super) fn content(measure: &dyn Fn(&str) -> f32, face: &RingFace, stage: &Ri
     }
     let area = stage.rect(cell.content);
     let centre = stage.point(cell.centre);
-    // As wide as the content box, or as the hexagon is where the tallest stack
-    // ends, whichever is less.
-    let lowest = (ICON_SIDE + NAME_PITCH * NAME_LINES as f32) / 2.0;
-    let chord = 2.0 * (CELL_RADIUS as f32 * stage.size - lowest) * SQUARE_ROOT_OF_THREE;
-    let width = area.width().min(chord);
-    let lines = if face.why.is_some() { 1 } else { NAME_LINES };
-    let names = name_lines(measure, &face.name, width, lines);
-    let height = ICON_SIDE + NAME_PITCH * names.len() as f32 + if face.why.is_some() { WHY_PITCH } else { 0.0 };
-    let mut top = centre.y - height / 2.0;
+    let under = if face.why.is_some() { WHY_PITCH } else { 0.0 };
+    let tall = |lines: usize| ICON_SIDE + NAME_PITCH * lines as f32 + under;
+    // As wide as the content box, or as the hexagon is at the further edge of
+    // a row from its middle, whichever is less.
+    let across = |top: f32, height: f32| {
+        let furthest = (-top).max(top + height);
+        area.width().min(2.0 * (CELL_RADIUS as f32 * stage.size - furthest) * SQUARE_ROOT_OF_THREE)
+    };
+    let width = |lines: usize, place: usize| across(ICON_SIDE + NAME_PITCH * place as f32 - tall(lines) / 2.0, NAME_PITCH);
+    let most = if face.why.is_some() { 1 } else { NAME_LINES };
+    let Fitted { lines: names, size: name_size } = fit_name(measure, &face.name, NAME_SIZE, most, &width);
+    let lines = names.len();
+    let mut top = centre.y - tall(lines) / 2.0;
     let mut row = |width: f32, height: f32| {
         let bounds = LogicalRect { left: centre.x - width / 2.0, top, right: centre.x + width / 2.0, bottom: top + height };
         top += height;
         bounds
     };
     let icon = row(ICON_SIDE, ICON_SIDE);
-    let names = names.into_iter().map(|line| (line, row(width, NAME_PITCH))).collect();
-    let why = face.why.clone().map(|why| (why, row(width, WHY_PITCH)));
+    let names = names.into_iter().enumerate().map(|(place, line)| (line, row(width(lines, place), NAME_PITCH))).collect();
+    let under_names = ICON_SIDE + NAME_PITCH * lines as f32 - tall(lines) / 2.0;
+    let why = face.why.clone().map(|why| (why, row(across(under_names, WHY_PITCH), WHY_PITCH)));
     let chevron = LogicalRect { left: area.right - 10.0, top: area.top, right: area.right + 2.0, bottom: area.top + 12.0 };
-    Content { icon, names, why, chevron }
+    Content { icon, names, name_size, why, chevron }
 }
 
 /// The corners of a cell, clockwise from the top.

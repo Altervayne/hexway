@@ -199,7 +199,7 @@ fn record_part(name: &str) -> Option<BundlePart> {
 /// person as surely as their real name, and an import that lacked them would
 /// put the real name back on screen; its layout and notch size follow them,
 /// as part of how they are shown. The side button is this PC's mouse.
-pub(in crate::config) const STAYS_LOCAL: [SettingKey; 13] = [
+pub(in crate::config) const STAYS_LOCAL: [SettingKey; 14] = [
     SettingKey::Language,
     SettingKey::CalendarFile(0),
     SettingKey::CalendarFile(1),
@@ -212,6 +212,7 @@ pub(in crate::config) const STAYS_LOCAL: [SettingKey; 13] = [
     SettingKey::AccountLayout,
     SettingKey::AccountNotchSize,
     SettingKey::RingSideButton,
+    SettingKey::RingMouseClick,
     SettingKey::LookForUpdates,
 ];
 

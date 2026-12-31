@@ -123,7 +123,7 @@ use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
 pub(in crate::ui) use dock::{DOCK_GROWN, dock_logo_side, dock_tile_shape};
-pub use dock::{Magnify, PointerPlace};
+pub use dock::{DOCK_REACH, Magnify, PointerPlace};
 pub use metrics::band_thickness;
 pub(in crate::ui) use metrics::TOP_CLOCK_ALONE;
 pub use drag_merge::{MergeDrop, MergeTarget};
@@ -278,7 +278,7 @@ impl Bar {
         if spec.lineup != self.spec.lineup {
             self.rebuild_zones(&spec);
         }
-        self.spec = spec;
+        self.spec = BarSpec { language_pair: self.spec.language_pair, ..spec };
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
         self.magnifier.forget();

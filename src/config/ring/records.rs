@@ -6,6 +6,7 @@
 //! build's targets never free one.
 
 // -- Crate Imports --
+use super::keys::{KEY_RING_SLOTS, SECTION_QUICK_RING};
 use super::target::RingTarget;
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::{IniDocument, IniSection};
@@ -60,15 +61,36 @@ pub fn ring_record(parent: Option<&str>, id: &str) -> String {
     }
 }
 
-/// The first ring's items, in slot order.
+/// The first ring's items, in slot order, and how many slots each ring is
+/// saved as having.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RingRecords {
     items: Vec<RingItem>,
+    slots: u8,
+    /// By the id of the item that opens the second ring.
+    inner_slots: Vec<(String, u8)>,
 }
 
 impl RingRecords {
     pub fn items(&self) -> &[RingItem] {
         &self.items
+    }
+
+    /// How many slots the first ring has, or the second ring `parent` opens:
+    /// up to its last item, further where free slots are saved after it, and
+    /// none without an item.
+    pub fn count(&self, parent: Option<&str>) -> u8 {
+        let last = self.ring(parent).and_then(<[RingItem]>::last).map(|item| item.slot);
+        last.map_or(0, |last| last.max(self.saved(parent)))
+    }
+
+    /// The slot count `settings.ini` writes for that ring; 0 where it writes
+    /// none.
+    pub(super) fn saved(&self, parent: Option<&str>) -> u8 {
+        let Some(parent) = parent else {
+            return self.slots;
+        };
+        self.inner_slots.iter().find(|(id, _)| id == parent).map_or(0, |(_, slots)| *slots)
     }
 
     /// Every item of both rings that opens something, each with its section.
@@ -104,7 +126,7 @@ impl RingRecords {
 // # Reading #
 // ###########
 
-const ITEM_KEYS: [&str; 6] = ["slot", "target", "label", "target_path", "name", "origin"];
+const ITEM_KEYS: [&str; 7] = ["slot", "target", "label", "target_path", "name", "origin", KEY_RING_SLOTS];
 const INNER_KEYS: [&str; 5] = ["slot", "target", "label", "target_path", "origin"];
 
 /// Read every ring record of a parsed `settings.ini`, reporting what cannot
@@ -113,11 +135,19 @@ pub(in crate::config) fn read_ring(document: &IniDocument, diagnostics: &mut Vec
     let mut sink = StartRecordSink { diagnostics };
     let of_class = |class| document.sections().iter().filter(move |section| record_class_of(&section.name) == Some(class));
     let mut items: Vec<RingItem> = Vec::new();
+    let mut inner_slots = Vec::new();
     for section in of_class(RecordClass::RingItem) {
         if let Some(item) = read_item(section, &mut sink) {
-            place(&mut items, item, section, &mut sink);
+            let second = matches!(item.content, RingContent::Second { .. });
+            let saved = second.then(|| read_count(section, INNER_SLOTS, &mut sink)).flatten();
+            let id = item.id.clone();
+            if place(&mut items, item, section, &mut sink) {
+                inner_slots.extend(saved.map(|saved| (id, saved)));
+            }
         }
     }
+    let own = document.sections().iter().find(|section| section.name.eq_ignore_ascii_case(SECTION_QUICK_RING));
+    let slots = own.and_then(|section| read_count(section, RING_SLOTS, &mut sink)).unwrap_or(0);
     let mut orphans: Vec<(String, usize, usize)> = Vec::new();
     for section in of_class(RecordClass::RingInner) {
         let id = section.name.rsplit('.').next().unwrap_or_default();
@@ -152,15 +182,30 @@ pub(in crate::config) fn read_ring(document: &IniDocument, diagnostics: &mut Vec
     for (parent, count, line_number) in orphans {
         sink.problem_at(line_number, &parent, StartProblem::OrphansOf { count });
     }
-    RingRecords { items }
+    RingRecords { items, slots, inner_slots }
 }
 
-/// Put `item` in slot order, unless an earlier one holds its slot.
-fn place(items: &mut Vec<RingItem>, item: RingItem, section: &IniSection, sink: &mut StartRecordSink<'_>) {
+/// `slots`, from 1 to `last`, where the section writes it.
+fn read_count(section: &IniSection, last: u8, sink: &mut StartRecordSink<'_>) -> Option<u8> {
+    let parse = |value: &str| value.parse::<u8>().ok().filter(|slots| (1..=last).contains(slots)).ok_or(expected(last));
+    read_value(section, KEY_RING_SLOTS, parse, "up to the last item", sink.diagnostics).map(|(slots, _)| slots)
+}
+
+fn expected(last: u8) -> &'static str {
+    if last == RING_SLOTS { "a whole number from 1 to 8" } else { "a whole number from 1 to 7" }
+}
+
+/// Put `item` in slot order, unless an earlier one holds its slot; says
+/// whether it was put.
+fn place(items: &mut Vec<RingItem>, item: RingItem, section: &IniSection, sink: &mut StartRecordSink<'_>) -> bool {
     match items.binary_search_by_key(&item.slot, |held| held.slot) {
         Ok(_) => sink.problem(section, StartProblem::SlotTaken),
-        Err(index) => items.insert(index, item),
+        Err(index) => {
+            items.insert(index, item);
+            return true;
+        }
     }
+    false
 }
 
 fn read_item(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<RingItem> {
@@ -189,6 +234,9 @@ fn read_item(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Rin
             if name.is_some() {
                 sink.problem(section, StartProblem::RingKeyIgnored { key: "name" });
             }
+            if non_empty_value(section, KEY_RING_SLOTS).is_some() {
+                sink.problem(section, StartProblem::RingKeyIgnored { key: KEY_RING_SLOTS });
+            }
             RingContent::Pick(read_pick("ring_item", section, sink)?)
         }
     };
@@ -201,8 +249,7 @@ fn read_slot(section: &IniSection, last: u8, sink: &mut StartRecordSink<'_>) -> 
         sink.problem(section, StartProblem::MissingKey { key: "slot" });
         return None;
     }
-    let expected = if last == RING_SLOTS { "a whole number from 1 to 8" } else { "a whole number from 1 to 7" };
-    let parse = |value: &str| value.parse::<u8>().ok().filter(|slot| (1..=last).contains(slot)).ok_or(expected);
+    let parse = |value: &str| value.parse::<u8>().ok().filter(|slot| (1..=last).contains(slot)).ok_or(expected(last));
     read_value(section, "slot", parse, "no slot", sink.diagnostics).map(|(slot, _)| slot)
 }
 
@@ -254,6 +301,21 @@ mod tests {
     const RING: &str = "[ring_item.a2]\nslot = 3\nname = Capture\n[ring_inner.a2.b2]\nslot = 2\n\
         target = builtin:snip_window\n[ring_inner.A2.b1]\nslot = 1\ntarget = builtin:snip_region\n\
         [ring_item.A1]\nslot = 1\ntarget = hive.Writing\nlabel = Desk\n";
+
+    #[test]
+    fn a_build_that_does_not_know_the_new_keys_keeps_every_item() {
+        // 1.4.2 reads these records by the same rule: a key it does not know
+        // is reported and passed over. Here the new ones carry names no build
+        // knows.
+        let newer = "[quick_ring]\nslots = 8\n[ring_item.a]\nslot = 1\nname = More\nslots = 5\n[ring_inner.a.x]\nslot = 2\n\
+                     target = builtin:lock\n[ring_item.b]\nslot = 3\ntarget = builtin:terminal\n";
+        let (current, reports) = read(newer);
+        assert!(reports.is_empty(), "{reports:?}");
+        let (older, reports) = read(&newer.replace("slots = ", "later_slots = "));
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!((older.items(), older.count(None)), (current.items(), 3), "only the free slots at the end are lost");
+        assert_eq!(current.count(None), 8);
+    }
 
     #[test]
     fn items_and_their_second_ring_read_in_slot_order() {

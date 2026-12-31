@@ -1,27 +1,23 @@
-//! The chip's state and layout: what it shows, worded in the language active
-//! when it is set, how wide that makes it, and its buttons' places, so a
-//! click lands on what was drawn. Running, it is 360 wide; a pause notice or
-//! an end line is as wide as its text, within the width the screen leaves it.
+//! The chip's state: what it shows, worded in the language active when it is
+//! set, the room it was sized for, and its buttons' places, so a click lands
+//! on what was drawn.
+
+// -- Std Imports --
+use std::cell::Cell;
 
 // -- Crate Imports --
 use super::{LineOffer, RunChipAction, RunChipView, WordedMode};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, TextKey};
-use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
+use crate::render::{LogicalPoint, LogicalRect, MeasureContext};
 use crate::ui::PointerEvent;
-use crate::ui::copy::{JUMP_REMOVE, SHOW_ITS_CARD, seconds_text};
+use crate::ui::controls::CHIP_WIDEST;
+use crate::ui::copy::{JUMP_REMOVE, SHOW_ITS_CARD};
 
-/// The chip's height, its width while a step runs, and the margin around it
-/// its elevation is drawn in.
-pub(super) const HEIGHT: f32 = 32.0;
-/// Its height while a line carries a note under it.
-pub(super) const NOTE_HEIGHT: f32 = 48.0;
 /// A colour line's swatch.
 pub(super) const SWATCH: f32 = 16.0;
-const RUNNING_WIDTH: f32 = 360.0;
+/// The margin around the chip its elevation is drawn in.
 pub(super) const MARGIN: f32 = 8.0;
-/// The narrowest an end line makes it.
-const MINIMUM_WIDTH: f32 = 200.0;
 /// A chip button's padding and the gap between parts.
 pub(super) const BUTTON_PADDING: f32 = 8.0;
 pub(super) const GAP: f32 = 8.0;
@@ -62,9 +58,6 @@ pub(super) const PAUSE_BUTTONS: [(TextKey, RunChipAction); 3] = [
     (TextKey::new("run_chip.stop"), RunChipAction::Stop),
 ];
 
-/// The longest count down a pause shows, in milliseconds.
-const LONGEST_COUNT_DOWN: u32 = 30_000;
-
 /// The run chip as drawn.
 #[derive(Debug, Default)]
 pub struct RunChip {
@@ -81,6 +74,8 @@ pub struct RunChip {
     pub(super) held: bool,
     /// Where the plate was drawn last frame.
     pub(super) plate: LogicalRect,
+    /// The widest the chip may be, as its window was last sized.
+    pub(super) widest: Cell<f32>,
 }
 
 impl RunChip {
@@ -131,45 +126,24 @@ impl RunChip {
         self.catalog.unwrap_or(Catalog::english())
     }
 
+    /// Whether it shows a passing message, a pause or how something ended,
+    /// rather than a step under way.
+    pub fn says_a_message(&self) -> bool {
+        self.view.as_ref().is_some_and(|view| !matches!(view.mode, WordedMode::Running { .. }))
+    }
+
+    /// Whether it waits for an answer: a run that paused.
+    pub fn asks(&self) -> bool {
+        self.view.as_ref().is_some_and(|view| matches!(view.mode, WordedMode::Paused { .. }))
+    }
+
     /// The window's size in DIPs for what it shows, at most `maximum_width`
     /// wide: the chip and the margin around it.
     pub fn window_size(&self, measure: &MeasureContext<'_>, maximum_width: f32) -> (f32, f32) {
-        let chip = self.chip_width(measure).min(maximum_width - MARGIN * 2.0);
-        (chip + MARGIN * 2.0, self.chip_height() + MARGIN * 2.0)
-    }
-
-    /// How tall the chip itself is: a line with a note under it takes two.
-    pub(super) fn chip_height(&self) -> f32 {
-        match self.view.as_ref().map(|view| &view.mode) {
-            Some(WordedMode::Ended { note: Some(_), .. }) => NOTE_HEIGHT,
-            _ => HEIGHT,
-        }
-    }
-
-    /// How wide the chip itself is.
-    fn chip_width(&self, measure: &MeasureContext<'_>) -> f32 {
-        let catalog = self.catalog();
-        let caption = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
-        let width = match self.view.as_ref().map(|view| &view.mode) {
-            None | Some(WordedMode::Running { .. }) => RUNNING_WIDTH,
-            Some(WordedMode::Paused { notice, .. }) => {
-                let buttons: f32 = PAUSE_BUTTONS
-                    .iter()
-                    .map(|(label, _)| caption(catalog.text(*label)) + BUTTON_PADDING * 2.0 + GAP)
-                    .sum();
-                let count_down = caption(&seconds_text(LONGEST_COUNT_DOWN, catalog));
-                12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + count_down + 12.0
-            }
-            Some(WordedMode::Ended { line, failed, offer, swatch, note }) => {
-                let pip = if *failed { 10.0 + GAP } else { 0.0 };
-                let swatch = if swatch.is_some() { SWATCH + GAP } else { 0.0 };
-                let label = |offer| caption(catalog.text(offer_label(offer))) + BUTTON_PADDING * 2.0 + GAP;
-                let button = offer.map_or(0.0, label);
-                let words = caption(line).max(note.as_deref().map_or(0.0, caption));
-                12.0 + pip + swatch + words + GAP + button + CLOSE_SIDE + 4.0
-            }
-        };
-        width.max(MINIMUM_WIDTH).ceil()
+        let widest = CHIP_WIDEST.min(maximum_width - MARGIN * 2.0);
+        self.widest.set(widest);
+        let layout = self.layout(&|text, style| measure.measure_text(text, style).width, widest);
+        (layout.width + MARGIN * 2.0, layout.height + MARGIN * 2.0)
     }
 
     /// Fold a pointer event in (chip-window DIPs). Returns whether to draw

@@ -48,7 +48,7 @@ fn up(desk: &mut Desk, position: LogicalPoint, now: Instant) -> SettingsOutcome 
     desk.view.on_pointer(StartPointerEvent::Released { position, button, modifiers }, now)
 }
 
-fn click(desk: &mut Desk, position: LogicalPoint, now: Instant) {
+pub(super) fn click(desk: &mut Desk, position: LogicalPoint, now: Instant) {
     let pressed = down(desk, position, now);
     desk.act(pressed);
     let released = up(desk, position, now);
@@ -78,7 +78,7 @@ fn a_sheet_that_goes_with_its_second_ring_leaves_nothing_for_enter_to_add() {
 #[test]
 fn a_ring_removed_from_the_file_takes_its_sheet_and_the_focus_along() {
     let mut desk = Desk::new("[ring_item.a]\nslot = 1\nname = More\n");
-    desk.press(RingPart::Edit(0));
+    desk.press(RingPart::Slot(0));
     desk.press(RingPart::Add);
     desk.store = store_from_text(SMALL);
     desk.refresh();
@@ -96,7 +96,7 @@ fn a_ring_filled_from_the_file_closes_the_name_being_typed() {
     desk.store = store_from_text(&text);
     desk.refresh();
     assert!(desk.view.field.is_none() && !desk.view.ring_sheet_open());
-    assert_eq!(desk.view.focus, on(RingPart::Remove(7)));
+    assert_eq!(desk.view.focus, on(RingPart::Slot(7)));
     let before = desk.file();
     desk.type_text("y");
     desk.key(StartKey::Tab);
@@ -135,7 +135,7 @@ fn space_and_delete_held_down_act_once() {
     }
     assert_eq!(desk.names(), after);
     assert!(!desk.view.ring_sheet_open(), "Add is not pressed again");
-    desk.view.focus = on(RingPart::Remove(0));
+    desk.view.focus = on(RingPart::Slot(0));
     let held = StartKeyEvent::Pressed { key: StartKey::Delete, modifiers: StartModifiers::default(), repeat: true };
     let outcome = desk.view.on_key(held, Instant::now());
     desk.act(outcome);
@@ -164,8 +164,8 @@ fn filling_the_last_slot_leaves_the_focus_on_a_part_that_answers() {
     let add = RingAction::Edit { parent: None, edit, said: None };
     desk.act(SettingsOutcome::action(SettingsAction::Ring(add)));
     assert!(desk.view.model.ring.is_full());
-    assert_eq!(desk.view.focus, on(RingPart::Remove(7)));
-    assert!(desk.shows(RingPart::Remove(7)));
+    assert_eq!(desk.view.focus, on(RingPart::Slot(7)));
+    assert!(desk.shows(RingPart::Slot(7)));
 }
 
 #[test]
@@ -199,11 +199,12 @@ fn a_press_on_an_offer_adds_that_one_or_nothing_when_the_list_changes_under_it()
 
 #[test]
 fn a_press_on_a_cross_removes_nothing_when_the_lines_change_under_it() {
-    let mut desk = Desk::new(SMALL);
+    let list = format!("[quick_ring]\neditor = list\n{SMALL}");
+    let mut desk = Desk::new(&list);
     let at = place(&desk, RingPart::Remove(0));
     let now = Instant::now();
     let _ = down(&mut desk, at, now);
-    desk.store = store_from_text(&SMALL.replace("slot = 1", "slot = 3"));
+    desk.store = store_from_text(&list.replace("slot = 1", "slot = 3"));
     desk.refresh();
     let before = desk.file();
     let outcome = up(&mut desk, at, now);
@@ -213,7 +214,7 @@ fn a_press_on_a_cross_removes_nothing_when_the_lines_change_under_it() {
 
 #[test]
 fn the_second_click_of_a_double_reaches_nothing_and_a_later_one_does() {
-    let mut desk = Desk::new(SMALL);
+    let mut desk = Desk::new(&format!("[quick_ring]\neditor = list\n{SMALL}"));
     let start = Instant::now();
     let later = |ms: u64| start + Duration::from_millis(ms);
     let add = place(&desk, RingPart::Add);
@@ -240,7 +241,7 @@ fn the_second_click_of_a_double_reaches_nothing_and_a_later_one_does() {
 #[test]
 fn what_an_item_can_be_made_of_is_held_only_while_the_sheet_is_open() {
     let mut desk = Desk::new(FULL);
-    desk.press(RingPart::Remove(4));
+    desk.delete(4);
     assert!(desk.view.model.ring.offers.is_empty());
     let outcome = desk.view.activate(Target::Ring(RingPart::Add), Instant::now());
     assert_eq!(outcome.action, SettingsAction::Ring(RingAction::Offer), "opening asks for the list");

@@ -172,6 +172,8 @@ impl AppState {
         if let Some(window) = opened_from {
             self.mark_start_open_on(window, true);
         }
+        // A message standing on the dock moves clear of Start.
+        self.stand_chips();
         self.probe_start_paths();
         self.request_program_names(false);
         self.check_account();

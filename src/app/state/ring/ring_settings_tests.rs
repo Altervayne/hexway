@@ -6,7 +6,7 @@ use super::resolve::{ItemState, Known};
 use super::ring_settings::{ENDS_SESSION, RingDesk, add_path_to_ring, edit_ring, offered_adds, offers_of, ring_lines, runs_here};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::config::{
-    BarStyle, IdSource, ModuleSet, RingEdit, RingRefusal, RingTarget, SettingsStore, StoreOperation, TileTarget, ends_session, made_ring_trust,
+    BarStyle, IdSource, ModuleSet, RingEdit, RingRefusal, RingSpot, RingTarget, SettingsStore, StoreOperation, TileTarget, ends_session, made_ring_trust,
     ring_edit, ring_record, store_from_text, untrusted_ring_pick,
 };
 use crate::locale::Catalog;
@@ -68,7 +68,7 @@ fn the_lines_follow_the_slots_of_both_rings() {
         "[ring_item.a]\nslot = 1\nname = More\n[ring_inner.a.x]\nslot = 2\ntarget = builtin:snip\n\
          [ring_item.b]\nslot = 3\ntarget = later:x\n",
     );
-    let lines = ring_lines(store.ring().items(), &|pick| ring_face(String::new(), pick.target.as_ref(), None));
+    let lines = ring_lines(store.ring(), None, &|pick| ring_face(String::new(), pick.target.as_ref(), None));
     let [Some(more), None, Some(unknown)] = lines.as_slice() else {
         panic!("{lines:?}");
     };
@@ -87,7 +87,7 @@ fn the_suggested_set_leaves_out_what_a_policy_turns_off() {
 }
 
 /// The sections of `store`'s path items that would ask, `trusted` aside.
-fn asking(store: &SettingsStore, trusted: &[(String, String)]) -> Vec<String> {
+pub(super) fn asking(store: &SettingsStore, trusted: &[(String, String)]) -> Vec<String> {
     let held = |record: &str, print: &str| trusted.iter().any(|(at, seen)| at == record && seen == print);
     let picks = store.ring().picks().filter_map(|(section, pick)| match &pick.target {
         Some(RingTarget::Tile(tile @ TileTarget::Path(_))) => untrusted_ring_pick(store.ring(), &section, tile, &held),
@@ -135,27 +135,29 @@ fn an_item_added_here_never_asks_and_no_other_change_trusts_one_that_did() {
 }
 
 /// The settings, the page over them, and what was trusted and said.
-struct Desk {
-    store: SettingsStore,
+pub(super) struct Desk {
+    pub(super) store: SettingsStore,
     view: SettingsView,
     ids: Counting,
-    steps: u64,
-    trusted: Vec<(String, String)>,
+    pub(super) steps: u64,
+    pub(super) trusted: Vec<(String, String)>,
+    /// What "Run once" trusted.
+    pub(super) session: Vec<(String, String)>,
     said: Vec<(Phrase, Option<u64>)>,
 }
 
 impl Desk {
-    fn new(text: &str) -> Desk {
+    pub(super) fn new(text: &str) -> Desk {
         let mut view = SettingsView::new(sample_settings(), BarStyle::Premium, Catalog::english());
         view.go_to(Page::QuickRing);
         let mut desk =
-            Desk { store: store_from_text(text), view, ids: Counting(0), steps: 0, trusted: Vec::new(), said: Vec::new() };
+            Desk { store: store_from_text(text), view, ids: Counting(0), steps: 0, trusted: Vec::new(), session: Vec::new(), said: Vec::new() };
         desk.refresh();
         desk
     }
 
     fn refresh(&mut self) {
-        let lines = ring_lines(self.store.ring().items(), &|pick| ring_face(String::new(), pick.target.as_ref(), None));
+        let lines = ring_lines(self.store.ring(), None, &|pick| ring_face(String::new(), pick.target.as_ref(), None));
         let model = SettingsModel { ring: RingPageModel::new(lines, Vec::new()), ..sample_settings() };
         self.view.set_model(model);
     }
@@ -181,6 +183,15 @@ impl RingDesk for Desk {
     fn trust(&mut self, entries: Vec<(String, String)>) {
         self.trusted.extend(entries);
     }
+    fn trust_for_session(&mut self, entries: Vec<(String, String)>) {
+        self.session.extend(entries);
+    }
+    fn trusts(&self, record: &str, print: &str) -> bool {
+        self.trusted.iter().any(|(at, seen)| at == record && seen == print)
+    }
+    fn trusts_for_session(&self, record: &str, print: &str) -> bool {
+        self.session.iter().any(|(at, seen)| at == record && seen == print)
+    }
     fn work_on_view(&mut self, act: &mut dyn FnMut(&mut SettingsView)) {
         act(&mut self.view);
     }
@@ -189,7 +200,7 @@ impl RingDesk for Desk {
     }
 }
 
-const RINGS: &str = "[ring_item.i]\nslot = 1\ntarget = path:C:\\Imported\\x.exe\norigin = import\n[ring_item.m]\nslot = 3\n\
+pub(super) const RINGS: &str = "[ring_item.i]\nslot = 1\ntarget = path:C:\\Imported\\x.exe\norigin = import\n[ring_item.m]\nslot = 3\n\
     name = More\n[ring_inner.m.h]\nslot = 1\ntarget = path:C:\\Hand\\y.exe\n";
 
 #[test]
@@ -240,13 +251,13 @@ fn a_picked_path_goes_to_the_ring_it_was_picked_for_or_nowhere() {
     let path = || r"C:\New\z.exe".to_owned();
     let mut desk = Desk::new(RINGS);
     // The first ring shows by the time the dialog closes.
-    add_path_to_ring(&mut desk, Some("m"), path());
+    add_path_to_ring(&mut desk, Some("m"), RingSpot::Free, path());
     assert_eq!((desk.held(None), desk.held(Some("m")), desk.trusted.len()), (2, 2, 1));
-    add_path_to_ring(&mut desk, None, path());
+    add_path_to_ring(&mut desk, None, RingSpot::Free, path());
     assert_eq!((desk.held(None), desk.held(Some("m")), desk.trusted.len()), (3, 2, 2));
     edit_ring(&mut desk, None, RingEdit::Remove { id: "m".to_owned() }, None);
     let (steps, trusted) = (desk.steps, desk.trusted.len());
-    add_path_to_ring(&mut desk, Some("m"), path());
+    add_path_to_ring(&mut desk, Some("m"), RingSpot::Free, path());
     assert_eq!((desk.steps, desk.trusted.len(), desk.held(None)), (steps, trusted, 2));
     assert_eq!(desk.said, [(Phrase::new(copy::RING_GONE), None)]);
 }

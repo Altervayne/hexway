@@ -85,6 +85,12 @@ pub(super) fn notice_part(bars: &[impl ScreenPart], index: usize) -> usize {
     beside(bars, index, |spec| spec.part == BarPart::TopBar)
 }
 
+/// The dock of the screen of the bar at `index`, when it has one.
+pub(super) fn dock_part(bars: &[impl ScreenPart], index: usize) -> Option<usize> {
+    let dock = beside(bars, index, |spec| spec.part == BarPart::Dock);
+    bars.get(dock).filter(|bar| bar.spec().part == BarPart::Dock).map(|_| dock)
+}
+
 /// The bar that shows `module` on the screen `device`, else any bar there;
 /// `None` when that screen has no bar.
 pub(super) fn bar_showing(bars: &[impl ScreenPart], device: &str, module: BarModule) -> Option<usize> {

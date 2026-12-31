@@ -13,6 +13,7 @@ use super::Bar;
 use super::layout::WidgetPath;
 use super::spec::ModuleKind;
 use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::volume_glyph_rect;
 
 /// One wheel notch, as Windows counts the wheel.
@@ -101,7 +102,11 @@ impl Bar {
             .filter(|element| {
                 matches!(
                     element.kind,
-                    ModuleKind::QuickSettings | ModuleKind::Media | ModuleKind::Bell | ModuleKind::History
+                    ModuleKind::QuickSettings
+                        | ModuleKind::Media
+                        | ModuleKind::Bell
+                        | ModuleKind::History
+                        | ModuleKind::Indicator(IndicatorKind::Language)
                 )
             })
             .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))

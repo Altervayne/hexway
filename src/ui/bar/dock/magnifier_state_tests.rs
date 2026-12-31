@@ -72,6 +72,8 @@ fn the_marks_and_what_opens_over_an_icon_go_with_it() {
     bar.set_window_list(view((1..=9).map(app).collect(), WindowButtons::Icons));
     painted_at(&device, &mut bar, (1920.0, 96));
     let rest = bar.list_scene(&palette, scale);
+    let at_rest_anchor = bar.start_button_anchor();
+    assert!(at_rest_anchor.is_some());
     let x = middle(tile_of(&bar, 6));
     bar.moved(x, plate(&bar).top + 30.0);
     bar.magnifier_stands_at(1.0);
@@ -90,7 +92,7 @@ fn the_marks_and_what_opens_over_an_icon_go_with_it() {
     assert!((middle(at) - middle(tile)).abs() < 0.01 && at.top == tile.top - 2.0, "a preview stands off the icon's own top");
     let held = bar.window_button_rect(WindowButtonHit::Slot(6)).expect("its button");
     assert_eq!(held.top, plate(&bar).top, "a menu off the button at rest");
-    assert_eq!(bar.start_button_anchor().expect("Start").rect.left, plate(&bar).left, "and Start off the plate");
+    assert_eq!(bar.start_button_anchor(), at_rest_anchor, "and Start does not move as the dock grows");
 }
 
 #[test]

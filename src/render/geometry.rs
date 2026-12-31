@@ -80,6 +80,11 @@ impl DpiScale {
         }
     }
 
+    /// The scale of a scene drawn `factor` times its size at this one.
+    pub fn reduced(self, factor: f32) -> Self {
+        Self { factor: self.factor * factor }
+    }
+
     /// Convert a logical length (DIPs) to physical pixels, rounded to the nearest.
     pub fn logical_to_physical(self, logical: f32) -> i32 {
         (logical * self.factor).round() as i32

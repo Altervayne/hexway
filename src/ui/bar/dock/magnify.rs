@@ -11,12 +11,14 @@ use std::f32::consts::{PI, TAU};
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::metrics::{BACK_REACH, IconStep, tile_rect};
+use super::metrics::{BACK_REACH, EDGE_GAP, FOOT, IconStep, tile_rect};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::bar::layout::{BarLayout, Container, ContainerKind, PlacedElement, Separator};
 
 /// An icon's side at the pointer.
 pub(in crate::ui) const GROWN: f32 = 72.0;
+/// How far from the screen's edge a grown icon reaches.
+pub const DOCK_REACH: f32 = EDGE_GAP + FOOT + GROWN;
 /// How far from the pointer icons grow.
 pub(super) const REACH: f32 = 150.0;
 /// How long the growth takes to come, and to go.

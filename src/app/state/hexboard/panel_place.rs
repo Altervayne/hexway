@@ -83,7 +83,7 @@ impl AppState {
         };
         let (window, dpi) = match (bar, &self.hexboard.board.screen) {
             (Some(bar), _) => {
-                let Some(anchor) = bar.bar.start_button_anchor_for(BOARD_SIZE.width) else {
+                let Some(anchor) = bar.bar.panel_anchor_for(BOARD_SIZE.width) else {
                     return self.close_status_flyout(true);
                 };
                 let work_area = bar.stand_among(&self.bars).work_area;

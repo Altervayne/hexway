@@ -32,7 +32,7 @@ pub(super) struct RingPress {
     pub(super) pointer: PhysicalPoint,
     /// The window in front, by its handle bits.
     pub(super) front: isize,
-    /// The mouse side button's, not the shortcut's.
+    /// A mouse press, not the shortcut's.
     pub(super) by_button: bool,
 }
 
@@ -128,7 +128,7 @@ impl Steering {
     pub(super) fn hear(&mut self, heard: RingHeard, front: isize) -> Answer {
         let wanted = match heard.input {
             RingInput::ButtonUp(_) | RingInput::ButtonUnheard => self.press.by_button,
-            RingInput::ButtonDown(_) => false,
+            RingInput::ButtonDown(_) | RingInput::ClickDown(_) => false,
             _ => self.hears_keys,
         };
         if !wanted {
@@ -146,7 +146,7 @@ impl Steering {
             RingInput::Key(key) => Event::Key(session_key(key)),
             RingInput::OtherKey => Event::Key(Key::Other),
             RingInput::Unheard => return self.stand_open(),
-            RingInput::ButtonDown(_) => return Answer::Nothing,
+            RingInput::ButtonDown(_) | RingInput::ClickDown(_) => return Answer::Nothing,
         };
         self.session.handle(heard.at, event)
     }

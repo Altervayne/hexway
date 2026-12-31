@@ -7,6 +7,7 @@
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
 use crate::config::{BarModule, BarWidth, DockEdge, StartButtonSearch};
 use crate::ui::status::IndicatorKind;
+use crate::ui::widgets::indicator::two_lines_fit;
 use crate::ui::widgets::{cluster_main, telemetry_main};
 
 /// The gap between two groups; a premium hairline sits at its centre.
@@ -189,10 +190,18 @@ fn world_clock_main(spec: &BarSpec) -> f32 {
     }
 }
 
+/// The language's cell on a bar too low for two lines, holding "ENG US2".
+const LANGUAGE_PAIR_MAIN: f32 = 56.0;
+
 /// One indicator's cell along the bar: a tray cell, wider for the input
 /// language's letters; a slim cell or a Wide row on a side bar.
 fn indicator_main(spec: &BarSpec, kind: IndicatorKind) -> f32 {
     let language = kind == IndicatorKind::Language;
+    // One line for the letters and the keyboard: the same width whichever is in use.
+    let low = spec.orientation() == Orientation::Horizontal && !two_lines_fit(cross_frame(spec).element_cross);
+    if language && spec.language_pair && low {
+        return LANGUAGE_PAIR_MAIN;
+    }
     match (spec.orientation(), spec.is_islands(), spec.density()) {
         (Orientation::Vertical, ..) => 28.0,
         (Orientation::Horizontal, false, Density::Comfortable) => if language { 40.0 } else { 32.0 },

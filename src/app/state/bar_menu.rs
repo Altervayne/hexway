@@ -109,6 +109,7 @@ impl AppState {
             }
             MenuAction::NetworkSettings
             | MenuAction::SoundSettings
+            | MenuAction::LanguageSettings
             | MenuAction::PowerSettings
             | MenuAction::VolumeMixer
             | MenuAction::GoToPlayer

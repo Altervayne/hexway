@@ -34,6 +34,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 // -- Crate Imports --
+use super::chip_dock_place::ChipRank;
 use crate::config::{StateFile, default_state_path, load_state};
 use crate::platform::{PopOutRefusal, ScreenIdentity, WindowHandle};
 
@@ -75,6 +76,16 @@ pub(super) struct ScreenState {
 }
 
 impl ScreenState {
+    /// The notice this state holds that stands at `rank`, while one shows.
+    pub(in crate::app::state) fn notice_of(&mut self, rank: ChipRank) -> Option<&mut NoticeWindow> {
+        match rank {
+            ChipRank::Keep => self.guard.as_mut().and_then(|guard| guard.chip.as_mut()),
+            ChipRank::NewScreen => self.new_screen_notice.as_mut(),
+            ChipRank::PopOut => self.pop_out_line.as_mut(),
+            _ => None,
+        }
+    }
+
     /// Whether a change waits to be kept or reverted.
     pub(in crate::app::state) fn waits_for_keep(&self) -> bool {
         self.guard.is_some()

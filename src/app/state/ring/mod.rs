@@ -24,9 +24,13 @@ mod resolve;
 mod not_added_tests;
 #[cfg(test)]
 mod resolve_tests;
+#[cfg(test)]
+mod ring_logo_tests;
 mod ring_settings;
 #[cfg(test)]
 mod ring_settings_tests;
+#[cfg(test)]
+mod ring_transfer_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
@@ -117,11 +121,11 @@ mod tests {
         let may = body(open, "ring_may_open");
         assert!(may.contains("may_open(OpenFacts::at(self, fullscreen))"));
         assert!(may.contains("Opener::Shortcut(_) => exclusive_fullscreen_front(),"));
-        assert!(may.contains("Opener::SideButton => fullscreen_app_front(),"));
+        assert!(may.contains("Opener::SideButton | Opener::Click => fullscreen_app_front(),"));
         let shortcut = body(open, "on_ring_shortcut");
         let masks = shortcut.find("for_each(mask_hotkey_modifiers)").expect("the modifiers are masked");
-        assert!(body(open, "open_ring").contains("Opener::SideButton => (self.ring_shortcut(), true),"), "it closes that ring too");
-        assert!(body(open, "hook_keys").contains("hook_ring_keys(self.shortcut, !self.press.by_button)"));
+        assert!(body(open, "open_ring").contains("Opener::SideButton | Opener::Click => (self.ring_shortcut(), true),"), "it closes that ring too");
+        assert!(body(open, "hook_keys").contains("hook_ring_keys(self.shortcut, !self.press.by_button, self.click)"));
         assert!(masks < shortcut.find("self.ring_pressed(").expect("the press"), "before anything slower");
         assert_eq!(open.matches("self.open_ring(").count(), 1, "nothing else opens one");
         for (fact, source) in [
@@ -204,6 +208,8 @@ mod tests {
             (capture, "stop_shortcut_capture", "self.follow_side_gate();"),
             (capture, "on_shortcut_capture_timeout", "self.follow_side_gate();"),
             (include_str!("../tick_work.rs"), "run_timer_tick", "self.tick_side_button();"),
+            (include_str!("open.rs"), "open_ring", "self.follow_side_gate();"),
+            (include_str!("close.rs"), "close_ring", "self.follow_side_gate();"),
             (include_str!("../screen_tool/session_host.rs"), "open_or_close_tool", "self.follow_side_gate();"),
             (include_str!("../screen_tool/holds.rs"), "release_screen_tool_holds", "self.follow_fullscreen("),
         ] {

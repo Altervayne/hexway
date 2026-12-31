@@ -18,8 +18,7 @@ use super::start_button::{KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM, Sta
 use super::side_items::{PanelSide, SideItem};
 use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
-use crate::config::windows::WindowListLayer;
-use crate::config::start::HotkeySetting;
+use crate::config::{start::HotkeySetting, windows::WindowListLayer};
 use crate::config::status::{CalendarLayer, MediaLayer, PersonalityLayer, QuickSettingsLayer, QuietLayer, WorldClockLayer};
 
 // ########
@@ -90,9 +89,8 @@ pub struct AccentSetting {
     pub line_number: usize,
 }
 
-/// What one file says about the look. Every key is optional: an absent or
-/// invalid key leaves its field `None`, and the resolver takes the next layer.
-/// The thickness is kept as written; only the resolver clamps it.
+/// What one file says about the look. Every key is optional: an absent or invalid key leaves its field `None`, and
+/// the resolver takes the next layer. The thickness is kept as written; only the resolver clamps it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LookLayer {
     pub preset: Option<LookPreset>,
@@ -193,8 +191,10 @@ impl LookLayer {
             SettingKey::StepHotkey => self.dock.step_hotkey.is_some(),
             SettingKey::RingHotkey => self.ring.hotkey.is_some(),
             SettingKey::RingSideButton => self.ring.side_button.is_some(),
+            SettingKey::RingMouseClick => self.ring.mouse_click.is_some(),
             SettingKey::RingShape => self.ring.shape.is_some(),
             SettingKey::RingSize => self.ring.size.is_some(),
+            SettingKey::RingEditor => self.ring.editor.is_some(),
             SettingKey::WindowAlignment => self.window_list.alignment.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),
             SettingKey::WindowGrouping => self.window_list.grouping.is_some(),

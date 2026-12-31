@@ -2,7 +2,11 @@
 //! a new screen's bar says, the countdown of a change that keeps or reverts,
 //! the first line a popped-out bar says, Move bar's hint. It never takes the
 //! focus; a click on a button is all it answers. It is as wide as its words,
-//! within the width the screen leaves it.
+//! up to the widest a chip grows and the width the screen leaves it, and its
+//! words wrap past that (`chip_flow`).
+
+// -- Std Imports --
+use std::cell::Cell;
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -12,18 +16,22 @@ use crate::render::{
     Shape, TextAlignment, TextStyle,
 };
 use crate::ui::PointerEvent;
+use crate::ui::controls::{CHIP_TEXT_LINE, CHIP_WIDEST, ChipFlow, chip_flow};
 
-/// The chip's height, the margin its elevation is drawn in, a button's
-/// height and padding, and the gap between parts.
-const HEIGHT: f32 = 32.0;
+/// The margin the chip's elevation is drawn in, a button's height and
+/// padding, and the gap between parts.
 const MARGIN: f32 = 8.0;
 const BUTTON_HEIGHT: f32 = 22.0;
 const BUTTON_PADDING: f32 = 8.0;
 const GAP: f32 = 8.0;
-/// The widest a chip grows for its words, and the room its line takes on
-/// top of the words.
-pub(super) const WIDEST: f32 = 600.0;
-pub(super) const LINE_ROOM: f32 = 12.0 + GAP + 4.0;
+/// The room the chip's line takes before its words, and after its buttons.
+const LEAD: f32 = 12.0;
+pub(super) const LINE_ROOM: f32 = LEAD + GAP + 4.0;
+
+/// Stands in a line for the count a countdown shows. The chip is sized and
+/// wrapped with the widest count, so a second passing moves nothing.
+pub const COUNT_MARK: &str = "\u{E000}";
+const WIDEST_COUNT: &str = "00";
 
 /// A button on the chip.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,22 +45,28 @@ pub struct NoticeButton {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoticeChip {
     line: String,
+    /// The count said at `COUNT_MARK`.
+    count: String,
     buttons: Vec<NoticeButton>,
     style: BarStyle,
     hits: Vec<(LogicalRect, usize)>,
     hover: Option<usize>,
     pressed: Option<usize>,
+    /// The widest it may be, as its window was last sized.
+    widest: Cell<f32>,
 }
 
 impl NoticeChip {
     pub fn new(line: String, buttons: Vec<NoticeButton>, style: BarStyle) -> NoticeChip {
         NoticeChip {
             line,
+            count: String::new(),
             buttons,
             style,
             hits: Vec::new(),
             hover: None,
             pressed: None,
+            widest: Cell::new(0.0),
         }
     }
 
@@ -61,19 +75,32 @@ impl NoticeChip {
         std::mem::replace(&mut self.line, line.clone()) != line
     }
 
+    /// Show `seconds` where the line holds `COUNT_MARK`.
+    pub fn set_count(&mut self, seconds: u32) {
+        self.count = seconds.to_string();
+    }
+
     /// The window's size in DIPs, at most `maximum_width` wide: the chip and
     /// the margin around it.
     pub fn window_size(&self, measure: &MeasureContext<'_>, maximum_width: f32) -> (f32, f32) {
-        let caption = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
+        let widest = CHIP_WIDEST.min(maximum_width - MARGIN * 2.0);
+        self.widest.set(widest);
+        let flow = self.flow(&|text| measure.measure_text(text, TextStyle::Caption).width, widest);
+        (flow.width + MARGIN * 2.0, flow.height + MARGIN * 2.0)
+    }
+
+    fn flow(&self, measure: &dyn Fn(&str) -> f32, widest: f32) -> ChipFlow {
         let buttons: f32 = self
             .buttons
             .iter()
-            .map(|button| caption(&button.label) + BUTTON_PADDING * 2.0 + GAP)
+            .map(|button| measure(&button.label).ceil() + BUTTON_PADDING * 2.0 + GAP)
             .sum();
-        let chip = (caption(&self.line) + LINE_ROOM + buttons)
-            .min(WIDEST)
-            .min(maximum_width - MARGIN * 2.0);
-        (chip.ceil() + MARGIN * 2.0, HEIGHT + MARGIN * 2.0)
+        let sized = |text: &str| measure(&text.replace(COUNT_MARK, WIDEST_COUNT));
+        let mut flow = chip_flow(&sized, &[&self.line], (LEAD, buttons + LINE_ROOM - LEAD), widest);
+        for (_, words) in &mut flow.lines {
+            *words = words.replace(COUNT_MARK, &self.count);
+        }
+        flow
     }
 
     /// Draw the chip filling its window.
@@ -84,11 +111,13 @@ impl NoticeChip {
     ) -> Result<(), RenderError> {
         self.hits.clear();
         let size = context.bar_size();
+        let widest = Some(self.widest.get()).filter(|widest| *widest > 0.0).unwrap_or(size.width - MARGIN * 2.0);
+        let flow = self.flow(&|text| context.measure_text(text, TextStyle::Caption).width, widest);
         let chip = LogicalRect {
             left: MARGIN,
             top: MARGIN,
             right: size.width - MARGIN,
-            bottom: MARGIN + HEIGHT,
+            bottom: MARGIN + flow.height,
         };
         let plate = match self.style {
             BarStyle::Premium => Shape::RoundedRect {
@@ -120,7 +149,7 @@ impl NoticeChip {
             BarStyle::Console => palette.stroke_strong,
         };
         context.outline_shape(&plate, frame)?;
-        let center = chip.top + HEIGHT / 2.0;
+        let center = flow.button_center(chip.top);
         let mut right = chip.right - 4.0;
         for index in (0..self.buttons.len()).rev() {
             let width = context
@@ -137,19 +166,15 @@ impl NoticeChip {
             self.draw_button(context, palette, bounds, index)?;
             right = bounds.left - GAP;
         }
-        let line = LogicalRect {
-            left: chip.left + 12.0,
-            top: center - 8.0,
-            right,
-            bottom: center + 8.0,
-        };
-        context.draw_text(
-            &self.line,
-            TextStyle::Caption,
-            line,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )
+        if flow.stacked {
+            right = chip.right - GAP;
+        }
+        for (index, (_, words)) in flow.lines.iter().enumerate() {
+            let top = flow.line_top(chip.top, index);
+            let line = LogicalRect { left: chip.left + LEAD, top, right, bottom: top + CHIP_TEXT_LINE };
+            context.draw_text(words, TextStyle::Caption, line, palette.text_primary, TextAlignment::Leading)?;
+        }
+        Ok(())
     }
 
     fn draw_button(
@@ -211,5 +236,36 @@ impl NoticeChip {
             .iter()
             .find(|(bounds, _)| bounds.contains(position))
             .map(|(_, index)| *index)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{COUNT_MARK, NoticeButton, NoticeChip};
+    use crate::config::BarStyle;
+
+    #[test]
+    fn a_countdown_keeps_its_size_and_its_line_breaks_every_second() {
+        // Digits of unequal widths, the narrowest a "1".
+        let measure = |text: &str| text.chars().map(|at| if at == '1' { 3.0 } else { 7.0 }).sum::<f32>();
+        let button = |label: &str| NoticeButton { label: label.to_owned(), accent: false };
+        let line = format!("Keep Hexway as your taskbar? Windows' comes back in {COUNT_MARK} s.");
+        let mut chip = NoticeChip::new(line, vec![button("Keep"), button("Bring back")], BarStyle::Premium);
+        for widest in [200.0, 290.0, 380.0, 600.0] {
+            let shown: Vec<(f32, f32, Vec<String>)> = (1..=15)
+                .map(|seconds: u32| {
+                    chip.set_count(seconds);
+                    let flow = chip.flow(&measure, widest);
+                    assert!(flow.lines.iter().any(|(_, words)| words.contains(&format!("{seconds} s."))));
+                    let said = flow.lines.iter().map(|(_, words)| words.replace(&format!("{seconds} s."), "#")).collect();
+                    (flow.width, flow.height, said)
+                })
+                .collect();
+            assert!(shown.windows(2).all(|pair| pair[0] == pair[1]), "at {widest}: {shown:?}");
+        }
     }
 }

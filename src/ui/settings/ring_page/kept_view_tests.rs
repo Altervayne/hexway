@@ -106,9 +106,9 @@ fn back_onto_the_page_finds_the_first_ring_as_it_was_left() {
     assert_eq!(desk.view.focus, on(RingPart::Add));
     // A line of a second ring is not the same line of the first.
     let mut desk = visited(FULL);
-    desk.press(RingPart::Remove(4));
-    desk.press(RingPart::Edit(0));
-    desk.view.focus = on(RingPart::Remove(0));
+    desk.delete(4);
+    desk.press(RingPart::Slot(0));
+    desk.view.focus = on(RingPart::Slot(0));
     desk.view.go_to(Page::Hives);
     desk.view.go_back();
     assert_eq!((desk.view.ring_shown(), desk.view.focus), (None, on(RingPart::Add)));

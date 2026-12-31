@@ -3,7 +3,8 @@
 //! size a plate has comes from its face as the ring opens.
 
 // -- Crate Imports --
-use super::layout::{Content, NAME_LINES, WHY_PITCH, name_lines};
+use super::layout::{Content, NAME_LINES, WHY_PITCH};
+use super::name_fit::{Fitted, fit_name};
 use super::plate::{PlateState, faded};
 use super::{ICON_SIDE, RingFace, RingStage};
 use crate::render::theme::Palette;
@@ -19,6 +20,10 @@ const CHEVRON: f32 = 12.0;
 const CHEVRON_ROOM: f32 = 6.0;
 const CHEVRON_GAP: f32 = 4.0;
 const NAME_PITCH: f32 = 16.0;
+/// The least pitch two lines stand at, in a plate drawn small.
+const TIGHT_PITCH: f32 = 14.0;
+/// The size of a plate's name, `TextStyle::PlateName`'s.
+pub(super) const PLATE_NAME_SIZE: f32 = 13.0;
 
 /// What a ring drawn as `shape` is made of, given the faces it opens with: the
 /// first ring's, and those of the second ring each slot opens.
@@ -47,21 +52,23 @@ pub(super) fn content(measure: &dyn Fn(&str) -> f32, face: &RingFace, stage: &Ri
     let middle = (plate.top + plate.bottom) / 2.0;
     let words = words_box(plate, true, face.opens);
     let reason = if face.why.is_some() { WHY_PITCH } else { 0.0 };
-    let room = ((plate.height() - reason) / NAME_PITCH) as usize;
-    let names = name_lines(measure, &face.name, words.width(), room.clamp(1, NAME_LINES));
-    let mut top = middle - (NAME_PITCH * names.len() as f32 + reason) / 2.0;
+    let room = ((plate.height() - reason) / TIGHT_PITCH) as usize;
+    let most = room.clamp(1, NAME_LINES);
+    let Fitted { lines: names, size: name_size } = fit_name(measure, &face.name, PLATE_NAME_SIZE, most, &|_, _| words.width());
+    let pitch = NAME_PITCH.min((plate.height() - reason) / names.len() as f32);
+    let mut top = middle - (pitch * names.len() as f32 + reason) / 2.0;
     let mut row = |height: f32| {
         let bounds = LogicalRect { top, bottom: top + height, ..words };
         top += height;
         bounds
     };
-    let names = names.into_iter().map(|line| (line, row(NAME_PITCH))).collect();
+    let names = names.into_iter().map(|line| (line, row(pitch))).collect();
     let why = face.why.clone().map(|why| (why, row(WHY_PITCH)));
     let left = plate.left + PADDING;
     let icon = LogicalRect { left, top: middle - ICON_SIDE / 2.0, right: left + ICON_SIDE, bottom: middle + ICON_SIDE / 2.0 };
     let end = plate.right - CHEVRON_ROOM;
     let chevron = LogicalRect { left: end - CHEVRON, top: middle - CHEVRON / 2.0, right: end, bottom: middle + CHEVRON / 2.0 };
-    Content { icon, names, why, chevron }
+    Content { icon, names, name_size, why, chevron }
 }
 
 /// Whether a line of `boxes` does not fit where it is drawn.

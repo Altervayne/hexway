@@ -6,9 +6,8 @@
 use super::AppState;
 use super::settings_lifecycle::SettingsOpening;
 use super::calendar::clock_reading;
-use super::timers::surface_timers::SurfaceTick;
 use super::timers::tool_timers::ToolTick;
-use super::timers::{START_DEADLINE_TIMER, TimerTick};
+use super::timers::{START_DEADLINE_TIMER, TimerTick, surface_timers::SurfaceTick};
 use crate::app::standalone::{ModuleEvent, module_event};
 use crate::platform::{BandCause, SystemEvent};
 
@@ -137,6 +136,7 @@ impl AppState {
             SurfaceTick::BarRetry => self.on_bar_retry_timer(),
             SurfaceTick::Glass => self.on_glass_timer(),
             SurfaceTick::Update => self.on_update_timer(),
+            SurfaceTick::Language => self.on_language_timer(),
         }
     }
 
@@ -199,7 +199,7 @@ impl AppState {
                 self.follow_fullscreen(BandCause::FullscreenChanged);
                 self.read_presenting();
             }
-            SystemEvent::InputLanguageChanged => self.follow_input_language(),
+            SystemEvent::InputLanguageChanged => self.on_language_notice(),
             SystemEvent::TrayChanged => self.on_tray_changed(),
             SystemEvent::TaskbarShown => self.on_taskbar_shown(),
             SystemEvent::GuardianEnded => self.on_guardian_ended(),

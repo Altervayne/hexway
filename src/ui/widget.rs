@@ -54,8 +54,10 @@ pub enum WidgetAction {
     OpenNotifications,
     /// Open the modules history, from the History element.
     OpenHistory,
-    /// Open Windows' settings page for what an indicator shows.
+    /// Open Windows' settings page for what a device in use's indicator shows.
     OpenPrivacy(IndicatorKind),
+    /// Take the next keyboard layout, from the language's indicator.
+    NextKeyboardLayout,
     /// Open the tray's hidden icons, from the chevron.
     OpenTray,
     /// A left click on a tray icon, by its id.

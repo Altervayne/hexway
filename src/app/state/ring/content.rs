@@ -109,11 +109,12 @@ impl RingItems {
         };
         let mut faces = RingFaces { first: Vec::new(), second: Vec::new() };
         let mut slots = Vec::new();
-        for item in by_slot(items) {
+        for item in by_slot(items, records.count(None)) {
             let face = item.map(&face_of);
             let (slot, second) = match item.map(|item| &item.content) {
                 Some(RingContent::Second { items, .. }) => {
-                    let inner: Vec<Option<RingFace>> = by_slot(items).map(|item| item.map(&face_of)).collect();
+                    let count = records.count(item.map(|item| item.id.as_str()));
+                    let inner: Vec<Option<RingFace>> = by_slot(items, count).map(|item| item.map(&face_of)).collect();
                     let leaves = inner.iter().map(leaf_of).collect();
                     (Slot::Second(leaves), std::iter::once(Some(ring_back(catalog))).chain(inner).collect())
                 }
@@ -127,10 +128,9 @@ impl RingItems {
     }
 }
 
-/// The item of each slot of a ring, up to the last one filled.
-pub(super) fn by_slot(items: &[RingItem]) -> impl Iterator<Item = Option<&RingItem>> {
-    let last = items.iter().map(|item| item.slot).max().unwrap_or(0);
-    (1..=last).map(|slot| items.iter().find(|item| item.slot == slot))
+/// The item of each of a ring's `count` slots.
+pub(super) fn by_slot(items: &[RingItem], count: u8) -> impl Iterator<Item = Option<&RingItem>> {
+    (1..=count).map(|slot| items.iter().find(|item| item.slot == slot))
 }
 
 impl AppState {
@@ -191,6 +191,9 @@ impl AppState {
             Some(RingTarget::Tile(TileTarget::Builtin(token))) => ring_face(named(), target, action_named(token)),
             _ => ring_face(named(), target, None),
         };
+        if let Some(logo) = known.logo_of(target) {
+            face.icon = RingIcon::Logo(logo);
+        }
         match known.state_of(target, target_path) {
             ItemState::Off(why) => face.why = Some(catalog.text(why).to_owned()),
             ItemState::NotAdded(module) => {
