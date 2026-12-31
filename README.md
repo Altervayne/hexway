@@ -8,7 +8,7 @@
   ![Platform: Windows 11, x64](https://img.shields.io/badge/platform-Windows_11_x64-informational)
   ![Rust 1.85 or newer](https://img.shields.io/badge/rust-1.85%2B-orange)
   ![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)
-  ![Version 1.4.2](https://img.shields.io/badge/version-1.4.2-informational)
+  ![Version 1.4.3](https://img.shields.io/badge/version-1.4.3-informational)
 
   [hexway.douay.me](https://hexway.douay.me) - [Download](https://github.com/Altervayne/hexway/releases/latest)
 </div>
@@ -69,7 +69,7 @@ switch you turn on later, with a 15 second trial that undoes itself if you do no
 ### The quick ring
 
 Up to eight items around the pointer, and an item can open a ring of its own. Hold the shortcut, point and let
-go, or tap it and click. It opens from a shortcut or a mouse side button, and both are off until you choose one.
+go, or tap it and click. It opens from a shortcut, a mouse side button, or a click with Ctrl, Alt or Shift held, each off until you choose it.
 
 ### Routines
 
@@ -111,7 +111,7 @@ Hexway checks its signature first. Turn the check off in Settings > About. There
 no web search. Hexway also asks Windows whether you are online, to draw its icon. Links open in your browser.
 
 **Keyboard and mouse.** Hexway listens to keys or mouse buttons outside its own windows only for features that
-need it: the Windows key once you hand it over, an open quick ring, the ring's side button, and click rings in a
+need it: the Windows key once you hand it over, an open quick ring, the ring's mouse buttons, and click rings in a
 recording.
 
 **Your files.** Settings are plain text in `%APPDATA%\Hexway`. What belongs to this PC, such as backups, the
