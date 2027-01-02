@@ -8,7 +8,7 @@
   ![Platform: Windows 11, x64](https://img.shields.io/badge/platform-Windows_11_x64-informational)
   ![Rust 1.85 or newer](https://img.shields.io/badge/rust-1.85%2B-orange)
   ![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)
-  ![Version 1.4.3](https://img.shields.io/badge/version-1.4.3-informational)
+  ![Version 1.4.4](https://img.shields.io/badge/version-1.4.4-informational)
 
   [hexway.douay.me](https://hexway.douay.me) - [Download](https://github.com/Altervayne/hexway/releases/latest)
 </div>
