@@ -1,9 +1,10 @@
 //! What is in front on one screen, read for the fullscreen rule from the
 //! z-order, top first, never from the focus. Windows that do not show,
 //! Hexway's, the shell's, windows that do not reach the screen, click-through
-//! overlays, top-most windows short of the screen and windows with no taskbar
-//! button are passed over: a fullscreen app's own control strip, a game's
-//! overlay and a picture-in-picture keep the bar aside, while a second normal
+//! overlays, screen-sized ones that never take the focus, top-most windows
+//! short of the screen and windows with no taskbar button are passed over: a
+//! fullscreen app's own control strip, a game's overlay and a
+//! picture-in-picture keep the bar aside, while a second normal
 //! window over the app brings it back. The first window left decides: it
 //! covers the screen, or its app marked it fullscreen, or the screen is open.
 //! A window with a caption covers the screen only by its client area: a
@@ -47,6 +48,9 @@ pub(super) struct ZFacts {
     /// Layered and transparent to the pointer, as game overlays and frame
     /// counters are.
     pub(super) click_through: bool,
+    /// Never given the focus by a click, as an overlay waiting unseen over
+    /// the whole desktop is (NVIDIA's); no app a person is in.
+    pub(super) never_active: bool,
     /// It gets a taskbar button by the window list's rule.
     pub(super) listed: bool,
     /// Marked fullscreen by its app.
@@ -109,6 +113,9 @@ pub(super) fn screen_front(windows: impl IntoIterator<Item = ZFacts>, screen: Sc
         if window.marked {
             return ScreenFront::Marked;
         }
+        if window.never_active && !window.listed {
+            continue;
+        }
         if window.covers(screen) {
             return ScreenFront::Covered;
         }
@@ -163,6 +170,7 @@ fn read_z(bits: isize, marked: &[isize]) -> ZFacts {
             shell: false,
             topmost: false,
             click_through: false,
+            never_active: false,
             listed: false,
             marked: false,
             visible: nowhere,
@@ -186,6 +194,7 @@ fn read_z(bits: isize, marked: &[isize]) -> ZFacts {
         shell: traits.is_shell || TRAY_CLASSES.contains(&class.as_str()) || stands_above_band(&class, &[]),
         topmost: has_topmost_style(window),
         click_through: extended & click_through == click_through,
+        never_active: traits.no_activate,
         listed: is_tracked(traits),
         marked: marked.contains(&bits),
         visible: visible_rect(window).unwrap_or(outer),
@@ -259,6 +268,7 @@ mod tests {
             shell: false,
             topmost: false,
             click_through: false,
+            never_active: false,
             listed: true,
             marked: false,
             visible: frame,
@@ -311,6 +321,19 @@ mod tests {
         let overlay = ZFacts { click_through: true, topmost: true, listed: false, ..game() };
         assert_eq!(front(&[overlay, window(rect(100, 100, 900, 700))], screen_a()), ScreenFront::Open);
         assert_eq!(front(&[overlay, game()], screen_a()), ScreenFront::Covered);
+    }
+
+    #[test]
+    fn an_unseen_overlay_over_the_bare_desktop_leaves_the_screen_open_and_a_game_under_it_held() {
+        // NVIDIA's, as read on a PC with nothing but the desktop in front.
+        let overlay = ZFacts { never_active: true, listed: false, ..game() };
+        let desktop = ZFacts { shell: true, listed: false, ..game() };
+        assert_eq!(front(&[overlay, desktop], screen_a()), ScreenFront::Open);
+        assert_eq!(front(&[overlay, game()], screen_a()), ScreenFront::Covered);
+        let kiosk = ZFacts { never_active: true, ..game() };
+        assert_eq!(front(&[kiosk], screen_a()), ScreenFront::Covered, "one with a taskbar button is an app");
+        let marked = ZFacts { marked: true, ..overlay };
+        assert_eq!(front(&[marked], screen_a()), ScreenFront::Marked, "its app said so");
     }
 
     #[test]
